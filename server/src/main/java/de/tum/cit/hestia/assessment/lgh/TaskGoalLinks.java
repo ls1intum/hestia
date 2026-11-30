@@ -1,5 +1,9 @@
 package de.tum.cit.hestia.assessment.lgh;
 
+import de.tum.cit.hestia.assessment.examination.Examination;
+import de.tum.cit.hestia.assessment.examination.ExaminationRepository;
+import de.tum.cit.hestia.assessment.taskblock.TaskBlock;
+import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
 import de.tum.cit.hestia.core.AlignmentApi;
 import de.tum.cit.hestia.core.AlignmentLinkInfo;
 import de.tum.cit.hestia.core.DomainModule;
@@ -27,10 +31,15 @@ public class TaskGoalLinks {
 
     private final AlignmentApi alignment;
     private final LearningGoalApi goals;
+    private final TaskBlockRepository tasks;
+    private final ExaminationRepository exams;
 
-    public TaskGoalLinks(AlignmentApi alignment, LearningGoalApi goals) {
+    public TaskGoalLinks(AlignmentApi alignment, LearningGoalApi goals, TaskBlockRepository tasks,
+                         ExaminationRepository exams) {
         this.alignment = alignment;
         this.goals = goals;
+        this.tasks = tasks;
+        this.exams = exams;
     }
 
     /**
@@ -74,10 +83,19 @@ public class TaskGoalLinks {
         alignment.link(goalId, DomainModule.ASSESSMENT, TARGET_TYPE, taskId.toString());
     }
 
-    /** Removes every link of the tasks, for tasks that are deleted or whose content is retracted. */
+    /**
+     * Removes every link of the tasks, for tasks that are deleted or whose content is retracted.
+     * Call it while the tasks still exist: core checks {@code EDITOR} in the course of each task's
+     * exam, which is looked up here rather than taken from the caller.
+     */
     public void unlinkAll(Collection<UUID> taskIds) {
-        for (UUID taskId : taskIds) {
-            alignment.unlinkTarget(DomainModule.ASSESSMENT, TARGET_TYPE, taskId.toString());
+        if (taskIds.isEmpty()) return;
+        Map<UUID, UUID> courseOfExam = new HashMap<>();
+        for (TaskBlock task : tasks.findAllById(taskIds)) {
+            UUID courseId = courseOfExam.computeIfAbsent(task.getExamId(),
+                examId -> exams.findById(examId).map(Examination::getCourseId).orElse(null));
+            if (courseId == null) continue;
+            alignment.unlinkTarget(courseId, DomainModule.ASSESSMENT, TARGET_TYPE, task.getId().toString());
         }
     }
 
