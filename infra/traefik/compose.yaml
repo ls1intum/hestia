@@ -47,8 +47,8 @@ services:
       - "--entrypoints.websecure.transport.respondingTimeouts.readTimeout=600s"
       # HSTS and basic headers on every HTTPS response (middleware in dynamic_conf.yml).
       - "--entrypoints.websecure.http.middlewares=security-headers@file"
-      # No access log: the apps' nginx logs already hold the requests, and Docker rotates them
-      # (see the setup guide for the 90-day limit the privacy policy promises).
+      # No access log: the apps' nginx logs already hold the requests; Docker writes them to journald
+      # (see the setup guide for the retention the privacy policy promises).
     ports:
       - "80:80"
       - "443:443"
