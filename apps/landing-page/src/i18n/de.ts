@@ -383,9 +383,7 @@ export const de = {
           "Zu jedem KI-Auftrag und jedem Aufruf eines Sprachmodells speichern wir Nutzungsdaten: " +
           "Ihr Nutzerkonto, den Kurs, das Werkzeug und den Zweck, Anbieter und Modell, die Zahl " +
           "der verarbeiteten Tokens und den Zeitpunkt. Die Inhalte Ihrer Anfragen gehören nicht " +
-          "dazu.
-
-" +
+          "dazu.\n\n" +
           "Wir verwenden diese Daten für den Betrieb (Kontingente, Kostenkontrolle) und für die " +
           "Forschung im Forschungsvorhaben Hestia, um zu verstehen, wie die Werkzeuge in der " +
           "Lehrentwicklung genutzt werden. Für die Forschung werten wir sie ohne Kontokennung aus; " +
@@ -393,9 +391,7 @@ export const de = {
           "oder Verhaltenskontrolle findet nicht statt. Logos speichert zu jedem Aufruf nur " +
           "Modell, Tokenzahl und Zeitpunkt, ohne Nutzerkennung, für Betrieb und Abrechnung. " +
           "Rechtsgrundlage: Art. 6 Abs. 1 lit. e DSGVO i. V. m. Art. 4 Abs. 1 und Art. 25 BayDSG " +
-          "sowie Art. 84 BayHIG.
-
-" +
+          "sowie Art. 84 BayHIG.\n\n" +
           "Speicherdauer: solange Ihr Konto besteht. Mit der Löschung des Kontos wird die " +
           "Verknüpfung der Nutzungsdaten mit Ihrem Konto entfernt.",
       },
