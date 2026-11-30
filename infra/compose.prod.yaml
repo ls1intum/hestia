@@ -19,7 +19,7 @@ services:
   postgres:
     # Pinned to a minor release by digest (2026-11-26); bump deliberately. Both postgres services
     # use the same image, so pg_dump always matches the server.
-    image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     container_name: hestia-postgres
     environment:
       POSTGRES_DB: hestia
@@ -206,7 +206,7 @@ services:
   # off-VM system copies the whole directory, so the run must finish before that copy starts.
   # Run one backup by hand: docker exec hestia-backup sh /tmp/backup.sh
   backup:
-    image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     container_name: hestia-backup
     environment:
       PGHOST: postgres
