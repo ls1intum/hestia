@@ -15,24 +15,19 @@ import java.util.UUID;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/**
- * Deletes intake submissions with their files once they are older than the retention period the
- * terms promise ({@code hestia.intake.retention}, default three years from the upload). Runs once a
- * day ({@code hestia.intake.retention-cron}, default 03:45 server time), one organisation at a time
- * with its {@link OrgContext} (row-level security), each in a transaction of its own. Only one
- * instance runs at a time (Postgres advisory lock). The files are rows of
- * {@code materials.intake_file}; nothing of a submission is stored outside the database.
- */
+/** Deletes intake submissions after the retention period of the terms; see server/docs/privacy.md. */
 @Service
 class IntakeRetention {
 
     private static final Logger log = LoggerFactory.getLogger(IntakeRetention.class);
+
+    /** The terms promise at most this long from the upload; not a setting, so it cannot be raised. */
+    static final Period RETENTION = Period.ofYears(3);
 
     /** Advisory lock key of the run (any constant unique within the database). */
     static final long LOCK_KEY = 0x48455354_49413032L;
@@ -40,24 +35,18 @@ class IntakeRetention {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final DataSource dataSource;
-    private final Period retention;
     private final Clock clock = Clock.systemUTC();
 
-    IntakeRetention(JdbcTemplate jdbc, TransactionTemplate tx, DataSource dataSource,
-                    @Value("${hestia.intake.retention:P3Y}") Period retention) {
-        if (retention.isNegative() || retention.isZero()) {
-            throw new IllegalArgumentException("hestia.intake.retention must be positive: " + retention);
-        }
+    IntakeRetention(JdbcTemplate jdbc, TransactionTemplate tx, DataSource dataSource) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.dataSource = dataSource;
-        this.retention = retention;
     }
 
     /** What a run deleted. {@code skipped}: another instance was running. */
-    record Report(boolean skipped, int submissions, int files, int failed) {}
+    record Report(boolean skipped, int submissions, int failed) {}
 
-    @Scheduled(cron = "${hestia.intake.retention-cron:0 45 3 * * *}")
+    @Scheduled(cron = "0 45 3 * * *")
     void daily() {
         try {
             run(clock.instant());
@@ -67,11 +56,13 @@ class IntakeRetention {
     }
 
     Report run(Instant now) {
-        Instant cutoff = now.atOffset(ZoneOffset.UTC).minus(retention).toInstant();
+        // One day early: the run is daily, so nothing may still be there at the next run that has
+        // passed the three years by then.
+        Instant cutoff = now.atOffset(ZoneOffset.UTC).minus(RETENTION).plusDays(1).toInstant();
         try (Connection lockConnection = dataSource.getConnection()) {
             if (!advisoryLock(lockConnection, "pg_try_advisory_lock")) {
                 log.info("Intake retention skipped: another instance is running");
-                return new Report(true, 0, 0, 0);
+                return new Report(true, 0, 0);
             }
             try {
                 return deleteAll(cutoff);
@@ -88,27 +79,22 @@ class IntakeRetention {
         List<UUID> orgIds = jdbc.queryForList("select id from core.organisation", UUID.class);
         Timestamp before = Timestamp.from(cutoff);
         int submissions = 0;
-        int files = 0;
         int failed = 0;
         for (UUID orgId : orgIds) {
             try {
-                int[] deleted = new int[2];
-                OrgContext.run(orgId, () -> tx.executeWithoutResult(status -> {
-                    deleted[1] = jdbc.update("""
-                            delete from materials.intake_file where submission_id in
-                                (select id from materials.intake_submission where created_at < ?)""", before);
-                    deleted[0] = jdbc.update("delete from materials.intake_submission where created_at < ?", before);
-                }));
+                // The files go by ON DELETE CASCADE.
+                int[] deleted = new int[1];
+                OrgContext.run(orgId, () -> tx.executeWithoutResult(status -> deleted[0] =
+                        jdbc.update("delete from materials.intake_submission where created_at < ?", before)));
                 submissions += deleted[0];
-                files += deleted[1];
             } catch (RuntimeException e) {
                 failed++;
                 log.error("Intake retention failed for organisation {}", orgId, e);
             }
         }
-        log.info("Intake retention: {} submissions with {} files deleted (uploaded before {}), {} organisations failed",
-                submissions, files, cutoff, failed);
-        return new Report(false, submissions, files, failed);
+        log.info("Intake retention: {} submissions deleted (uploaded before {}), {} organisations failed",
+                submissions, cutoff, failed);
+        return new Report(false, submissions, failed);
     }
 
     private static boolean advisoryLock(Connection connection, String function) throws SQLException {

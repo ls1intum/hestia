@@ -91,17 +91,17 @@ class IntakeLimitAndRetentionTest extends MaterialsTestBase {
     }
 
     @Test
-    void deletesSubmissionsAndTheirFilesThreeYearsAfterTheUpload() {
-        Instant now = Instant.parse("2030-06-15T04:00:00Z");
-        OffsetDateTime threeYearsAgo = now.atOffset(ZoneOffset.UTC).minusYears(3);
-        UUID expired = insertSubmission(threeYearsAgo.minusMinutes(1).toInstant());
-        UUID kept = insertSubmission(threeYearsAgo.plusMinutes(1).toInstant());
+    void deletesSubmissionsAndTheirFilesBeforeTheyPassThreeYearsByTheNextRun() {
+        Instant now = Instant.parse("2030-06-15T03:45:00Z");
+        // Three years old by the next daily run: deleted now. One minute younger: left for that run.
+        OffsetDateTime threeYearsAtNextRun = now.atOffset(ZoneOffset.UTC).minusYears(3).plusDays(1);
+        UUID expired = insertSubmission(threeYearsAtNextRun.minusMinutes(1).toInstant());
+        UUID kept = insertSubmission(threeYearsAtNextRun.plusMinutes(1).toInstant());
 
         IntakeRetention.Report report = retention.run(now);
 
         assertThat(report.skipped()).isFalse();
         assertThat(report.submissions()).isGreaterThanOrEqualTo(1);
-        assertThat(report.files()).isGreaterThanOrEqualTo(2);
         assertThat(count("materials.intake_submission", "id", expired)).isZero();
         assertThat(count("materials.intake_file", "submission_id", expired)).isZero();
         assertThat(count("materials.intake_submission", "id", kept)).isEqualTo(1);

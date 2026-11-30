@@ -82,15 +82,11 @@ How a run works (`InactivitySweep`):
 ## Intake retention
 
 The intake terms promise that submitted material is kept at most three years from the upload.
-`materials.intake.IntakeRetention` deletes every submission whose `created_at` is older than
-`hestia.intake.retention` (default `P3Y`), with its files (`materials.intake_file`; the files are
-stored only there). It runs daily at `hestia.intake.retention-cron` (default `0 45 3 * * *`, server
-time), takes its own Postgres advisory lock (a second instance skips), works one organisation at a
-time with its `OrgContext`, and logs one line `Intake retention: …` with the counts. There is no dry
-run. Copies outside the database (intake exports, backups) are not covered: exports are deleted
-by hand after use, backups expire with their own retention. A withdrawal before the three years is
-still handled by hand.
-
-The daily submission limit (`hestia.intake.max-submissions-per-day`) holds under parallel uploads:
-`IntakeService.submit` takes a transaction-scoped advisory lock on organisation and submitter
-before it counts, so a second upload of the same submitter waits until the first has committed.
+`materials.intake.IntakeRetention` runs daily at 03:45 (server time) and deletes every submission
+that will be three years old by the next run (`created_at` before now − 3 years + 1 day); its files
+in `materials.intake_file`, the only place they are stored, go by cascade. Period and time are
+constants, not settings, so the promise cannot be changed by configuration. Like the inactivity
+deletion the run takes a Postgres advisory lock (a second instance skips), works one organisation
+at a time with its `OrgContext` and logs one line `Intake retention: …` with the counts.
+Exported copies and backups are not covered (exports are deleted by hand, backups expire on their
+own); a withdrawal before the three years is handled by hand.
