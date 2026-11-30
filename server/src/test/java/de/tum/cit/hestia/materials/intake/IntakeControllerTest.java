@@ -145,6 +145,49 @@ class IntakeControllerTest extends MaterialsTestBase {
     }
 
     @Test
+    void storesTheHashAndSizeOfTheStreamedBytes() throws Exception {
+        byte[] content = new byte[300_000];
+        new java.util.Random(7).nextBytes(content);
+        String id = com.jayway.jsonpath.JsonPath.read(mockMvc.perform(
+                        submission(new MockMultipartFile("files", "big.pdf", "application/pdf", content))
+                        .with(as("teacher-" + UUID.randomUUID())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.files[0].sizeBytes").value(content.length))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        assertThat(jdbc.queryForObject("""
+                select sha256 || '|' || size_bytes from materials.intake_file where submission_id = ?::uuid""",
+                String.class, id))
+                .isEqualTo(IntakeTerms.sha256(content) + "|" + content.length);
+        assertThat(jdbc.queryForObject("select bytes from materials.intake_file where submission_id = ?::uuid",
+                byte[].class, id)).isEqualTo(content);
+    }
+
+    /** A line break in a name would split it in line-based tools such as the export script. */
+    @Test
+    void refusesFileNamesWithControlCharacters() throws Exception {
+        String user = "teacher-" + UUID.randomUUID();
+        for (String name : new String[] {"a\nb.pdf", "a\rb.pdf", "a\u0000.pdf", "tab\t.pdf", "x\u007f.pdf"}) {
+            mockMvc.perform(submission(new MockMultipartFile("files", name, "application/pdf", new byte[] {1}))
+                            .with(as(user)))
+                    .andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(get(BASE + "/submissions").with(as(user))).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void limitsTheSubmissionsPerUserAndDay() throws Exception {
+        String user = "teacher-" + UUID.randomUUID();
+        for (int i = 0; i < 10; i++) {
+            mockMvc.perform(submission(pdf("a" + i + ".pdf")).with(as(user))).andExpect(status().isCreated());
+        }
+        mockMvc.perform(submission(pdf("one-more.pdf")).with(as(user)))
+                .andExpect(status().isTooManyRequests());
+        // Another user is not affected.
+        mockMvc.perform(submission(pdf("a.pdf")).with(as("teacher-" + UUID.randomUUID())))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void researchConsentCanBeWithdrawnAtUpload() throws Exception {
         mockMvc.perform(submission(pdf("a.pdf")).param("consentReplicationPackage", "true")
                         .with(as("teacher-" + UUID.randomUUID())))

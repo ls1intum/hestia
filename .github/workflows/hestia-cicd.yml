@@ -298,13 +298,19 @@ jobs:
             done
             # Java4Shell (CVE-2026-114938, see server/Dockerfile): the running JVM must be a fixed
             # release and run with the intrinsic off. The server checks the effective value itself
-            # at startup (Java4ShellGuard); this catches a lowered base image or a lost flag.
-            version=$(docker exec hestia-server sh -c 'echo "$JAVA_VERSION"')
+            # at startup (Java4ShellGuard); this catches a lowered base image or a lost flag. The
+            # version comes from the java binary in the container, not from the image's label.
+            version=$(docker exec hestia-server java -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -n 1)
             echo "hestia-server runs Java $version"
             case "$version" in
-              jdk-21.0.13.1*|jdk-21.0.1[4-9]*|jdk-21.0.[2-9][0-9]*) ;;
-              *) echo "hestia-server runs Java $version, older than 21.0.13.1 (CVE-2026-114938)"; exit 1 ;;
+              21.0.13.1*|21.0.1[4-9]*|21.0.[2-9][0-9]*) ;;
+              *) echo "hestia-server runs Java '$version', not a release fixed against CVE-2026-114938"; exit 1 ;;
             esac
+            # _JAVA_OPTIONS is read after the command line and could turn the intrinsic back on.
+            if docker exec hestia-server sh -c 'tr "\0" "\n" < /proc/1/environ' | grep -q '^_JAVA_OPTIONS='; then
+              echo "hestia-server has _JAVA_OPTIONS set; it could override -XX:-UseBASE64Intrinsics"
+              exit 1
+            fi
             if ! docker exec hestia-server sh -c 'tr "\0" " " < /proc/1/cmdline' | grep -q -- '-XX:-UseBASE64Intrinsics'; then
               echo "hestia-server runs without -XX:-UseBASE64Intrinsics (CVE-2026-114938)"
               exit 1

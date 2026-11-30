@@ -91,7 +91,9 @@ comparable across prompt changes.
 5. Regenerate the client types (see [client/README.md](../../apps/learninggoalhub/client/README.md#api-client)) and commit
    `openapi.json` and `schema.d.ts` with the change. For endpoints other apps use, update
    [docs/api.md](../../apps/learninggoalhub/docs/api.md). The materials OpenAPI document is
-   `/v3/api-docs/materials` (paths without the module prefix). Prefer additive changes there; the
+   `/v3/api-docs/materials` (paths without the module prefix); like all OpenAPI documents it is
+   served only under profile `local` or with `API_DOCS_ENABLED=true`, and the tests compare it with
+   the checked-in snapshot. Prefer additive changes there; the
    ports in `core.spi` and the other modules depend on the current shapes.
 
 ### an LLM call

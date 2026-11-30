@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class DeployGuardTest {
 
@@ -36,6 +38,26 @@ class DeployGuardTest {
     void localOnTheProductionTargetIsRefused() {
         assertThatThrownBy(() -> DeployGuard.check(List.of("local"), "Production", false))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    /** Only the exact target Staging may run the development login; anything else deployed refuses. */
+    @ParameterizedTest
+    @ValueSource(strings = {"production", "PRODUCTION", "Prod", "staging", " Staging", "Staging ", "Demo", "Test"})
+    void localOnAnyOtherDeployTargetIsRefused(String target) {
+        assertThatThrownBy(() -> DeployGuard.check(List.of("local"), target, false))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Staging");
+    }
+
+    @Test
+    void localWithoutADeployTargetStarts() {
+        assertThatCode(() -> DeployGuard.check(List.of("local"), "", false)).doesNotThrowAnyException();
+        assertThatCode(() -> DeployGuard.check(List.of("local"), "  ", false)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void anyDeployTargetWithoutDevelopmentLoginStarts() {
+        assertThatCode(() -> DeployGuard.check(List.of("prod"), "Demo", false)).doesNotThrowAnyException();
     }
 
     @Test

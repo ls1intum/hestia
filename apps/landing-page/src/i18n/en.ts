@@ -177,7 +177,7 @@ export const en: Dictionary = {
     backToHome: "Back to homepage",
     intro:
       "The Technical University of Munich (TUM) takes the protection of personal data seriously " +
-      "and relies on secure, encrypted communication (e.g. HTTPS with a TUM certificate, TLS 1.3, " +
+      "and relies on secure, encrypted communication (e.g. HTTPS with a TUM certificate, TLS 1.2 or higher, " +
       "HSTS). Within the Hestia research and teaching initiative we process personal data on this " +
       "website and in the Hestia tools (ExamLense, LearningGoalHub, Workshopper) in compliance with " +
       "applicable data protection law. Unless stated otherwise, the legal basis is Art. 6(1)(e) " +
@@ -220,8 +220,8 @@ export const en: Dictionary = {
         heading: "Recipients of personal data",
         body:
           "The technical operation of the servers takes place within TUM (Professorship for Applied " +
-          "Education Technologies; servers under *.aet.cit.tum.de). Backups are performed " +
-          "exclusively within the European Union.\n\n" +
+          "Education Technologies; servers under *.aet.cit.tum.de). The data is backed up daily; " +
+          "the backups are stored encrypted on TUM servers and do not leave TUM.\n\n" +
           "For the AI-assisted features, content is processed via the Logos service, which is also " +
           "operated by the Professorship for Applied Education Technologies on TUM infrastructure. " +
           "Content is transmitted to external, commercial language-model providers only if you " +
@@ -246,9 +246,12 @@ export const en: Dictionary = {
           "retention periods into account. Account data is stored for the duration of use and " +
           "deleted on request. User accounts, including their content, are deleted automatically " +
           "after one year of inactivity: after 300 and after 350 days without sign-in we record a " +
-          "warning that you see at your next sign-in, and after 365 days the account is deleted. Signing in again " +
-          "resets the period. Server log files are automatically deleted after 90 days at most (see " +
-          "“Logging”).",
+          "warning that you see at your next sign-in, and after 365 days the account is deleted. " +
+          "Signing in again resets the period. Uploaded teaching material (see “Donating material”) " +
+          "is exempt from this: it is stored for at most three years from the upload and deleted " +
+          "immediately when you withdraw your consent. Server log files are automatically deleted " +
+          "after 90 days at most (see “Logging”). Deleted data is removed from all backups no later " +
+          "than 45 days after deletion.",
       },
       {
         heading: "Your rights",
@@ -318,15 +321,15 @@ export const en: Dictionary = {
         heading: "Sign-in (Shibboleth / DFN-AAI)",
         body:
           "The Hestia tools are publicly reachable; using them requires signing in. Sign-in is " +
-          "handled via Shibboleth within the higher-education federation DFN-AAI. This lets members " +
-          "of TUM as well as members of other participating institutions sign in with their home " +
-          "credentials.\n\n" +
+          "handled via Shibboleth (SAML). Members of TUM sign in with their TUM account. Sign-in " +
+          "for members of other institutions via the higher-education federation DFN-AAI is " +
+          "prepared and will be enabled step by step.\n\n" +
           "Authentication takes place exclusively at your home institution; we never learn your " +
           "password. Depending on its configuration, your home institution transmits the attributes " +
           "required for operation, in particular a (possibly pseudonymous) user identifier, name, " +
-          "email address, and your institution and role. From these we create a user account so we " +
-          "can associate your content with you. The account stores your user identifier, name and " +
-          "institution. We use the email address only during the session and do not store it.\n\n" +
+          "email address and your institution. In the user account we store the identifier, name " +
+          "and institution so we can associate your content with you; the email address only for " +
+          "the duration of the session.\n\n" +
           "Storage period: account data is stored for the duration of use and deleted on request, " +
           "unless statutory retention periods apply. After one year of inactivity the account is " +
           "deleted automatically (see “Storage period”).",
@@ -398,9 +401,13 @@ export const en: Dictionary = {
       {
         heading: "Donating material",
         body:
-          "You may voluntarily provide us with teaching materials for research. Uploads go to a " +
-          "Nextcloud instance on TUM infrastructure; no login is required. You decide yourself " +
-          "which materials to share. Publication in the sense of open science only takes place with " +
+          "You may voluntarily provide us with teaching materials for evaluation and research. " +
+          "Uploads go through the Hestia tools after signing in (upload page) or, " +
+          "without a login, to a Nextcloud instance on TUM infrastructure. For uploads in Hestia " +
+          "we store your identifier from the sign-in, a contact address you may provide, the " +
+          "uploaded files, your consents with their time and the version of the terms of use you " +
+          "accepted. Use for research and publication in a replication package are separate, " +
+          "voluntary consents. You decide yourself which materials to share. Publication in the sense of open science only takes place with " +
           "your consent. Legal basis: your consent (Art. 6(1)(a) GDPR). Please do not upload " +
           "unnecessary personal data of third parties.",
       },

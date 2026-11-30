@@ -4,8 +4,10 @@
 # WARNING: this profile bypasses SAML: the development login signs requests in as 'dev-local-user'.
 # It must never be active in production.
 
-# Browsable API docs of the assessment module while developing (off by default, see modules/assessment.yml).
+# Browsable API docs while developing (off by default, see application.yml and modules/assessment.yml).
 springdoc:
+  api-docs:
+    enabled: true
   swagger-ui:
     enabled: true
 

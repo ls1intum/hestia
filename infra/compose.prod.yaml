@@ -184,8 +184,12 @@ services:
       - "traefik.http.services.examlense.loadbalancer.server.port=80"
     restart: unless-stopped
 
-  # Daily pg_dump of the whole database into a host directory, outside the postgres volume.
-  # Keeps BACKUP_KEEP_DAYS days of dumps. Same image as postgres, so pg_dump matches.
+  # Daily backup into a host directory, outside the data volumes: a pg_dump of the whole database
+  # and a tar of the file volume `storage`, taken in the same run at BACKUP_AT (local time, TZ).
+  # Keeps BACKUP_KEEP_DAYS days. Same image as postgres, so pg_dump matches. A successful run
+  # writes `last-success`; the healthcheck turns unhealthy when it is older than 26 hours. An
+  # off-VM system copies the whole directory, so the run must finish before that copy starts.
+  # Run one backup by hand: docker exec hestia-backup sh /tmp/backup.sh
   backup:
     image: postgres:16
     container_name: hestia-backup
@@ -194,29 +198,54 @@ services:
       PGDATABASE: hestia
       PGUSER: postgres
       PGPASSWORD: ${HESTIA_POSTGRES_PASSWORD:?set HESTIA_POSTGRES_PASSWORD in .env}
-      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-13}
+      BACKUP_AT: ${BACKUP_AT:-01:00}
+      TZ: ${BACKUP_TZ:-Europe/Berlin}
     volumes:
       - ${BACKUP_DIR:-/opt/hestia/backups/hestia}:/backups
+      - storage:/storage:ro
     depends_on:
       postgres:
         condition: service_healthy
     entrypoint: ["sh", "-c"]
     command:
       - |
+        cat > /tmp/backup.sh <<'SCRIPT'
+        set -u
+        stamp=$$(date +%Y%m%d-%H%M%S)
+        dump=/backups/hestia-$$stamp.dump
+        files=/backups/hestia-storage-$$stamp.tar
+        # Old backups are pruned only after a complete new one was written, so a run of failures
+        # never deletes the last good backups. The tar is uncompressed: the files are mostly PDFs
+        # and the off-VM copy deduplicates unchanged content.
+        if pg_dump -Fc -f "$$dump.partial" && tar cf "$$files.partial" -C /storage .; then
+          mv "$$dump.partial" "$$dump"
+          mv "$$files.partial" "$$files"
+          date -Iseconds > /backups/last-success
+          echo "backup written: $$dump $$files"
+          find /backups -name 'hestia-*' -mtime +"$$BACKUP_KEEP_DAYS" -delete
+        else
+          rm -f "$$dump.partial" "$$files.partial"
+          echo "backup FAILED" >&2
+          exit 1
+        fi
+        SCRIPT
+        # First start or a missed day: back up right away instead of waiting for BACKUP_AT.
+        if [ -z "$$(find /backups/last-success -mmin -1560 2>/dev/null)" ]; then
+          sh /tmp/backup.sh
+        fi
         while true; do
-          file=/backups/hestia-$$(date +%Y%m%d-%H%M%S).dump
-          # Old dumps are pruned only after a new one was written, so a run of failures never
-          # deletes the last good backups.
-          if pg_dump -Fc -f "$$file.partial"; then
-            mv "$$file.partial" "$$file"
-            echo "backup written: $$file"
-            find /backups -name 'hestia-*.dump' -mtime +$$BACKUP_KEEP_DAYS -delete
-          else
-            rm -f "$$file.partial"
-            echo "backup FAILED" >&2
-          fi
-          sleep 86400
+          now=$$(date +%s)
+          next=$$(date -d "today $$BACKUP_AT" +%s)
+          [ "$$next" -gt "$$now" ] || next=$$(date -d "tomorrow $$BACKUP_AT" +%s)
+          sleep $$((next - now))
+          sh /tmp/backup.sh
         done
+    healthcheck:
+      test: ["CMD-SHELL", "test -n \"$$(find /backups/last-success -mmin -1560)\""]
+      interval: 10m
+      timeout: 10s
+      start_period: 30m
     restart: unless-stopped
 
 networks:

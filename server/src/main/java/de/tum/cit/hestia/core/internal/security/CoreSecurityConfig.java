@@ -16,6 +16,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.ServletContextInitializer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -95,6 +96,27 @@ class CoreSecurityConfig {
         return env.getProperty("hestia.dev-login.impersonation", Boolean.class, false);
     }
 
+    /** A deployment (Staging or Production) names its target; local development does not. */
+    private boolean deployed() {
+        String target = env.getProperty("HESTIA_DEPLOY_TARGET");
+        return target != null && !target.isBlank();
+    }
+
+    /**
+     * Marks the session cookie {@code Secure} on a deployment. The deployments are reached only over
+     * HTTPS, but Tomcat is spoken to over plain HTTP behind the proxies and would leave the flag off.
+     * Local development on http://localhost keeps the cookie without it.
+     */
+    @Bean
+    ServletContextInitializer secureSessionCookieOnDeployments() {
+        boolean deployed = deployed();
+        return servletContext -> {
+            if (deployed) {
+                servletContext.getSessionCookieConfig().setSecure(true);
+            }
+        };
+    }
+
     @Bean
     SecurityFilterChain hestiaFilterChain(
             HttpSecurity http,
@@ -121,7 +143,7 @@ class CoreSecurityConfig {
         http
             .cors(cors -> cors.configurationSource(assessmentCors(assessmentCorsOrigins)))
             .csrf(csrf -> csrf
-                .csrfTokenRepository(SpaCsrf.repository())
+                .csrfTokenRepository(SpaCsrf.repository(deployed()))
                 .csrfTokenRequestHandler(new SpaCsrf.RequestHandler()))
             .addFilterAfter(new SpaCsrf.CookieFilter(), BasicAuthenticationFilter.class)
             .authorizeHttpRequests(auth -> auth
