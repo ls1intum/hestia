@@ -373,19 +373,22 @@ export const en: Dictionary = {
       {
         heading: "Usage data of the AI features",
         body:
-          "For every call to a language model we store usage data: your user account, the course, " +
-          "the tool and the purpose of the call, provider and model, the number of tokens processed " +
-          "and the time. The content of your requests is not part of it.\n\n" +
-          "We use this data for operation (quotas, abuse protection, cost control) and for " +
-          "research in the Hestia research project, to understand how the tools are used in " +
-          "course development. The Logos service also records metadata for each call (model, " +
-          "token count, time), but no content and no user identifier; the Logos team at the same " +
-          "professorship uses it only for operation and billing. Results are published only in aggregated or " +
-          "anonymised form. The data is not used to monitor your performance or behaviour. Legal " +
-          "basis: Art. 6(1)(e) GDPR in conjunction with Art. 4(1) and Art. 25 BayDSG and Art. 84 " +
-          "BayHIG.\n\n" +
-          "Storage period: when your account is deleted, the usage data is no longer linked to " +
-          "you.",
+          "For every AI job and every call to a language model we store usage data: your user " +
+          "account, the course, the tool and the purpose, provider and model, the number of tokens " +
+          "processed and the time. The content of your requests is not part of it.
+
+" +
+          "We use this data for operation (quotas, cost control) and for research in the Hestia " +
+          "research project, to understand how the tools are used in course development. For the " +
+          "research we analyse it without the account identifier; results are published only in " +
+          "aggregated or anonymised form. The data is not used to monitor your performance or " +
+          "behaviour. Logos stores only the model, token count and time of each call, without a " +
+          "user identifier, for operation and billing. Legal basis: Art. 6(1)(e) GDPR in " +
+          "conjunction with Art. 4(1) and Art. 25 BayDSG and Art. 84 BayHIG.
+
+" +
+          "Storage period: as long as your account exists. When the account is deleted, the link " +
+          "between the usage data and your account is removed.",
       },
       {
         heading: "Newsletter",

@@ -380,20 +380,24 @@ export const de = {
       {
         heading: "Nutzungsdaten der KI-Funktionen",
         body:
-          "Zu jedem Aufruf eines Sprachmodells speichern wir Nutzungsdaten: Ihr Nutzerkonto, den " +
-          "Kurs, das Werkzeug und den Zweck des Aufrufs, Anbieter und Modell, die Zahl der " +
-          "verarbeiteten Tokens und den Zeitpunkt. Die Inhalte Ihrer Anfragen gehören nicht dazu.\n\n" +
-          "Wir verwenden diese Daten für den Betrieb (Kontingente, Missbrauchsschutz, " +
-          "Kostenkontrolle) und für die Forschung im Forschungsvorhaben Hestia, um zu verstehen, " +
-          "wie die Werkzeuge in der Lehrentwicklung genutzt werden. Der Dienst Logos erfasst zu " +
-          "jedem Aufruf ebenfalls Metadaten (Modell, Tokenzahl, Zeitpunkt), aber keine Inhalte und " +
-          "keine Nutzerkennung; das Logos-Team an derselben Professur nutzt sie nur für Betrieb " +
-          "und Abrechnung. Ergebnisse werden " +
-          "nur zusammengefasst oder anonymisiert veröffentlicht. Eine Leistungs- oder " +
-          "Verhaltenskontrolle findet nicht statt. Rechtsgrundlage: Art. 6 Abs. 1 lit. e DSGVO " +
-          "i. V. m. Art. 4 Abs. 1 und Art. 25 BayDSG sowie Art. 84 BayHIG.\n\n" +
-          "Speicherdauer: Mit der Löschung Ihres Kontos verlieren die Nutzungsdaten den Bezug zu " +
-          "Ihrer Person.",
+          "Zu jedem KI-Auftrag und jedem Aufruf eines Sprachmodells speichern wir Nutzungsdaten: " +
+          "Ihr Nutzerkonto, den Kurs, das Werkzeug und den Zweck, Anbieter und Modell, die Zahl " +
+          "der verarbeiteten Tokens und den Zeitpunkt. Die Inhalte Ihrer Anfragen gehören nicht " +
+          "dazu.
+
+" +
+          "Wir verwenden diese Daten für den Betrieb (Kontingente, Kostenkontrolle) und für die " +
+          "Forschung im Forschungsvorhaben Hestia, um zu verstehen, wie die Werkzeuge in der " +
+          "Lehrentwicklung genutzt werden. Für die Forschung werten wir sie ohne Kontokennung aus; " +
+          "Ergebnisse werden nur zusammengefasst oder anonymisiert veröffentlicht. Eine Leistungs- " +
+          "oder Verhaltenskontrolle findet nicht statt. Logos speichert zu jedem Aufruf nur " +
+          "Modell, Tokenzahl und Zeitpunkt, ohne Nutzerkennung, für Betrieb und Abrechnung. " +
+          "Rechtsgrundlage: Art. 6 Abs. 1 lit. e DSGVO i. V. m. Art. 4 Abs. 1 und Art. 25 BayDSG " +
+          "sowie Art. 84 BayHIG.
+
+" +
+          "Speicherdauer: solange Ihr Konto besteht. Mit der Löschung des Kontos wird die " +
+          "Verknüpfung der Nutzungsdaten mit Ihrem Konto entfernt.",
       },
       {
         heading: "Newsletter",
