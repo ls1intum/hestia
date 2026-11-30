@@ -1,7 +1,7 @@
 # Multi-stage build for the learninggoalhub React/Vite client.
 # The runtime image is nginx: it serves the static build and proxies /api to the server.
 
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
