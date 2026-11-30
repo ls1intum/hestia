@@ -325,7 +325,8 @@ export const en: Dictionary = {
           "password. Depending on its configuration, your home institution transmits the attributes " +
           "required for operation, in particular a (possibly pseudonymous) user identifier, name, " +
           "email address, and your institution and role. From these we create a user account so we " +
-          "can associate your content with you.\n\n" +
+          "can associate your content with you. The account stores your user identifier, name and " +
+          "institution. We use the email address only during the session and do not store it.\n\n" +
           "Storage period: account data is stored for the duration of use and deleted on request, " +
           "unless statutory retention periods apply. After one year of inactivity the account is " +
           "deleted automatically (see “Storage period”).",

@@ -330,7 +330,9 @@ export const de = {
           "Passwort erfahren wir nicht. Von dort werden uns – je nach deren Konfiguration – die für " +
           "den Betrieb erforderlichen Attribute übermittelt, insbesondere eine (ggf. pseudonyme) " +
           "Nutzerkennung, Name, E-Mail-Adresse sowie Ihre Einrichtung und Rolle. Daraus legen wir " +
-          "ein Nutzerkonto an, um Ihnen Ihre Inhalte zuzuordnen.\n\n" +
+          "ein Nutzerkonto an, um Ihnen Ihre Inhalte zuzuordnen. Im Konto speichern wir Ihre " +
+          "Nutzerkennung, Ihren Namen und Ihre Einrichtung. Die E-Mail-Adresse verwenden wir nur " +
+          "während der Sitzung und speichern sie nicht.\n\n" +
           "Speicherdauer: Kontodaten werden für die Dauer der Nutzung gespeichert und auf Antrag " +
           "gelöscht, soweit keine gesetzlichen Aufbewahrungsfristen entgegenstehen. Nach einem " +
           "Jahr Inaktivität wird das Konto automatisch gelöscht (siehe „Dauer der Speicherung“).",
