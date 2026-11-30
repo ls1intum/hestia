@@ -71,10 +71,22 @@ How a run works (`InactivitySweep`):
   viewer, and a shared personal course becomes an ordinary course. Then the `app_user` row goes;
   the database removes memberships, consents and user-private objects and sets `created_by` to null.
   Intake submissions are kept: they are not linked to the account and have their own retention in
-  the intake terms.
+  the intake terms (see below).
 - **Notice after login.** `GET /core/api/privacy/inactivity-notices` lists the latest
   unacknowledged warning; the clients show it once after login and acknowledge it
   (`POST .../inactivity-notices/acknowledge`).
 - **Notifier.** `InactivityNotifier` is called after a warning was committed. The default (`log`)
   logs ids only. `mail` is a placeholder that refuses to start: Hestia stores no e-mail address and
   no mail server is configured, so e-mail delivery needs a decision first.
+
+## Intake retention
+
+The intake terms promise that submitted material is kept at most three years from the upload.
+`materials.intake.IntakeRetention` runs daily at 03:45 (server time) and deletes every submission
+that will be three years old by the next run (`created_at` before now − 3 years + 1 day); its files
+in `materials.intake_file`, the only place they are stored, go by cascade. Period and time are
+constants, not settings, so the promise cannot be changed by configuration. Like the inactivity
+deletion the run takes a Postgres advisory lock (a second instance skips), works one organisation
+at a time with its `OrgContext` and logs one line `Intake retention: …` with the counts.
+Exported copies and backups are not covered (exports are deleted by hand, backups expire on their
+own); a withdrawal before the three years is handled by hand.

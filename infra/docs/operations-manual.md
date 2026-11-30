@@ -454,6 +454,9 @@ Then copy the folder off the VM (`scp -r`) and delete it there. The exported dat
 and copyrighted course material: handle them like the database dumps. A different container name
 can be set with `HESTIA_POSTGRES_CONTAINER`.
 
+Submissions are deleted automatically after three years (`server/docs/privacy.md`, Intake
+retention); exported copies are not. Log: `sudo docker logs hestia-server | grep -i 'intake retention'`.
+
 ## 8. Quick reference
 
 ```bash
