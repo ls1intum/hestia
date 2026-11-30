@@ -247,7 +247,7 @@ export const en: Dictionary = {
           "deleted on request. User accounts, including their content, are deleted automatically " +
           "after one year of inactivity: after 300 days without sign-in you receive a warning, after " +
           "350 days a final reminder, and after 365 days the account is deleted. Signing in again " +
-          "resets the period. Server log files are automatically deleted after 90 days (see " +
+          "resets the period. Server log files are automatically deleted after 90 days at most (see " +
           "“Logging”).",
       },
       {
@@ -293,7 +293,7 @@ export const en: Dictionary = {
           "• Browser and operating system identification data (if transmitted)\n" +
           "• Referrer website (if transmitted)\n\n" +
           "The analysis serves to detect and defend against attacks and for error analysis. " +
-          "Storage period: log files are automatically deleted after 90 days, unless needed to " +
+          "Storage period: log files are automatically deleted after 90 days at most, unless needed to " +
           "investigate a specific security incident.",
       },
       {
@@ -368,6 +368,23 @@ export const en: Dictionary = {
           "Depending on the provider and plan, it cannot be ruled out that transmitted content is " +
           "processed further. Therefore do not transmit confidential or personal data that is not " +
           "necessary for the request.",
+      },
+      {
+        heading: "Usage data of the AI features",
+        body:
+          "For every call to a language model we store usage data: your user account, the course, " +
+          "the tool and the purpose of the call, provider and model, the number of tokens processed " +
+          "and the time. The content of your requests is not part of it.\n\n" +
+          "We use this data for operation (quotas, abuse protection, cost control) and for " +
+          "research in the Hestia research project, to understand how the tools are used in " +
+          "course development. The Logos service also records metadata for each call (model, " +
+          "token count, time), but no content and no user identifier; the Logos team at the same " +
+          "professorship uses it only for operation and billing. Results are published only in aggregated or " +
+          "anonymised form. The data is not used to monitor your performance or behaviour. Legal " +
+          "basis: Art. 6(1)(e) GDPR in conjunction with Art. 4(1) and Art. 25 BayDSG and Art. 84 " +
+          "BayHIG.\n\n" +
+          "Storage period: when your account is deleted, the usage data is no longer linked to " +
+          "you.",
       },
       {
         heading: "Newsletter",

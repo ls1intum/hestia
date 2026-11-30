@@ -252,7 +252,7 @@ export const de = {
           "Inhalte: Nach 300 Tagen ohne Anmeldung erhalten Sie eine Warnung, nach 350 Tagen eine " +
           "letzte Erinnerung, nach 365 Tagen wird das Konto gelöscht. Eine erneute Anmeldung setzt " +
           "die Frist zurück. Server-Logdateien " +
-          "werden nach 90 Tagen automatisch gelöscht (siehe „Protokollierung“).",
+          "werden spätestens nach 90 Tagen automatisch gelöscht (siehe „Protokollierung“).",
       },
       {
         heading: "Ihre Rechte",
@@ -298,7 +298,7 @@ export const de = {
           "• Browser- und Betriebssystem-Erkennungsdaten (sofern übermittelt)\n" +
           "• Referrer-Webseite (sofern übermittelt)\n\n" +
           "Die Auswertung dient der Erkennung und Abwehr von Angriffen sowie der Fehleranalyse. " +
-          "Speicherdauer: Logdateien werden nach 90 Tagen automatisch gelöscht, sofern sie nicht " +
+          "Speicherdauer: Logdateien werden spätestens nach 90 Tagen automatisch gelöscht, sofern sie nicht " +
           "zur Aufklärung eines konkreten Sicherheitsvorfalls benötigt werden.",
       },
       {
@@ -374,6 +374,24 @@ export const de = {
           "Anbieter und Tarif kann nicht ausgeschlossen werden, dass übermittelte Inhalte " +
           "weiterverarbeitet werden. Übermitteln Sie daher keine vertraulichen oder " +
           "personenbezogenen Daten, die für die Anfrage nicht erforderlich sind.",
+      },
+      {
+        heading: "Nutzungsdaten der KI-Funktionen",
+        body:
+          "Zu jedem Aufruf eines Sprachmodells speichern wir Nutzungsdaten: Ihr Nutzerkonto, den " +
+          "Kurs, das Werkzeug und den Zweck des Aufrufs, Anbieter und Modell, die Zahl der " +
+          "verarbeiteten Tokens und den Zeitpunkt. Die Inhalte Ihrer Anfragen gehören nicht dazu.\n\n" +
+          "Wir verwenden diese Daten für den Betrieb (Kontingente, Missbrauchsschutz, " +
+          "Kostenkontrolle) und für die Forschung im Forschungsvorhaben Hestia, um zu verstehen, " +
+          "wie die Werkzeuge in der Lehrentwicklung genutzt werden. Der Dienst Logos erfasst zu " +
+          "jedem Aufruf ebenfalls Metadaten (Modell, Tokenzahl, Zeitpunkt), aber keine Inhalte und " +
+          "keine Nutzerkennung; das Logos-Team an derselben Professur nutzt sie nur für Betrieb " +
+          "und Abrechnung. Ergebnisse werden " +
+          "nur zusammengefasst oder anonymisiert veröffentlicht. Eine Leistungs- oder " +
+          "Verhaltenskontrolle findet nicht statt. Rechtsgrundlage: Art. 6 Abs. 1 lit. e DSGVO " +
+          "i. V. m. Art. 4 Abs. 1 und Art. 25 BayDSG sowie Art. 84 BayHIG.\n\n" +
+          "Speicherdauer: Mit der Löschung Ihres Kontos verlieren die Nutzungsdaten den Bezug zu " +
+          "Ihrer Person.",
       },
       {
         heading: "Newsletter",
