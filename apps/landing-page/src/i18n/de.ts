@@ -250,13 +250,13 @@ export const de = {
           "gesetzlicher Aufbewahrungsfristen zur Aufgabenerfüllung erforderlich ist. Kontodaten " +
           "werden für die Dauer der Nutzung gespeichert und auf Antrag gelöscht. Nutzerkonten " +
           "werden nach einem Jahr Inaktivität automatisch gelöscht, einschließlich der zugehörigen " +
-          "Inhalte: Nach 300 Tagen ohne Anmeldung erhalten Sie eine Warnung, nach 350 Tagen eine " +
-          "letzte Erinnerung, nach 365 Tagen wird das Konto gelöscht. Eine erneute Anmeldung setzt " +
-          "die Frist zurück. Hochgeladenes Lehrmaterial (siehe „Material spenden“) ist davon " +
+          "Inhalte: Nach 300 und nach 350 Tagen ohne Anmeldung hinterlegen wir eine Warnung, die Sie " +
+          "bei der nächsten Anmeldung sehen; nach 365 Tagen wird das Konto gelöscht. Eine Anmeldung " +
+          "setzt die Frist zurück. Hochgeladenes Lehrmaterial (siehe „Material spenden“) ist davon " +
           "ausgenommen: Es wird höchstens drei Jahre ab dem Hochladen gespeichert und auf Widerruf " +
-          "sofort gelöscht. Server-Logdateien werden nach 90 Tagen automatisch gelöscht (siehe " +
-          "„Protokollierung“). Gelöschte Daten sind spätestens 45 Tage nach der Löschung auch aus " +
-          "allen Datensicherungen entfernt.",
+          "sofort gelöscht. Server-Logdateien werden spätestens nach 90 Tagen automatisch gelöscht " +
+          "(siehe „Protokollierung“). Gelöschte Daten sind spätestens 45 Tage nach der Löschung auch " +
+          "aus allen Datensicherungen entfernt.",
       },
       {
         heading: "Ihre Rechte",
@@ -302,7 +302,7 @@ export const de = {
           "• Browser- und Betriebssystem-Erkennungsdaten (sofern übermittelt)\n" +
           "• Referrer-Webseite (sofern übermittelt)\n\n" +
           "Die Auswertung dient der Erkennung und Abwehr von Angriffen sowie der Fehleranalyse. " +
-          "Speicherdauer: Logdateien werden nach 90 Tagen automatisch gelöscht, sofern sie nicht " +
+          "Speicherdauer: Logdateien werden spätestens nach 90 Tagen automatisch gelöscht, sofern sie nicht " +
           "zur Aufklärung eines konkreten Sicherheitsvorfalls benötigt werden.",
       },
       {
@@ -379,6 +379,24 @@ export const de = {
           "Anbieter und Tarif kann nicht ausgeschlossen werden, dass übermittelte Inhalte " +
           "weiterverarbeitet werden. Übermitteln Sie daher keine vertraulichen oder " +
           "personenbezogenen Daten, die für die Anfrage nicht erforderlich sind.",
+      },
+      {
+        heading: "Nutzungsdaten der KI-Funktionen",
+        body:
+          "Zu jedem KI-Auftrag und jedem Aufruf eines Sprachmodells speichern wir Nutzungsdaten: " +
+          "Ihr Nutzerkonto, den Kurs, das Werkzeug und den Zweck, Anbieter und Modell, die Zahl " +
+          "der verarbeiteten Tokens und den Zeitpunkt. Die Inhalte Ihrer Anfragen gehören nicht " +
+          "dazu.\n\n" +
+          "Wir verwenden diese Daten für den Betrieb (Kontingente, Kostenkontrolle) und für die " +
+          "Forschung im Forschungsvorhaben Hestia, um zu verstehen, wie die Werkzeuge in der " +
+          "Lehrentwicklung genutzt werden. Für die Forschung werten wir sie ohne Kontokennung aus; " +
+          "Ergebnisse werden nur zusammengefasst oder anonymisiert veröffentlicht. Eine Leistungs- " +
+          "oder Verhaltenskontrolle findet nicht statt. Logos speichert zu jedem Aufruf nur " +
+          "Modell, Tokenzahl und Zeitpunkt, ohne Nutzerkennung, für Betrieb und Abrechnung. " +
+          "Rechtsgrundlage: Art. 6 Abs. 1 lit. e DSGVO i. V. m. Art. 4 Abs. 1 und Art. 25 BayDSG " +
+          "sowie Art. 84 BayHIG.\n\n" +
+          "Speicherdauer: solange Ihr Konto besteht. Mit der Löschung des Kontos wird die " +
+          "Verknüpfung der Nutzungsdaten mit Ihrem Konto entfernt.",
       },
       {
         heading: "Newsletter",

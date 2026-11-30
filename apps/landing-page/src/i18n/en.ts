@@ -245,13 +245,13 @@ export const en: Dictionary = {
           "Personal data is stored only as long as necessary to fulfil our tasks, taking statutory " +
           "retention periods into account. Account data is stored for the duration of use and " +
           "deleted on request. User accounts, including their content, are deleted automatically " +
-          "after one year of inactivity: after 300 days without sign-in you receive a warning, after " +
-          "350 days a final reminder, and after 365 days the account is deleted. Signing in again " +
-          "resets the period. Uploaded teaching material (see “Donating material”) is exempt from " +
-          "this: it is stored for at most three years from the upload and deleted immediately when " +
-          "you withdraw your consent. Server log files are automatically deleted after 90 days (see " +
-          "“Logging”). Deleted data is removed from all backups no later than 45 days after " +
-          "deletion.",
+          "after one year of inactivity: after 300 and after 350 days without sign-in we record a " +
+          "warning that you see at your next sign-in, and after 365 days the account is deleted. " +
+          "Signing in again resets the period. Uploaded teaching material (see “Donating material”) " +
+          "is exempt from this: it is stored for at most three years from the upload and deleted " +
+          "immediately when you withdraw your consent. Server log files are automatically deleted " +
+          "after 90 days at most (see “Logging”). Deleted data is removed from all backups no later " +
+          "than 45 days after deletion.",
       },
       {
         heading: "Your rights",
@@ -296,7 +296,7 @@ export const en: Dictionary = {
           "• Browser and operating system identification data (if transmitted)\n" +
           "• Referrer website (if transmitted)\n\n" +
           "The analysis serves to detect and defend against attacks and for error analysis. " +
-          "Storage period: log files are automatically deleted after 90 days, unless needed to " +
+          "Storage period: log files are automatically deleted after 90 days at most, unless needed to " +
           "investigate a specific security incident.",
       },
       {
@@ -372,6 +372,22 @@ export const en: Dictionary = {
           "Depending on the provider and plan, it cannot be ruled out that transmitted content is " +
           "processed further. Therefore do not transmit confidential or personal data that is not " +
           "necessary for the request.",
+      },
+      {
+        heading: "Usage data of the AI features",
+        body:
+          "For every AI job and every call to a language model we store usage data: your user " +
+          "account, the course, the tool and the purpose, provider and model, the number of tokens " +
+          "processed and the time. The content of your requests is not part of it.\n\n" +
+          "We use this data for operation (quotas, cost control) and for research in the Hestia " +
+          "research project, to understand how the tools are used in course development. For the " +
+          "research we analyse it without the account identifier; results are published only in " +
+          "aggregated or anonymised form. The data is not used to monitor your performance or " +
+          "behaviour. Logos stores only the model, token count and time of each call, without a " +
+          "user identifier, for operation and billing. Legal basis: Art. 6(1)(e) GDPR in " +
+          "conjunction with Art. 4(1) and Art. 25 BayDSG and Art. 84 BayHIG.\n\n" +
+          "Storage period: as long as your account exists. When the account is deleted, the link " +
+          "between the usage data and your account is removed.",
       },
       {
         heading: "Newsletter",
