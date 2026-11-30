@@ -141,6 +141,14 @@ cd /opt/hestia/traefik
 sudo docker compose -f compose.yaml up -d
 ```
 
+**(TUM) Newer VMs use `pira-client` instead of `rbg-cert`.** There `/var/lib/rbg-cert/live` is a
+symlink to `/etc/pira-client/live`, which the Traefik container cannot follow unless it is mounted:
+mount `/etc/pira-client/` read-only instead of `/var/lib/rbg-cert/` in `compose.yaml` and use
+`/etc/pira-client/live/...` in `dynamic_conf.yml`. Request and install with
+`sudo pira-client --show`, `sudo pira-client --force-request`, then `sudo pira-client` once the
+certificate is issued. The renewal hook goes to `/etc/pira-client/hooks/` (a script that runs
+`docker restart hestia-traefik`); hooks run in alphabetical order and stop at the first failure.
+
 `infra/traefik/dynamic_conf.yml` names the certificate files by the VM's host name
 (`/var/lib/rbg-cert/live/host:f:<vm-name>.fullchain.pem` and `.privkey.pem`). Edit the two pairs of
 paths (certificates and default store) to the names you see in `ls /var/lib/rbg-cert/live/` before
