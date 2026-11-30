@@ -198,7 +198,7 @@ services:
       PGDATABASE: hestia
       PGUSER: postgres
       PGPASSWORD: ${HESTIA_POSTGRES_PASSWORD:?set HESTIA_POSTGRES_PASSWORD in .env}
-      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-13}
       BACKUP_AT: ${BACKUP_AT:-01:00}
       TZ: ${BACKUP_TZ:-Europe/Berlin}
     volumes:

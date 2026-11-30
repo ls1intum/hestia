@@ -54,7 +54,7 @@ export default function IntakePage() {
       setCourseTitle("");
       setNote("");
       setConfirmedTerms(false);
-      setConsentResearch(true);
+      setConsentResearch(false);
       setConsentReplicationPackage(false);
       void queryClient.invalidateQueries({ queryKey: ["intake", "mine"] });
     },

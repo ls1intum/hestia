@@ -179,7 +179,7 @@ you remove it.)
 - `last-success`: the time of the last complete run.
 
 Both files of a run are written under a temporary name and renamed only when both succeeded. After
-a complete run, files older than `BACKUP_KEEP_DAYS` (default 14) are deleted; a failed run leaves no
+a complete run, files older than `BACKUP_KEEP_DAYS` (default 13) are deleted; a failed run leaves no
 new file, logs `backup FAILED` and never deletes older backups. On its first start, or when the
 last success is older than 26 hours, the container backs up right away instead of waiting for
 `BACKUP_AT`. The container turns `unhealthy` when `last-success` is older than 26 hours.
