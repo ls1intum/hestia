@@ -55,6 +55,12 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # One PR for all clients' nginx, so they stay on the same version. Use the stable line (even
+    # minor, e.g. 1.30); close bumps to a mainline version (odd minor).
+    groups:
+      nginx:
+        patterns: ["nginx"]
+        group-by: dependency-name
     commit-message:
       prefix: build
   - package-ecosystem: docker-compose
