@@ -16,6 +16,8 @@ export const MAX_FILES = 10;
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 /** Spring's `max-request-size` and nginx's `client_max_body_size`; a larger request answers 413. */
 export const MAX_TOTAL_BYTES = 200 * 1024 * 1024;
+/** Spring and nginx count the whole body, so the multipart headers and form fields need room too. */
+const MULTIPART_RESERVE_BYTES = 1024 * 1024;
 
 export async function fetchTerms(): Promise<IntakeTerms> {
   const result = await api.GET("/api/intake/terms");
@@ -75,6 +77,8 @@ export async function submit(form: SubmissionForm): Promise<IntakeSubmission> {
     } catch {
       error = undefined;
     }
+    // For these two the client's text says everything; the server's English reason would repeat it.
+    if (response.status === 413 || response.status === 429) throw new Error(uploadFailure(response.status));
     throw requestError(uploadFailure(response.status), { error, response });
   }
   return (await response.json()) as IntakeSubmission;
@@ -88,7 +92,7 @@ export function fileSelectionError(files: File[]): string | null {
   if (tooLarge) return `Diese Datei ist größer als 50 MB: ${tooLarge.name}`;
   if (files.length > MAX_FILES) return `Höchstens ${MAX_FILES} Dateien auf einmal.`;
   const total = files.reduce((sum, f) => sum + f.size, 0);
-  if (total > MAX_TOTAL_BYTES) {
+  if (total > MAX_TOTAL_BYTES - MULTIPART_RESERVE_BYTES) {
     return `Zusammen sind die Dateien ${formatBytes(total)} groß, höchstens 200 MB pro Upload sind möglich. Bitte laden Sie einen Teil in einem zweiten Durchgang hoch.`;
   }
   return null;
@@ -103,7 +107,7 @@ export function uploadFailure(status: number): string {
     case 415:
       return "Ein Dateityp wird nicht angenommen.";
     case 429:
-      return "Sie haben heute schon die höchste Zahl an Uploads erreicht. Bitte versuchen Sie es morgen wieder.";
+      return "Sie haben in den letzten 24 Stunden schon die höchste Zahl an Uploads erreicht. Bitte versuchen Sie es später wieder.";
     default:
       return "Das Hochladen ist fehlgeschlagen.";
   }

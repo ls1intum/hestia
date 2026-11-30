@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "../test/dom.ts";
+import { fileOf } from "../test/files.ts";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -14,12 +15,6 @@ vi.mock("../lib/intake.ts", async (importOriginal) => ({
 }));
 
 const { default: IntakePage } = await import("./IntakePage.tsx");
-
-function fileOf(name: string, bytes: number): File {
-  const file = new File(["x"], name);
-  Object.defineProperty(file, "size", { value: bytes });
-  return file;
-}
 
 describe("IntakePage upload limits", () => {
   it("blocks the upload while the files together exceed 200 MB, and frees it once one is removed", async () => {

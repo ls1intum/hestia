@@ -1,19 +1,20 @@
-import { describe, expect, it } from "vitest";
-import { MAX_TOTAL_BYTES, fileSelectionError, uploadFailure } from "./intake.ts";
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fileOf } from "../test/files.ts";
+import { MAX_TOTAL_BYTES, fileSelectionError, submit, uploadFailure } from "./intake.ts";
 
 const MB = 1024 * 1024;
 
-function fileOf(name: string, bytes: number): File {
-  const file = new File(["x"], name);
-  Object.defineProperty(file, "size", { value: bytes });
-  return file;
-}
-
 describe("fileSelectionError", () => {
-  it("accepts files that together reach exactly the total limit", () => {
+  it("accepts files that leave room for the multipart overhead", () => {
+    const files = [fileOf("a.pdf", 50 * MB), fileOf("b.pdf", 50 * MB), fileOf("c.pdf", 50 * MB), fileOf("d.pdf", 49 * MB)];
+    expect(fileSelectionError(files)).toBeNull();
+  });
+
+  it("rejects files of exactly 200 MB, since the request body adds headers and form fields", () => {
     const files = [fileOf("a.pdf", 50 * MB), fileOf("b.pdf", 50 * MB), fileOf("c.pdf", 50 * MB), fileOf("d.pdf", 50 * MB)];
     expect(files.reduce((sum, f) => sum + f.size, 0)).toBe(MAX_TOTAL_BYTES);
-    expect(fileSelectionError(files)).toBeNull();
+    expect(fileSelectionError(files)).toMatch(/höchstens 200 MB pro Upload/);
   });
 
   it("rejects files that together exceed 200 MB, although each is small enough", () => {
@@ -35,9 +36,29 @@ describe("uploadFailure", () => {
     );
   });
 
-  it("explains a 429 as the daily limit that resets tomorrow", () => {
+  it("explains a 429 as the limit of the last 24 hours", () => {
     expect(uploadFailure(429)).toBe(
-      "Sie haben heute schon die höchste Zahl an Uploads erreicht. Bitte versuchen Sie es morgen wieder.",
+      "Sie haben in den letzten 24 Stunden schon die höchste Zahl an Uploads erreicht. Bitte versuchen Sie es später wieder.",
     );
+  });
+});
+
+describe("submit", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([413, 429])("shows only the German text for a %i, not the server's English reason", async (status) => {
+    const body = JSON.stringify({ code: "x", message: "At most 10 submissions per day" });
+    vi.stubGlobal("fetch", async () => new Response(body, { status }));
+    const form = {
+      terms: { version: "1", sha256: "abc" },
+      files: [fileOf("folien.pdf", 1)],
+      confirmedTerms: true,
+      consentResearch: false,
+      consentReplicationPackage: false,
+      courseTitle: "",
+      contactEmail: "",
+      note: "",
+    };
+    await expect(submit(form)).rejects.toThrow(new Error(uploadFailure(status)));
   });
 });
