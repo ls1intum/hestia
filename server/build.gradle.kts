@@ -5,10 +5,36 @@ plugins {
     alias(libs.plugins.spring.dependency.management)
 }
 
+// Versions newer than Boot's BOM, for security fixes. The dependency-management plugin resolves the
+// BOM's ${spring-security.version} and ${tomcat.version} from these project properties.
+extra["spring-security.version"] = libs.versions.spring.security.get()
+extra["tomcat.version"] = libs.versions.tomcat.get()
+
 dependencyManagement {
     imports {
         mavenBom(libs.spring.ai.bom.get().toString())
         mavenBom(libs.spring.modulith.bom.get().toString())
+    }
+    dependencies {
+        // docx4j-export-fo 11.4.9 brings FOP 2.7 and Batik 1.14, both with known XXE/SSRF flaws.
+        dependencySet("org.apache.xmlgraphics:${libs.versions.fop.get()}") {
+            entry("fop")
+            entry("fop-core")
+            entry("fop-events")
+            entry("fop-util")
+        }
+        dependencySet("org.apache.xmlgraphics:${libs.versions.batik.get()}") {
+            listOf("anim", "awt-util", "bridge", "codec", "constants", "css", "dom", "ext", "extension", "gvt",
+                "i18n", "parser", "script", "shared-resources", "svg-dom", "svggen", "transcoder", "util", "xml")
+                .forEach { entry("batik-$it") }
+        }
+        dependency("org.apache.xmlgraphics:xmlgraphics-commons:${libs.versions.xmlgraphics.commons.get()}")
+        // Spring Security 6.5 declares OpenSAML 4, which is end of life; its OpenSaml5* classes
+        // (used in core.internal.security) run on OpenSAML 5.
+        dependencySet("org.opensaml:${libs.versions.opensaml.get()}") {
+            entry("opensaml-saml-api")
+            entry("opensaml-saml-impl")
+        }
     }
 }
 

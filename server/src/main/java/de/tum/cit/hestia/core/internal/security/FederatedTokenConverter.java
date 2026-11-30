@@ -14,7 +14,7 @@ import org.springframework.security.saml2.provider.service.authentication.Abstra
 import org.springframework.security.saml2.provider.service.authentication.Saml2AuthenticationException;
 import org.springframework.security.saml2.provider.service.authentication.Saml2AuthenticationToken;
 import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistration;
-import org.springframework.security.saml2.provider.service.web.OpenSaml4AuthenticationTokenConverter;
+import org.springframework.security.saml2.provider.service.web.OpenSaml5AuthenticationTokenConverter;
 import org.springframework.security.saml2.provider.service.web.RelyingPartyRegistrationPlaceholderResolvers;
 import org.springframework.security.saml2.provider.service.web.Saml2AuthenticationRequestRepository;
 import org.springframework.security.web.authentication.AuthenticationConverter;
@@ -35,14 +35,14 @@ import org.w3c.dom.Node;
 final class FederatedTokenConverter implements AuthenticationConverter {
 
     private final FederatedRegistrations registrations;
-    private final OpenSaml4AuthenticationTokenConverter delegate;
+    private final OpenSaml5AuthenticationTokenConverter delegate;
     private final Saml2AuthenticationRequestRepository<AbstractSaml2AuthenticationRequest> requests;
 
     FederatedTokenConverter(FederatedRegistrations registrations,
             Saml2AuthenticationRequestRepository<AbstractSaml2AuthenticationRequest> requests) {
         this.registrations = registrations;
         this.requests = requests;
-        this.delegate = new OpenSaml4AuthenticationTokenConverter(registrations);
+        this.delegate = new OpenSaml5AuthenticationTokenConverter(registrations);
         this.delegate.setAuthenticationRequestRepository(requests);
     }
 
