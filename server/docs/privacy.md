@@ -70,7 +70,23 @@ How a run works (`InactivitySweep`):
   viewer, and a shared personal course becomes an ordinary course. Then the `app_user` row goes;
   the database removes memberships, consents and user-private objects and sets `created_by` to null.
   Intake submissions are kept: they are not linked to the account and have their own retention in
-  the intake terms.
+  the intake terms (see below).
+
+## Intake retention
+
+The intake terms promise that submitted material is kept at most three years from the upload.
+`materials.intake.IntakeRetention` deletes every submission whose `created_at` is older than
+`hestia.intake.retention` (default `P3Y`), with its files (`materials.intake_file`; the files are
+stored only there). It runs daily at `hestia.intake.retention-cron` (default `0 45 3 * * *`, server
+time), takes its own Postgres advisory lock (a second instance skips), works one organisation at a
+time with its `OrgContext`, and logs one line `Intake retention: …` with the counts. There is no dry
+run. Copies outside the database (intake exports, backups) are not covered: exports are deleted
+by hand after use, backups expire with their own retention. A withdrawal before the three years is
+still handled by hand.
+
+The daily submission limit (`hestia.intake.max-submissions-per-day`) holds under parallel uploads:
+`IntakeService.submit` takes a transaction-scoped advisory lock on organisation and submitter
+before it counts, so a second upload of the same submitter waits until the first has committed.
 - **Notice after login.** `GET /core/api/privacy/inactivity-notices` lists the latest
   unacknowledged warning; the clients show it once after login and acknowledge it
   (`POST .../inactivity-notices/acknowledge`).

@@ -10,6 +10,10 @@ hestia:
     # Submissions per user within 24 hours; more are refused with 429. The multipart request limit
     # (spring.servlet.multipart.max-request-size in application.yml) caps one submission's total.
     max-submissions-per-day: 10
+    # Submissions are deleted with their files this long after the upload (ISO-8601 period; the
+    # terms promise at most three years). The run starts daily at retention-cron (server time).
+    retention: P3Y
+    retention-cron: 0 45 3 * * *
   figures:
     # Vision model used to describe eligible text-poor slide pages during extraction.
     vision-model: Qwen/Qwen3.8-27B
