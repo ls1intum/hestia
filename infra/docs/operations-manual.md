@@ -96,7 +96,7 @@ variables control it; the deploy writes them into `.env`:
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `HESTIA_INACTIVITY_ENABLED` | `true` | `false` stops the nightly run (kill switch) |
-| `HESTIA_INACTIVITY_DRY_RUN` | `true` | the run only logs what it would warn and delete; `false` deletes |
+| `HESTIA_INACTIVITY_DRY_RUN` | `false` | `false` deletes (production default since 2026-11-30); `true` only logs what it would warn and delete |
 
 Dry run stays on until it is decided how warnings reach users outside the app. Each run logs one
 line `Inactivity sweep …` with its counts: `sudo docker logs hestia-server | grep -i 'inactivity\|dry run'`.
