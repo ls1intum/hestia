@@ -1,5 +1,6 @@
 package de.tum.cit.hestia.materials.intake;
 
+import de.tum.cit.hestia.core.OrgContext;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -106,6 +107,10 @@ class IntakeService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Note is too long");
         }
 
+        // Parallel uploads of the same submitter wait here until the first one commits, so that
+        // counting and inserting cannot interleave and exceed the daily limit.
+        jdbc.query("select pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> { },
+                "intake-submission:" + OrgContext.require() + ":" + submitterId);
         Instant now = clock.instant();
         if (submissions.countBySubmitterIdAndCreatedAtAfter(submitterId, now.minus(Duration.ofDays(1)))
                 >= maxSubmissionsPerDay) {
