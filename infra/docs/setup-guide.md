@@ -75,8 +75,24 @@ docker compose version
 sudo systemctl enable --now docker
 ```
 
-Traefik must be v3.7 or newer; `infra/traefik/compose.yaml` pins `traefik:v3.7` (older versions
-cannot talk to Docker Engine 29.x). Do not downgrade the tag.
+Traefik must be v3.7.13 or newer; `infra/traefik/compose.yaml` pins a release by digest (older
+versions cannot talk to Docker Engine 29.x, and versions before 3.7.13 have CVE-2026-88007). Do not
+downgrade it.
+
+**Container logs** contain IP addresses. Send them to journald and keep them at most 90 days (the
+period the privacy policy states):
+
+```bash
+sudo mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nStorage=persistent\nMaxRetentionSec=90day\n' | \
+  sudo tee /etc/systemd/journald.conf.d/90-retention.conf
+sudo systemctl restart systemd-journald
+echo '{ "log-driver": "journald" }' | sudo tee /etc/docker/daemon.json   # merge if the file exists
+sudo systemctl restart docker
+docker info --format '{{.LoggingDriver}}'   # journald
+```
+
+The driver applies to containers created afterwards, so set it before the first deploy.
 
 ## 3. Deploy user and folders
 

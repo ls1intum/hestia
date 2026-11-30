@@ -19,7 +19,8 @@ services:
     # v3.7+ required: older Traefik (e.g. v3.3) ships a Docker SDK whose API-version
     # negotiation baseline is rejected by Docker Engine 29.x (min API 1.40) with
     # "client version 1.24 is too old", which breaks the Docker (label) provider.
-    image: traefik:v3.7
+    # Pinned by digest (v3.7.20, 2026-11-24); releases before v3.7.13 have CVE-2026-88007.
+    image: traefik:v3.7.20@sha256:8301d6f60957a422f98918aacf2b01482abde3e74ead3719aabdb7c64045fe28
     container_name: hestia-traefik
     command:
       # Routing comes from container labels (Docker provider), but only for
@@ -44,6 +45,10 @@ services:
       # material in the hundreds of megabytes, which exceeds a minute on a normal uplink.
       # Match the 600s the apps' own nginx already allows for these requests.
       - "--entrypoints.websecure.transport.respondingTimeouts.readTimeout=600s"
+      # HSTS and basic headers on every HTTPS response (middleware in dynamic_conf.yml).
+      - "--entrypoints.websecure.http.middlewares=security-headers@file"
+      # No access log: the apps' nginx logs already hold the requests, and Docker rotates them
+      # (see the setup guide for the 90-day limit the privacy policy promises).
     ports:
       - "80:80"
       - "443:443"
@@ -58,6 +63,8 @@ services:
       - "./dynamic_conf.yml:/configuration/dynamic_conf.yml:ro"
     networks:
       - hestia-edge
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
 networks:

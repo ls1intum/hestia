@@ -17,7 +17,9 @@
 
 services:
   postgres:
-    image: postgres:16
+    # Pinned to a minor release by digest (2026-11-26); bump deliberately. Both postgres services
+    # use the same image, so pg_dump always matches the server.
+    image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
     container_name: hestia-postgres
     environment:
       POSTGRES_DB: hestia
@@ -34,10 +36,12 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   hestia-server:
-    image: ghcr.io/ls1intum/hestia/server:${IMAGE_TAG:-latest}
+    image: ghcr.io/ls1intum/hestia/server:${IMAGE_TAG:?set IMAGE_TAG (the deploy writes it into .env)}
     container_name: hestia-server
     environment:
       POSTGRES_HOST: postgres
@@ -107,13 +111,15 @@ services:
       start_period: 120s
     # Cap memory on the shared ≈4 GB VM; heap is 70% of this (see server/Dockerfile).
     mem_limit: 2500m
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   # The three clients. Each nginx serves its static files and proxies /api/ to
   # http://hestia-server:8080/<prefix>/api/ and the SAML paths to the server.
   # Traefik strips the prefix and sends it as X-Forwarded-Prefix.
   learninggoalhub-web:
-    image: ghcr.io/ls1intum/hestia/learninggoalhub/client:${IMAGE_TAG:-latest}
+    image: ghcr.io/ls1intum/hestia/learninggoalhub/client:${IMAGE_TAG:?set IMAGE_TAG (the deploy writes it into .env)}
     container_name: hestia-learninggoalhub-web
     expose:
       - "80"
@@ -137,10 +143,12 @@ services:
       - "traefik.http.routers.learninggoalhub.middlewares=learninggoalhub-strip"
       - "traefik.http.middlewares.learninggoalhub-strip.stripprefix.prefixes=/learninggoalhub"
       - "traefik.http.services.learninggoalhub.loadbalancer.server.port=80"
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   workshopper-web:
-    image: ghcr.io/ls1intum/hestia/workshopper/client:${IMAGE_TAG:-latest}
+    image: ghcr.io/ls1intum/hestia/workshopper/client:${IMAGE_TAG:?set IMAGE_TAG (the deploy writes it into .env)}
     container_name: hestia-workshopper-web
     expose:
       - "80"
@@ -159,10 +167,12 @@ services:
       - "traefik.http.routers.workshopper.middlewares=workshopper-strip"
       - "traefik.http.middlewares.workshopper-strip.stripprefix.prefixes=/workshopper"
       - "traefik.http.services.workshopper.loadbalancer.server.port=80"
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   examlense-web:
-    image: ghcr.io/ls1intum/hestia/examlense/client:${IMAGE_TAG:-latest}
+    image: ghcr.io/ls1intum/hestia/examlense/client:${IMAGE_TAG:?set IMAGE_TAG (the deploy writes it into .env)}
     container_name: hestia-examlense-web
     expose:
       - "80"
@@ -182,6 +192,8 @@ services:
       - "traefik.http.routers.examlense.middlewares=examlense-strip"
       - "traefik.http.middlewares.examlense-strip.stripprefix.prefixes=/examlense"
       - "traefik.http.services.examlense.loadbalancer.server.port=80"
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   # Daily backup into a host directory, outside the data volumes: a pg_dump of the whole database
@@ -191,7 +203,7 @@ services:
   # off-VM system copies the whole directory, so the run must finish before that copy starts.
   # Run one backup by hand: docker exec hestia-backup sh /tmp/backup.sh
   backup:
-    image: postgres:16
+    image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
     container_name: hestia-backup
     environment:
       PGHOST: postgres
@@ -246,6 +258,8 @@ services:
       interval: 10m
       timeout: 10s
       start_period: 30m
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
 networks:

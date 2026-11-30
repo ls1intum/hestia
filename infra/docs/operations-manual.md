@@ -67,10 +67,10 @@ sudo docker logs --tail 100 hestia-traefik          # routing, certificate probl
 sudo docker logs --tail 20  hestia-backup           # one "backup written" line per day
 ```
 
-Container logs are kept by Docker's default driver; configure log rotation in
-`/etc/docker/daemon.json` (`"log-driver": "json-file"`, `"log-opts": {"max-size": "20m", "max-file": "5"}`)
-if the VM has no central logging. Docker needs a restart for the change and it only applies to
-containers created afterwards (redeploy once).
+Container logs go to journald (setup guide, step 2), which deletes entries older than 90 days.
+The logs hold IP addresses (nginx, server), so this limit is the one the privacy policy states; do
+not raise it without changing the policy. `docker logs` keeps working with the journald driver.
+Older entries: `sudo journalctl CONTAINER_NAME=hestia-server --since "2 days ago"`.
 
 ### What to watch
 
@@ -126,8 +126,9 @@ gh run watch
 Check afterwards: the run is green including the smoke test, and `sudo docker inspect -f
 '{{.Config.Image}}' hestia-server` shows the expected `sha-` tag.
 
-Base images (`postgres:16`, `traefik:v3.7`, `eclipse-temurin:21-jre`) move with their tags. Pull and
-recreate them on purpose: `hc pull && hc up -d` for the application, and for Traefik
+Base images are pinned by digest (`server/Dockerfile`, `infra/compose.prod.yaml`,
+`infra/traefik/compose.yaml`); Dependabot proposes new digests weekly as pull requests. After such
+a change is merged, pull and recreate on purpose: `hc pull && hc up -d` for the application, and for Traefik
 `cd /opt/hestia/traefik && sudo docker compose pull && sudo docker compose up -d`. A new Postgres
 minor version is a drop-in replacement, a new major version is not (do a dump and restore).
 
