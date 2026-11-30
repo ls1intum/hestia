@@ -5,6 +5,10 @@ spring:
   ai:
     openai:
       api-key: test-key
+# The snapshot and docs tests read the OpenAPI documents, which are off by default in deployments.
+springdoc:
+  api-docs:
+    enabled: true
 hestia:
   rate-limit:
     # Test classes share one context and one client address; the limiter has its own tests.

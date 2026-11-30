@@ -9,7 +9,8 @@ import java.util.Collection;
  * profiles, which {@code SPRING_PROFILES_ACTIVE} could override.
  *
  * <ul>
- *   <li>Profile {@code local} together with {@code prod}, or on the Production target: refuse.</li>
+ *   <li>Profile {@code local} together with {@code prod}: refuse.</li>
+ *   <li>Profile {@code local} on any deploy target other than exactly {@code Staging}: refuse.</li>
  *   <li>Header impersonation of the development login on any deploy target: refuse. Staging may run
  *       the development login, but only as its one fixed user.</li>
  * </ul>
@@ -24,8 +25,11 @@ final class DeployGuard {
         if (devLogin && activeProfiles.contains("prod")) {
             throw new IllegalStateException("The development login (profile 'local') must not run with profile 'prod'.");
         }
-        if (devLogin && deployed && deployTarget.trim().equalsIgnoreCase("Production")) {
-            throw new IllegalStateException("The development login (profile 'local') must not run on Production.");
+        // An allowlist, not a blocklist: a mistyped or new target ("production", "Prod", "Demo")
+        // must not slip through with the development login.
+        if (devLogin && deployed && !deployTarget.equals("Staging")) {
+            throw new IllegalStateException("The development login (profile 'local') may run only on the Staging"
+                    + " target, not on HESTIA_DEPLOY_TARGET=" + deployTarget + ".");
         }
         if (devLogin && deployed && impersonation) {
             throw new IllegalStateException(
