@@ -17,7 +17,9 @@
 
 services:
   postgres:
-    image: postgres:16
+    # Pinned to a minor release by digest (2026-11-26); bump deliberately. Both postgres services
+    # use the same image, so pg_dump always matches the server.
+    image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
     container_name: hestia-postgres
     environment:
       POSTGRES_DB: hestia
@@ -34,10 +36,12 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   hestia-server:
-    image: ghcr.io/ls1intum/hestia/server:${IMAGE_TAG:-latest}
+    image: ghcr.io/ls1intum/hestia/server:${IMAGE_TAG:?set IMAGE_TAG (the deploy writes it into .env)}
     container_name: hestia-server
     environment:
       POSTGRES_HOST: postgres
@@ -67,20 +71,23 @@ services:
       HESTIA_PLATFORM_ADMINS: ${HESTIA_PLATFORM_ADMINS:-}
       # TUM AET Logos gateway (materials and teaching). One key for the whole server.
       LOGOS_API_KEY: ${HESTIA_LOGOS_API_KEY:?set HESTIA_LOGOS_API_KEY in .env}
-      # assessment: AI providers. Each key is optional; without it the matching strategies are off.
-      OPENAI_API_KEY: ${EXAMLENSE_OPENAI_API_KEY:-}
+      # assessment: external AI providers (direct calls, outside TUM). The keys are repository
+      # secrets and so reach every environment; they are passed on only where the environment
+      # sets HESTIA_EXTERNAL_MODELS (any non-empty value). Without it the keys are blank and the
+      # providers are off, which is the default on Production until they run through Logos.
+      OPENAI_API_KEY: ${HESTIA_EXTERNAL_MODELS:+${EXAMLENSE_OPENAI_API_KEY:-}}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
-      ANTHROPIC_API_KEY: ${EXAMLENSE_ANTHROPIC_API_KEY:-}
+      ANTHROPIC_API_KEY: ${HESTIA_EXTERNAL_MODELS:+${EXAMLENSE_ANTHROPIC_API_KEY:-}}
       ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-https://api.anthropic.com}
-      GEMINI_API_KEY: ${EXAMLENSE_GEMINI_API_KEY:-}
+      GEMINI_API_KEY: ${HESTIA_EXTERNAL_MODELS:+${EXAMLENSE_GEMINI_API_KEY:-}}
       # Daily jobs per user (module ai): reading in an exam / letting a model solve it.
       # 0 turns a limit off; usage is counted either way. There is no organisation-wide ceiling.
       HESTIA_AI_LIMIT_EXAM_PARSE: ${HESTIA_AI_LIMIT_EXAM_PARSE:-10}
       HESTIA_AI_LIMIT_EXAM_SOLVE: ${HESTIA_AI_LIMIT_EXAM_SOLVE:-30}
       # Deletion after a year without login (server/docs/privacy.md). ENABLED=false stops the daily
-      # run; DRY_RUN=true (the default on every target for now) only logs what it would warn and delete.
+      # run; deletion is live on every deployment (DRY_RUN=false); DRY_RUN=true only logs what it would delete.
       HESTIA_INACTIVITY_ENABLED: ${HESTIA_INACTIVITY_ENABLED:-true}
-      HESTIA_INACTIVITY_DRY_RUN: ${HESTIA_INACTIVITY_DRY_RUN:-true}
+      HESTIA_INACTIVITY_DRY_RUN: ${HESTIA_INACTIVITY_DRY_RUN:-false}
       # HMAC key for signed file URLs. Required: without it the server signs with a random key
       # per start, so every file URL stops working after a restart.
       FILES_SIGNING_SECRET: ${EXAMLENSE_FILES_SIGNING_SECRET:?set EXAMLENSE_FILES_SIGNING_SECRET in .env}
@@ -107,13 +114,15 @@ services:
       start_period: 120s
     # Cap memory on the shared ≈4 GB VM; heap is 70% of this (see server/Dockerfile).
     mem_limit: 2500m
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   # The three clients. Each nginx serves its static files and proxies /api/ to
   # http://hestia-server:8080/<prefix>/api/ and the SAML paths to the server.
   # Traefik strips the prefix and sends it as X-Forwarded-Prefix.
   learninggoalhub-web:
-    image: ghcr.io/ls1intum/hestia/learninggoalhub/client:${IMAGE_TAG:-latest}
+    image: ghcr.io/ls1intum/hestia/learninggoalhub/client:${IMAGE_TAG:?set IMAGE_TAG (the deploy writes it into .env)}
     container_name: hestia-learninggoalhub-web
     expose:
       - "80"
@@ -137,10 +146,12 @@ services:
       - "traefik.http.routers.learninggoalhub.middlewares=learninggoalhub-strip"
       - "traefik.http.middlewares.learninggoalhub-strip.stripprefix.prefixes=/learninggoalhub"
       - "traefik.http.services.learninggoalhub.loadbalancer.server.port=80"
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   workshopper-web:
-    image: ghcr.io/ls1intum/hestia/workshopper/client:${IMAGE_TAG:-latest}
+    image: ghcr.io/ls1intum/hestia/workshopper/client:${IMAGE_TAG:?set IMAGE_TAG (the deploy writes it into .env)}
     container_name: hestia-workshopper-web
     expose:
       - "80"
@@ -159,10 +170,12 @@ services:
       - "traefik.http.routers.workshopper.middlewares=workshopper-strip"
       - "traefik.http.middlewares.workshopper-strip.stripprefix.prefixes=/workshopper"
       - "traefik.http.services.workshopper.loadbalancer.server.port=80"
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   examlense-web:
-    image: ghcr.io/ls1intum/hestia/examlense/client:${IMAGE_TAG:-latest}
+    image: ghcr.io/ls1intum/hestia/examlense/client:${IMAGE_TAG:?set IMAGE_TAG (the deploy writes it into .env)}
     container_name: hestia-examlense-web
     expose:
       - "80"
@@ -182,6 +195,8 @@ services:
       - "traefik.http.routers.examlense.middlewares=examlense-strip"
       - "traefik.http.middlewares.examlense-strip.stripprefix.prefixes=/examlense"
       - "traefik.http.services.examlense.loadbalancer.server.port=80"
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   # Daily backup into a host directory, outside the data volumes: a pg_dump of the whole database
@@ -191,7 +206,7 @@ services:
   # off-VM system copies the whole directory, so the run must finish before that copy starts.
   # Run one backup by hand: docker exec hestia-backup sh /tmp/backup.sh
   backup:
-    image: postgres:16
+    image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
     container_name: hestia-backup
     environment:
       PGHOST: postgres
@@ -246,6 +261,8 @@ services:
       interval: 10m
       timeout: 10s
       start_period: 30m
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
 networks:

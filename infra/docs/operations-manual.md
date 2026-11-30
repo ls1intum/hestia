@@ -67,10 +67,10 @@ sudo docker logs --tail 100 hestia-traefik          # routing, certificate probl
 sudo docker logs --tail 20  hestia-backup           # one "backup written" line per day
 ```
 
-Container logs are kept by Docker's default driver; configure log rotation in
-`/etc/docker/daemon.json` (`"log-driver": "json-file"`, `"log-opts": {"max-size": "20m", "max-file": "5"}`)
-if the VM has no central logging. Docker needs a restart for the change and it only applies to
-containers created afterwards (redeploy once).
+Container logs go to journald (setup guide, step 2), which deletes entries older than 90 days.
+The logs hold IP addresses (nginx, server), so this limit is the one the privacy policy states; do
+not raise it without changing the policy. `docker logs` keeps working with the journald driver.
+Older entries: `sudo journalctl CONTAINER_NAME=hestia-server --since "2 days ago"`.
 
 ### What to watch
 
@@ -96,9 +96,9 @@ variables control it; the deploy writes them into `.env`:
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `HESTIA_INACTIVITY_ENABLED` | `true` | `false` stops the nightly run (kill switch) |
-| `HESTIA_INACTIVITY_DRY_RUN` | `true` | the run only logs what it would warn and delete; `false` deletes |
+| `HESTIA_INACTIVITY_DRY_RUN` | `false` | `false` deletes (default of the deployments since 2026-11-30); `true` only logs what it would warn and delete |
 
-Dry run stays on until it is decided how warnings reach users outside the app. Each run logs one
+Warnings are shown only at the next login; there is no mail. Each run logs one
 line `Inactivity sweep …` with its counts: `sudo docker logs hestia-server | grep -i 'inactivity\|dry run'`.
 A change takes effect after the next deploy, or at once with `hc up -d hestia-server` after editing
 `.env` on the VM (the next deploy overwrites `.env` again).
@@ -126,8 +126,9 @@ gh run watch
 Check afterwards: the run is green including the smoke test, and `sudo docker inspect -f
 '{{.Config.Image}}' hestia-server` shows the expected `sha-` tag.
 
-Base images (`postgres:16`, `traefik:v3.7`, `eclipse-temurin:21-jre`) move with their tags. Pull and
-recreate them on purpose: `hc pull && hc up -d` for the application, and for Traefik
+Base images are pinned by digest (`server/Dockerfile`, `infra/compose.prod.yaml`,
+`infra/traefik/compose.yaml`); Dependabot proposes new digests weekly as pull requests. After such
+a change is merged, pull and recreate on purpose: `hc pull && hc up -d` for the application, and for Traefik
 `cd /opt/hestia/traefik && sudo docker compose pull && sudo docker compose up -d`. A new Postgres
 minor version is a drop-in replacement, a new major version is not (do a dump and restore).
 
@@ -350,7 +351,10 @@ How logins behave, for operating the server:
 3. Check the server log for model calls without authorization errors, then revoke the old key.
 
 The ExamLense provider keys (`EXAMLENSE_OPENAI_API_KEY`, `EXAMLENSE_ANTHROPIC_API_KEY`,
-`EXAMLENSE_GEMINI_API_KEY`) rotate the same way.
+`EXAMLENSE_GEMINI_API_KEY`) rotate the same way. They are repository secrets and so reach every
+environment, but the server only receives them where the GitHub environment sets the variable
+`HESTIA_EXTERNAL_MODELS` (any non-empty value, e.g. `true`). Staging sets it; Production does not,
+so ExamLense calls no provider outside TUM there until the external models run through Logos.
 
 ### Database passwords
 

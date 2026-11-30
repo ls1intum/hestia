@@ -4,7 +4,9 @@
 # Host && PathPrefix rule, so /examlense, /learninggoalhub etc. keep working.
 services:
   web:
-    image: ghcr.io/ls1intum/hestia/landing-site:${IMAGE_TAG:-latest}
+    image: ghcr.io/ls1intum/hestia/landing-site:${IMAGE_TAG:?set IMAGE_TAG (the deploy writes it into .env)}
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
     expose:
       - "80"

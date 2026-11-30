@@ -34,7 +34,8 @@ personal data of others (for example student names or ID numbers).
 
 ## Inactivity deletion
 
-Accounts without a login for a year are deleted with their content; users are warned before.
+Accounts without a login for a year are deleted with their content. Warnings are recorded before and
+shown at the next login; a user who does not log in again does not see them.
 
 | Setting (`hestia.privacy.inactivity.*`) | Default | Meaning |
 | --- | --- | --- |
@@ -46,9 +47,9 @@ Accounts without a login for a year are deleted with their content; users are wa
 | `notifier` | `log` | how a warning is delivered besides the notice after login (see below) |
 
 The deployment passes `HESTIA_INACTIVITY_ENABLED` and `HESTIA_INACTIVITY_DRY_RUN` through
-(`infra/compose.prod.yaml`, set as GitHub environment variables). Dry run is the default on every
-deploy target for now: a user who does not log in never sees the in-app warning, so real deletions
-wait for the decision on how warnings reach users outside the app.
+(`infra/compose.prod.yaml`, set as GitHub environment variables). The server default is dry run;
+the deployments (Staging and Production) delete for real since 2026-11-30, accepting that a user who
+does not log in again is not warned outside the app.
 
 How a run works (`InactivitySweep`):
 
