@@ -75,9 +75,10 @@ spring:
   servlet:
     multipart:
       # The largest upload is a whole course's slides in materials; the other modules check
-      # their own, smaller limits.
+      # their own, smaller limits. Uploads are buffered on disk, but some modules read a whole
+      # file into memory, so the request total stays well below the heap.
       max-file-size: 100MB
-      max-request-size: 500MB
+      max-request-size: 200MB
 
   ai:
     # Nothing embeds, so no embedding model is configured.
@@ -139,8 +140,15 @@ hestia:
       notifier: log
 
 # Sorted keys make the OpenAPI documents byte-stable, so a stored snapshot can be compared with them.
+# The OpenAPI documents and Swagger UI are off unless API_DOCS_ENABLED=true or profile `local`
+# (application-local.yml); the clients' types come from the checked-in snapshot
+# (apps/learninggoalhub/client/openapi/openapi.json), which the tests compare with the server.
 springdoc:
   writer-with-order-by-keys: true
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}
 
 management:
   endpoints:

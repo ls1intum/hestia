@@ -12,8 +12,8 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.saml2.core.Saml2Error;
 import org.springframework.security.saml2.core.Saml2ErrorCodes;
 import org.springframework.security.saml2.core.Saml2ResponseValidatorResult;
-import org.springframework.security.saml2.provider.service.authentication.OpenSaml4AuthenticationProvider;
-import org.springframework.security.saml2.provider.service.authentication.OpenSaml4AuthenticationProvider.ResponseToken;
+import org.springframework.security.saml2.provider.service.authentication.OpenSaml5AuthenticationProvider;
+import org.springframework.security.saml2.provider.service.authentication.OpenSaml5AuthenticationProvider.ResponseToken;
 import org.springframework.security.saml2.provider.service.authentication.Saml2AuthenticatedPrincipal;
 import org.springframework.security.saml2.provider.service.authentication.Saml2AuthenticationException;
 import org.springframework.security.saml2.provider.service.authentication.Saml2AuthenticationToken;
@@ -47,7 +47,7 @@ class SamlLogin implements AuthenticationProvider {
     static final String MAIL = "urn:oid:0.9.2342.19200300.100.1.3";
     static final String SUBJECT_ID = "urn:oasis:names:tc:SAML:attribute:subject-id";
 
-    private final OpenSaml4AuthenticationProvider assertions = new OpenSaml4AuthenticationProvider();
+    private final OpenSaml5AuthenticationProvider assertions = new OpenSaml5AuthenticationProvider();
     private final IdentityService identities;
     private final FederationMetadata federation;
 
@@ -55,7 +55,7 @@ class SamlLogin implements AuthenticationProvider {
         this.identities = identities;
         this.federation = federation;
         Converter<ResponseToken, Saml2ResponseValidatorResult> defaults =
-                OpenSaml4AuthenticationProvider.createDefaultResponseValidator();
+                OpenSaml5AuthenticationProvider.ResponseValidator.withDefaults();
         assertions.setResponseValidator(token -> {
             Saml2ResponseValidatorResult result = defaults.convert(token);
             if (token.getResponse().getInResponseTo() == null || token.getToken().getAuthenticationRequest() == null) {
