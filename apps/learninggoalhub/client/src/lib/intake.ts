@@ -14,6 +14,8 @@ const RETURN_KEY = "lgh:returnTo";
 export const ACCEPTED_EXTENSIONS = [".pdf", ".pptx", ".ppt", ".docx", ".doc", ".xlsx", ".odt", ".odp", ".zip", ".txt", ".md", ".tex"];
 export const MAX_FILES = 10;
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+/** Spring's `max-request-size` and nginx's `client_max_body_size`; a larger request answers 413. */
+export const MAX_TOTAL_BYTES = 200 * 1024 * 1024;
 
 export async function fetchTerms(): Promise<IntakeTerms> {
   const result = await api.GET("/api/intake/terms");
@@ -78,14 +80,30 @@ export async function submit(form: SubmissionForm): Promise<IntakeSubmission> {
   return (await response.json()) as IntakeSubmission;
 }
 
-function uploadFailure(status: number): string {
+/** Why the chosen files cannot be uploaded, or null when they can. */
+export function fileSelectionError(files: File[]): string | null {
+  const wrongType = files.find((f) => !hasAcceptedExtension(f.name));
+  if (wrongType) return `Dieser Dateityp wird nicht angenommen: ${wrongType.name}`;
+  const tooLarge = files.find((f) => f.size > MAX_FILE_BYTES);
+  if (tooLarge) return `Diese Datei ist größer als 50 MB: ${tooLarge.name}`;
+  if (files.length > MAX_FILES) return `Höchstens ${MAX_FILES} Dateien auf einmal.`;
+  const total = files.reduce((sum, f) => sum + f.size, 0);
+  if (total > MAX_TOTAL_BYTES) {
+    return `Zusammen sind die Dateien ${formatBytes(total)} groß, höchstens 200 MB pro Upload sind möglich. Bitte laden Sie einen Teil in einem zweiten Durchgang hoch.`;
+  }
+  return null;
+}
+
+export function uploadFailure(status: number): string {
   switch (status) {
     case 409:
       return "Die Nutzungsbedingungen haben sich geändert. Bitte laden Sie die Seite neu.";
     case 413:
-      return "Eine Datei ist zu groß (höchstens 50 MB je Datei).";
+      return "Der Upload ist zu groß: höchstens 50 MB je Datei und 200 MB insgesamt. Bitte laden Sie einen Teil in einem zweiten Durchgang hoch.";
     case 415:
       return "Ein Dateityp wird nicht angenommen.";
+    case 429:
+      return "Sie haben heute schon die höchste Zahl an Uploads erreicht. Bitte versuchen Sie es morgen wieder.";
     default:
       return "Das Hochladen ist fehlgeschlagen.";
   }
