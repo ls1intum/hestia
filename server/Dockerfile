@@ -3,7 +3,10 @@
 
 # The build stage only compiles the jar; the JVM that serves requests is the runtime stage below,
 # which pins a release fixed against Java4Shell (CVE-2026-114938).
-FROM eclipse-temurin:21-jdk AS build
+# All three base images are pinned by digest (as of 2026-11-20): a tag can be rebuilt in place or
+# served differently by a registry mirror, a digest cannot. Bump the digests deliberately (or via
+# Renovate) to pick up base-OS patches.
+FROM eclipse-temurin:21-jdk@sha256:8ad118b146aa92da815b576441acd6b42b38236797ad0b6edc8c200b85bb0734 AS build
 WORKDIR /workspace
 # Keep the Gradle build memory modest so it fits the small (≈4 GB) deploy VM.
 ENV GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx1024m"
@@ -20,8 +23,8 @@ RUN ./gradlew --no-daemon :server:bootJar -x test
 # rebuild cannot fall back to an open JVM. Temurin has not published 21.0.13.1_2 for arm64 yet, which
 # CI also builds; arm64 follows `21-jre` until the pinned tag lists it, then switch it to the pin.
 # BuildKit only pulls the stage the target platform uses.
-FROM eclipse-temurin:21.0.13.1_2-jre AS runtime-amd64
-FROM eclipse-temurin:21-jre AS runtime-arm64
+FROM eclipse-temurin:21.0.13.1_2-jre@sha256:b57b0a974dc5ba8b24009a97aeb9ffd178e172727736279e5de73605f40c6813 AS runtime-amd64
+FROM eclipse-temurin:21-jre@sha256:d77e090ae1f6970c047b443c6f0a6c1358b0426d44432bb5a7753408cd43de0d AS runtime-arm64
 
 FROM runtime-${TARGETARCH}
 WORKDIR /app

@@ -297,7 +297,7 @@ Names only (never commit or paste values; generate each random value with `opens
 | `HESTIA_FEDERATION_ENABLED`, `HESTIA_FEDERATION_METADATA_URL` | logins through the DFN-AAI federation (default: off; production aggregate), see step 6 | no |
 | `HESTIA_PLATFORM_ADMINS` | comma-separated eduPersonPrincipalNames with ExamLense's admin role | no |
 | `HESTIA_AI_LIMIT_EXAM_PARSE`, `HESTIA_AI_LIMIT_EXAM_SOLVE` | per-user limits per 24 hours: exams read in (default 10) and solve runs (default 30); 0 = off | no |
-| `JAVA_OPTS`, `BACKUP_DIR`, `BACKUP_KEEP_DAYS`, `API_RATELIMIT_BEHIND_PROXY`, `API_RATELIMIT_TRUSTED_PROXY_HOPS`, `OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL` | tuning, defaults in the compose file | no |
+| `JAVA_OPTS`, `BACKUP_DIR`, `BACKUP_KEEP_DAYS`, `BACKUP_AT`, `BACKUP_TZ`, `API_RATELIMIT_BEHIND_PROXY`, `API_RATELIMIT_TRUSTED_PROXY_HOPS`, `OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL` | tuning, defaults in the compose file | no |
 
 Set automatically by the deploy: `ENVIRONMENT` (`Staging` or `Production`, becomes the Spring profile
 and `HESTIA_DEPLOY_TARGET`) and `IMAGE_TAG` (`sha-<commit>` of the deployed build, or the release tag

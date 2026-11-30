@@ -18,7 +18,7 @@ import {
 
 /**
  * First step of the workflow: the teacher uploads the material of a past course. Shows the terms
- * of use, the required confirmation and the two research consents (research on by default, the
+ * of use, the required confirmation and the two research consents (both unchecked by default, the
  * replication package off by default).
  */
 export default function IntakePage() {
@@ -30,7 +30,7 @@ export default function IntakePage() {
   const [files, setFiles] = useState<File[]>([]);
   const [courseTitle, setCourseTitle] = useState("");
   const [confirmedTerms, setConfirmedTerms] = useState(false);
-  const [consentResearch, setConsentResearch] = useState(true);
+  const [consentResearch, setConsentResearch] = useState(false);
   const [consentReplicationPackage, setConsentReplicationPackage] = useState(false);
   const [contactEmail, setContactEmail] = useState("");
   const [emailTouched, setEmailTouched] = useState(false);
@@ -54,7 +54,7 @@ export default function IntakePage() {
       setCourseTitle("");
       setNote("");
       setConfirmedTerms(false);
-      setConsentResearch(true);
+      setConsentResearch(false);
       setConsentReplicationPackage(false);
       void queryClient.invalidateQueries({ queryKey: ["intake", "mine"] });
     },
