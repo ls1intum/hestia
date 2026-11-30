@@ -14,8 +14,21 @@ import { AdminRoute } from "./pages/admin/AdminRoute.tsx";
 import { AiConsentDialog } from "./components/shared/chrome/AiConsentDialog.tsx";
 import { UploadConfirmationDialog } from "./components/shared/chrome/UploadConfirmationDialog.tsx";
 import { InactivityNoticeDialog } from "./components/shared/chrome/InactivityNoticeDialog.tsx";
+import { FeedbackButton, type FeedbackClasses } from "./components/shared/chrome/FeedbackButton.tsx";
 
 const queryClient = new QueryClient();
+
+const FEEDBACK_CLASSES: FeedbackClasses = {
+  button:
+    "rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-lg hover:bg-primary/90",
+  panel: "rounded-lg border border-border bg-background p-5 text-foreground shadow-xl",
+  primary:
+    "rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50",
+  secondary: "rounded-md border border-input px-4 py-2 text-sm hover:bg-accent hover:text-accent-foreground",
+  input: "rounded-md border border-input bg-background px-3 py-2 text-sm",
+  muted: "text-muted-foreground",
+  error: "text-destructive",
+};
 
 // Vite's BASE_URL carries a trailing slash (e.g. "/examlense/"). React Router expects a
 // basename WITHOUT one — with the slash, "/examlense" (no trailing slash) fails to match and
@@ -51,6 +64,8 @@ const App = () => (
         <UploadConfirmationDialog />
         <InactivityNoticeDialog />
         <AppRoutes />
+        {/* Exam pages carry the exam id in their path; the course is not sent from here. */}
+        <FeedbackButton tool="EXAMLENSE" classes={FEEDBACK_CLASSES} />
       </SignInGate>
     </TooltipProvider>
   </QueryClientProvider>

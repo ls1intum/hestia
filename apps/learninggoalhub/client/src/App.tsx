@@ -1,12 +1,26 @@
 import { useEffect, useState } from "react";
-import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { matchPath, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Layout from "./components/Layout.tsx";
 import CoursesPage from "./pages/CoursesPage.tsx";
 import CoursePage from "./pages/CoursePage.tsx";
 import IntakePage from "./pages/IntakePage.tsx";
 import NotFoundPage from "./pages/NotFoundPage.tsx";
+import FeedbackAdminPage from "./pages/FeedbackAdminPage.tsx";
 import { INTAKE_PATH, rememberReturn, takeReturn } from "./lib/intake.ts";
 import { InactivityNoticeDialog, UploadConfirmationDialog } from "./components/PrivacyDialogs.tsx";
+import { FeedbackButton, type FeedbackClasses } from "./components/FeedbackButton.tsx";
+
+const FEEDBACK_CLASSES: FeedbackClasses = {
+  button:
+    "rounded-full bg-hestia-primary px-4 py-2 text-sm font-medium text-hestia-on-primary shadow-lg hover:bg-hestia-primary-hover",
+  panel: "rounded-lg border border-hestia-border bg-hestia-surface p-5 text-hestia-text shadow-xl",
+  primary:
+    "rounded-md bg-hestia-primary px-4 py-2 text-sm font-medium text-hestia-on-primary hover:bg-hestia-primary-hover disabled:opacity-50",
+  secondary: "rounded-md border border-hestia-border px-4 py-2 text-sm hover:bg-hestia-bg",
+  input: "rounded-md border border-hestia-border bg-hestia-bg px-3 py-2 text-sm text-hestia-text",
+  muted: "text-hestia-text-muted",
+  error: "text-hestia-danger",
+};
 
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(true);
@@ -63,10 +77,16 @@ export default function App() {
         <Route path="/" element={<CoursesPage />} />
         <Route path="/courses/:courseId" element={<CoursePage />} />
         <Route path={INTAKE_PATH} element={<IntakePage />} />
+        <Route path="/feedback" element={<FeedbackAdminPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
       <UploadConfirmationDialog />
       <InactivityNoticeDialog />
+      <FeedbackButton
+        tool="LEARNINGGOALHUB"
+        courseId={matchPath("/courses/:courseId", location.pathname)?.params.courseId}
+        classes={FEEDBACK_CLASSES}
+      />
     </Layout>
   );
 }

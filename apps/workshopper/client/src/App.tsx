@@ -14,6 +14,7 @@ import { MoveSessionDialog } from "@/components/MoveSessionDialog";
 import { PERSONAL_COURSE_LABEL } from "@/lib/workshop-generator";
 import { Toaster } from "@/components/ui/toaster";
 import { PrivacyDialogs } from "@/components/PrivacyDialogs";
+import { FeedbackButton, type FeedbackClasses } from "@/components/FeedbackButton";
 import { Button } from "@/components/ui/button";
 import hestiaLogoLight from "@/assets/logos/wordmark-light.svg";
 import hestiaLogoDark from "@/assets/logos/wordmark-dark.svg";
@@ -22,6 +23,18 @@ import { remapSlidesToBlocks } from "@/hooks/useSlideDeck";
 import { toast } from "@/hooks/use-toast";
 import type { WorkshopInput } from "@/lib/workshop-generator";
 import { useWizardState, type Step } from "@/hooks/useWizardState";
+
+const FEEDBACK_CLASSES: FeedbackClasses = {
+  button:
+    "rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-lg hover:bg-primary-hover",
+  panel: "rounded-lg border border-border bg-background p-5 text-foreground shadow-xl",
+  primary:
+    "rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover disabled:opacity-50",
+  secondary: "rounded-md border border-input px-4 py-2 text-sm hover:bg-accent hover:text-accent-foreground",
+  input: "rounded-md border border-input bg-background px-3 py-2 text-sm",
+  muted: "text-muted-foreground",
+  error: "text-destructive",
+};
 
 /** The settings forms; their values are kept while moving between them. */
 const FORM_STEPS: Step[] = ["input-1", "input-2", "input-2b"];
@@ -89,6 +102,7 @@ export default function App() {
         )}
         <Toaster />
         <PrivacyDialogs />
+        <FeedbackButton tool="WORKSHOPPER" page={`${import.meta.env.BASE_URL}dashboard`} classes={FEEDBACK_CLASSES} />
       </>
     );
   }
@@ -456,6 +470,13 @@ export default function App() {
 
       <Toaster />
         <PrivacyDialogs />
+      {/* The wizard has no routes: the step stands in for the page. */}
+      <FeedbackButton
+        tool="WORKSHOPPER"
+        page={`${import.meta.env.BASE_URL}wizard/${step}`}
+        courseId={currentCourseId}
+        classes={FEEDBACK_CLASSES}
+      />
     </div>
   );
 }
