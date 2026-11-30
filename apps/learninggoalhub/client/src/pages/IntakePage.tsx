@@ -5,14 +5,13 @@ import Button from "../components/Button.tsx";
 import MarkdownText from "../components/MarkdownText.tsx";
 import {
   ACCEPTED_EXTENSIONS,
-  MAX_FILE_BYTES,
   MAX_FILES,
   fetchMe,
   fetchMine,
   fetchTerms,
+  fileSelectionError,
   formatBytes,
   formatDate,
-  hasAcceptedExtension,
   submit,
 } from "../lib/intake.ts";
 
@@ -64,19 +63,14 @@ export default function IntakePage() {
     const chosen = [...files, ...Array.from(list ?? [])].filter(
       (f, i, all) => all.findIndex((g) => g.name === f.name && g.size === f.size) === i,
     );
-    const wrongType = chosen.find((f) => !hasAcceptedExtension(f.name));
-    const tooLarge = chosen.find((f) => f.size > MAX_FILE_BYTES);
-    if (wrongType) setFileError(`Dieser Dateityp wird nicht angenommen: ${wrongType.name}`);
-    else if (tooLarge) setFileError(`Diese Datei ist größer als 50 MB: ${tooLarge.name}`);
-    else if (chosen.length > MAX_FILES) setFileError(`Höchstens ${MAX_FILES} Dateien auf einmal.`);
-    else setFileError(null);
+    setFileError(fileSelectionError(chosen));
     setFiles(chosen);
   };
 
   const removeFile = (file: File) => {
     const rest = files.filter((f) => f !== file);
     setFiles(rest);
-    if (rest.every(hasAcceptedFile) && rest.length <= MAX_FILES) setFileError(null);
+    setFileError(fileSelectionError(rest));
   };
 
   const onDrop = (event: DragEvent) => {
@@ -167,7 +161,7 @@ export default function IntakePage() {
                 aria-label="Dateien auswählen"
               />
               <p className="mt-3 text-xs text-hestia-text-muted">
-                Bis zu {MAX_FILES} Dateien, je höchstens 50 MB. PDF, PowerPoint, Word, Excel, OpenDocument, ZIP, Text.
+                Bis zu {MAX_FILES} Dateien, je höchstens 50 MB, zusammen höchstens 200 MB. PDF, PowerPoint, Word, Excel, OpenDocument, ZIP, Text.
               </p>
             </div>
             {files.length > 0 && (
@@ -292,10 +286,6 @@ export default function IntakePage() {
       </p>
     </div>
   );
-}
-
-function hasAcceptedFile(file: File): boolean {
-  return hasAcceptedExtension(file.name) && file.size <= MAX_FILE_BYTES;
 }
 
 function Check({

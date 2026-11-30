@@ -66,7 +66,7 @@ server instances. Both limits are settings (`hestia.rate-limit.*`).
 
 | Input | Limit | Answer |
 | --- | --- | --- |
-| Upload request | 100 MB per file, 500 MB per request (Spring and nginx) | `413` |
+| Upload request | 100 MB per file, 200 MB per request (Spring and nginx) | `413` |
 | File type | `.pdf` extension and a `%PDF-` signature in the first kilobyte | `415` |
 | One PDF | 2,000 pages and 3,000,000 characters of text (`hestia.upload.*`) | `413` |
 | Course name | 255 characters | `400` |
