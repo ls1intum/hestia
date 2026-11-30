@@ -177,7 +177,7 @@ export const en: Dictionary = {
     backToHome: "Back to homepage",
     intro:
       "The Technical University of Munich (TUM) takes the protection of personal data seriously " +
-      "and relies on secure, encrypted communication (e.g. HTTPS with a TUM certificate, TLS 1.3, " +
+      "and relies on secure, encrypted communication (e.g. HTTPS with a TUM certificate, TLS 1.2 or higher, " +
       "HSTS). Within the Hestia research and teaching initiative we process personal data on this " +
       "website and in the Hestia tools (ExamLense, LearningGoalHub, Workshopper) in compliance with " +
       "applicable data protection law. Unless stated otherwise, the legal basis is Art. 6(1)(e) " +
@@ -321,14 +321,15 @@ export const en: Dictionary = {
         heading: "Sign-in (Shibboleth / DFN-AAI)",
         body:
           "The Hestia tools are publicly reachable; using them requires signing in. Sign-in is " +
-          "handled via Shibboleth within the higher-education federation DFN-AAI. This lets members " +
-          "of TUM as well as members of other participating institutions sign in with their home " +
-          "credentials.\n\n" +
+          "handled via Shibboleth (SAML). Members of TUM sign in with their TUM account. Sign-in " +
+          "for members of other institutions via the higher-education federation DFN-AAI is " +
+          "prepared and will be enabled step by step.\n\n" +
           "Authentication takes place exclusively at your home institution; we never learn your " +
           "password. Depending on its configuration, your home institution transmits the attributes " +
           "required for operation, in particular a (possibly pseudonymous) user identifier, name, " +
-          "email address, and your institution and role. From these we create a user account so we " +
-          "can associate your content with you.\n\n" +
+          "email address and your institution. In the user account we store the identifier, name " +
+          "and institution so we can associate your content with you; the email address only for " +
+          "the duration of the session.\n\n" +
           "Storage period: account data is stored for the duration of use and deleted on request, " +
           "unless statutory retention periods apply. After one year of inactivity the account is " +
           "deleted automatically (see “Storage period”).",

@@ -177,7 +177,7 @@ export const de = {
     intro:
       "Die Technische Universität München (TUM) nimmt den Schutz personenbezogener Daten ernst " +
       "und setzt auf sichere, verschlüsselte Kommunikation (u. a. HTTPS mit TUM-Zertifikat, " +
-      "TLS 1.3, HSTS). Im Rahmen des Forschungs- und Lehrvorhabens Hestia verarbeiten wir " +
+      "TLS 1.2 oder höher, HSTS). Im Rahmen des Forschungs- und Lehrvorhabens Hestia verarbeiten wir " +
       "personenbezogene Daten auf dieser Website und in den Hestia-Werkzeugen (ExamLense, " +
       "LearningGoalHub, Workshopper) unter Beachtung der geltenden datenschutzrechtlichen " +
       "Bestimmungen. Die Rechtsgrundlage ergibt sich, soweit nichts anderes angegeben ist, aus " +
@@ -327,14 +327,15 @@ export const de = {
         heading: "Anmeldung (Shibboleth / DFN-AAI)",
         body:
           "Die Hestia-Werkzeuge sind öffentlich erreichbar; für die Nutzung ist eine Anmeldung " +
-          "erforderlich. Die Anmeldung erfolgt über Shibboleth im Rahmen der Hochschul-Föderation " +
-          "DFN-AAI. So können sich neben Angehörigen der TUM auch Angehörige anderer teilnehmender " +
-          "Hochschulen mit ihrer Heimat-Kennung anmelden.\n\n" +
+          "erforderlich. Die Anmeldung erfolgt über Shibboleth (SAML). Angehörige der TUM melden sich " +
+          "mit ihrer TUM-Kennung an. Die Anmeldung für Angehörige anderer Hochschulen über die " +
+          "Hochschul-Föderation DFN-AAI ist vorbereitet und wird schrittweise freigeschaltet.\n\n" +
           "Die Authentifizierung findet ausschließlich bei Ihrer Heimateinrichtung statt; Ihr " +
           "Passwort erfahren wir nicht. Von dort werden uns – je nach deren Konfiguration – die für " +
           "den Betrieb erforderlichen Attribute übermittelt, insbesondere eine (ggf. pseudonyme) " +
-          "Nutzerkennung, Name, E-Mail-Adresse sowie Ihre Einrichtung und Rolle. Daraus legen wir " +
-          "ein Nutzerkonto an, um Ihnen Ihre Inhalte zuzuordnen.\n\n" +
+          "Nutzerkennung, Name, E-Mail-Adresse und Ihre Einrichtung. Im Nutzerkonto speichern wir " +
+          "Kennung, Name und Einrichtung, um Ihnen Ihre Inhalte zuzuordnen; die E-Mail-Adresse " +
+          "nur für die Dauer der Sitzung.\n\n" +
           "Speicherdauer: Kontodaten werden für die Dauer der Nutzung gespeichert und auf Antrag " +
           "gelöscht, soweit keine gesetzlichen Aufbewahrungsfristen entgegenstehen. Nach einem " +
           "Jahr Inaktivität wird das Konto automatisch gelöscht (siehe „Dauer der Speicherung“).",
