@@ -14,7 +14,9 @@ public interface CourseApi {
 
     /**
      * The user's personal catch-all course, created on first use with the user as {@code OWNER}.
-     * Sessions and exams without a chosen course go there. It cannot be deleted.
+     * Sessions and exams without a chosen course go there. It cannot be deleted. If its creator no
+     * longer owns it (another owner removed or demoted them), it becomes an ordinary course of its
+     * remaining members and the creator gets a new personal course.
      */
     CourseInfo personalCourse();
 

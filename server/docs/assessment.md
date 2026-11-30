@@ -35,10 +35,10 @@ hand here, so it cannot drift from the code:
   `/examlense/...` paths)
 - **Swagger UI** — [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html), group `assessment`
 
-Both are **off by default** for this module and enabled by the `local` profile, so a normal
-`SPRING_PROFILES_ACTIVE=local ./gradlew :server:bootRun` has them. With docs off, the
-assessment paths are removed from every OpenAPI document the server still serves for the other
-modules, and the `assessment` group does not exist. To browse them on a deployed instance, set
+Both are **off by default** (springdoc as a whole, for every module) and enabled by the `local`
+profile, so a normal `SPRING_PROFILES_ACTIVE=local ./gradlew :server:bootRun` has them. With docs
+off, the assessment paths are also removed from every OpenAPI document, and the `assessment` group
+does not exist. To browse them on a deployed instance, set
 `API_DOCS_ENABLED=true` — note they are unauthenticated when enabled, and the frontend's `nginx.conf` would need a
 `location` block for `/v3/api-docs` and `/swagger-ui` to route them at all.
 

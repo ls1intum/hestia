@@ -96,7 +96,7 @@ public class DocumentService {
     @Transactional
     public void delete(UUID courseId, Long documentId) {
         Document document = findInCourse(courseId, documentId);
-        alignmentApi.unlinkTarget(DomainModule.MATERIALS, "DOCUMENT", documentId.toString());
+        alignmentApi.unlinkTarget(courseId, DomainModule.MATERIALS, "DOCUMENT", documentId.toString());
         documentRepository.delete(document);
     }
 

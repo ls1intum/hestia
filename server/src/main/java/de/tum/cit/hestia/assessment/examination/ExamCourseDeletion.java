@@ -3,9 +3,12 @@ package de.tum.cit.hestia.assessment.examination;
 import de.tum.cit.hestia.assessment.lgh.TaskGoalLinks;
 import de.tum.cit.hestia.assessment.storage.StorageService;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
+import de.tum.cit.hestia.core.DomainModule;
 import de.tum.cit.hestia.core.OrgContext;
+import de.tum.cit.hestia.core.spi.AlignmentTarget;
 import de.tum.cit.hestia.core.spi.CourseDeletion;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -15,8 +18,8 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * A deleted course takes its exams along (the database cascades them). Before that, the links of
- * their tasks are removed (they may point at goals of other courses), and after the commit the
+ * A deleted course takes its exams along (the database cascades them). Before that, core removes
+ * the links of their tasks (they may point at goals of other courses), and after the commit the
  * exams' source PDFs and figure objects are deleted from storage, best effort, as
  * {@code DELETE /api/exams/{id}} does for one exam.
  */
@@ -27,15 +30,22 @@ class ExamCourseDeletion implements CourseDeletion {
 
     private final ExaminationRepository exams;
     private final TaskBlockRepository taskRepository;
-    private final TaskGoalLinks goalLinks;
     private final StorageService storage;
 
-    ExamCourseDeletion(ExaminationRepository exams, TaskBlockRepository taskRepository, TaskGoalLinks goalLinks,
-            StorageService storage) {
+    ExamCourseDeletion(ExaminationRepository exams, TaskBlockRepository taskRepository, StorageService storage) {
         this.exams = exams;
         this.taskRepository = taskRepository;
-        this.goalLinks = goalLinks;
         this.storage = storage;
+    }
+
+    @Override
+    public Collection<AlignmentTarget> alignmentTargets(UUID courseId) {
+        List<AlignmentTarget> targets = new ArrayList<>();
+        for (Examination exam : exams.findByCourseIdInOrderByCreatedAtDesc(List.of(courseId))) {
+            taskRepository.findByExamIdOrderByPositionAsc(exam.getId()).forEach(t -> targets.add(
+                new AlignmentTarget(DomainModule.ASSESSMENT, TaskGoalLinks.TARGET_TYPE, t.getId().toString())));
+        }
+        return targets;
     }
 
     @Override
@@ -44,12 +54,6 @@ class ExamCourseDeletion implements CourseDeletion {
         if (doomed.isEmpty()) {
             return;
         }
-        List<UUID> tasks = new ArrayList<>();
-        for (Examination exam : doomed) {
-            taskRepository.findByExamIdOrderByPositionAsc(exam.getId()).forEach(t -> tasks.add(t.getId()));
-        }
-        goalLinks.unlinkAll(tasks);
-
         UUID orgId = OrgContext.require();
         List<String> pdfs = doomed.stream().map(Examination::getSourceFileUrl)
                 .filter(p -> p != null && !p.isBlank()).toList();

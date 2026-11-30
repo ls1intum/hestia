@@ -23,10 +23,20 @@ final class SpaCsrf {
 
     private SpaCsrf() {}
 
-    static CookieCsrfTokenRepository repository() {
+    /**
+     * @param secure mark the cookie {@code Secure} regardless of the request: a deployment is
+     *               reached only over HTTPS but the server itself is spoken to over plain HTTP
+     *               behind the proxies. Without it the cookie is {@code Secure} on HTTPS requests.
+     */
+    static CookieCsrfTokenRepository repository(boolean secure) {
         CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         // The clients live under different prefixes; the cookie must reach all of them.
-        repository.setCookieCustomizer(cookie -> cookie.path("/").sameSite("Lax"));
+        repository.setCookieCustomizer(cookie -> {
+            cookie.path("/").sameSite("Lax");
+            if (secure) {
+                cookie.secure(true);
+            }
+        });
         return repository;
     }
 

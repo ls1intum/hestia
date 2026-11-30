@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * {@link AlignmentApi}: links between goals and the objects of the domain modules, and the review
  * marks {@link ReviewMarks} sets on them. Making or removing a single link needs {@code EDITOR} in
- * the goal's course; reading links returns only links of courses the user is a member of.
+ * the goal's course, removing an object's links {@code EDITOR} in the object's course; reading links returns only links of courses the user is a member of.
  */
 @Service
 @Transactional(readOnly = true)
@@ -90,13 +90,15 @@ class AlignmentService implements AlignmentApi {
 
     @Override
     @Transactional
-    public void unlinkTarget(DomainModule module, String targetType, String targetId) {
+    public void unlinkTarget(UUID targetCourseId, DomainModule module, String targetType, String targetId) {
+        access.requireWrite(Objects.requireNonNull(targetCourseId, "targetCourseId"));
         links.deleteTarget(module, targetType, targetId);
     }
 
     @Override
     @Transactional
     public void unlinkTargetInCourse(DomainModule module, String targetType, String targetId, UUID courseId) {
+        access.requireWrite(Objects.requireNonNull(courseId, "courseId"));
         links.deleteTargetInCourse(module, targetType, targetId, courseId);
     }
 

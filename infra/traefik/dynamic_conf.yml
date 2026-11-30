@@ -17,3 +17,18 @@ tls:
       defaultCertificate:
         certFile: "/var/lib/rbg-cert/live/host:f:aetvm66.cit.tum.de.fullchain.pem"
         keyFile: "/var/lib/rbg-cert/live/host:f:aetvm66.cit.tum.de.privkey.pem"
+
+  # TLS 1.2 is the floor (Traefik's default, stated explicitly so an upgrade cannot lower it).
+  options:
+    default:
+      minVersion: VersionTLS12
+
+http:
+  middlewares:
+    # On every router of the websecure entrypoint (see compose.yaml). One year of HSTS; the apps'
+    # nginx sets the frame and content-type headers per app.
+    security-headers:
+      headers:
+        stsSeconds: 31536000
+        contentTypeNosniff: true
+        referrerPolicy: strict-origin-when-cross-origin

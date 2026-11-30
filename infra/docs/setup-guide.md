@@ -75,8 +75,24 @@ docker compose version
 sudo systemctl enable --now docker
 ```
 
-Traefik must be v3.7 or newer; `infra/traefik/compose.yaml` pins `traefik:v3.7` (older versions
-cannot talk to Docker Engine 29.x). Do not downgrade the tag.
+Traefik must be v3.7.13 or newer; `infra/traefik/compose.yaml` pins a release by digest (older
+versions cannot talk to Docker Engine 29.x, and versions before 3.7.13 have CVE-2026-88007). Do not
+downgrade it.
+
+**Container logs** contain IP addresses. Send them to journald and keep them at most 90 days (the
+period the privacy policy states):
+
+```bash
+sudo mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nStorage=persistent\nMaxRetentionSec=90day\n' | \
+  sudo tee /etc/systemd/journald.conf.d/90-retention.conf
+sudo systemctl restart systemd-journald
+echo '{ "log-driver": "journald" }' | sudo tee /etc/docker/daemon.json   # merge if the file exists
+sudo systemctl restart docker
+docker info --format '{{.LoggingDriver}}'   # journald
+```
+
+The driver applies to containers created afterwards, so set it before the first deploy.
 
 ## 3. Deploy user and folders
 
@@ -124,6 +140,14 @@ sudo rbg-cert --reinstall      # runs the hooks once for the current certificate
 cd /opt/hestia/traefik
 sudo docker compose -f compose.yaml up -d
 ```
+
+**(TUM) Newer VMs use `pira-client` instead of `rbg-cert`.** There `/var/lib/rbg-cert/live` is a
+symlink to `/etc/pira-client/live`, which the Traefik container cannot follow unless it is mounted:
+mount `/etc/pira-client/` read-only instead of `/var/lib/rbg-cert/` in `compose.yaml` and use
+`/etc/pira-client/live/...` in `dynamic_conf.yml`. Request and install with
+`sudo pira-client --show`, `sudo pira-client --force-request`, then `sudo pira-client` once the
+certificate is issued. The renewal hook goes to `/etc/pira-client/hooks/` (a script that runs
+`docker restart hestia-traefik`); hooks run in alphabetical order and stop at the first failure.
 
 `infra/traefik/dynamic_conf.yml` names the certificate files by the VM's host name
 (`/var/lib/rbg-cert/live/host:f:<vm-name>.fullchain.pem` and `.privkey.pem`). Edit the two pairs of
@@ -284,7 +308,7 @@ Names only (never commit or paste values; generate each random value with `opens
 | `HESTIA_APP_PASSWORD` | role `hestia_app` (the application) | yes |
 | `HESTIA_LOGOS_API_KEY` | Logos gateway (one key for the whole server) | yes |
 | `EXAMLENSE_FILES_SIGNING_SECRET` | HMAC key of signed file URLs; without it every restart invalidates all file URLs | yes |
-| `EXAMLENSE_OPENAI_API_KEY`, `EXAMLENSE_ANTHROPIC_API_KEY`, `EXAMLENSE_GEMINI_API_KEY` | ExamLense's direct provider calls for models without a Logos route; a missing key turns them off | no |
+| `EXAMLENSE_OPENAI_API_KEY`, `EXAMLENSE_ANTHROPIC_API_KEY`, `EXAMLENSE_GEMINI_API_KEY` | ExamLense's direct provider calls for models without a Logos route; a missing key turns them off. Passed on only with `HESTIA_EXTERNAL_MODELS` set | no |
 | `VM_SSH_PRIVATE_KEY` | CI's SSH access to the VM (step 8) | yes |
 
 **Variables**
@@ -298,7 +322,7 @@ Names only (never commit or paste values; generate each random value with `opens
 | `HESTIA_PLATFORM_ADMINS` | comma-separated eduPersonPrincipalNames with ExamLense's admin role | no |
 | `HESTIA_AI_LOGOS_ROUTES` | ExamLense's external models that go through Logos instead of the provider's own API: `<provider>:<model>=<Logos model id>`, comma-separated (see `server/docs/ai.md`) | no |
 | `HESTIA_AI_LIMIT_EXAM_PARSE`, `HESTIA_AI_LIMIT_EXAM_SOLVE` | per-user limits per 24 hours: exams read in (default 10) and solve runs (default 30); 0 = off | no |
-| `JAVA_OPTS`, `BACKUP_DIR`, `BACKUP_KEEP_DAYS`, `API_RATELIMIT_BEHIND_PROXY`, `API_RATELIMIT_TRUSTED_PROXY_HOPS`, `OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL` | tuning, defaults in the compose file | no |
+| `JAVA_OPTS`, `BACKUP_DIR`, `BACKUP_KEEP_DAYS`, `BACKUP_AT`, `BACKUP_TZ`, `API_RATELIMIT_BEHIND_PROXY`, `API_RATELIMIT_TRUSTED_PROXY_HOPS`, `OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL` | tuning, defaults in the compose file | no |
 
 Set automatically by the deploy: `ENVIRONMENT` (`Staging` or `Production`, becomes the Spring profile
 and `HESTIA_DEPLOY_TARGET`) and `IMAGE_TAG` (`sha-<commit>` of the deployed build, or the release tag

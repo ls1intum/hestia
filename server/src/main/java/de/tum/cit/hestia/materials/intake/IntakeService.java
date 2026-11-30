@@ -1,10 +1,18 @@
 package de.tum.cit.hestia.materials.intake;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.sql.PreparedStatement;
+import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -14,6 +22,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.unit.DataSize;
@@ -35,6 +44,7 @@ class IntakeService {
     private static final int MAX_NOTE_CHARS = 4000;
     private static final int MAX_EMAIL_CHARS = 254;
     private static final int MAX_TITLE_CHARS = 300;
+    private static final Pattern CONTROL_CHARACTER = Pattern.compile("\\p{Cntrl}");
 
     record NewSubmission(String termsVersion, String termsSha256, boolean confirmedTerms, boolean consentResearch,
                          boolean consentReplicationPackage, String courseTitle, String contactEmail, String note,
@@ -44,18 +54,24 @@ class IntakeService {
     private final IntakeSubmissionRepository submissions;
     private final IntakeFileRepository files;
     private final IntakeTerms terms;
+    private final JdbcTemplate jdbc;
     private final Clock clock = Clock.systemUTC();
     private final int maxFiles;
     private final long maxFileBytes;
+    private final int maxSubmissionsPerDay;
 
     IntakeService(IntakeSubmissionRepository submissions, IntakeFileRepository files, IntakeTerms terms,
+                  JdbcTemplate jdbc,
                   @Value("${hestia.intake.max-files:10}") int maxFiles,
-                  @Value("${hestia.intake.max-file-size:50MB}") DataSize maxFileSize) {
+                  @Value("${hestia.intake.max-file-size:50MB}") DataSize maxFileSize,
+                  @Value("${hestia.intake.max-submissions-per-day:10}") int maxSubmissionsPerDay) {
         this.submissions = submissions;
         this.files = files;
         this.terms = terms;
+        this.jdbc = jdbc;
         this.maxFiles = maxFiles;
         this.maxFileBytes = maxFileSize.toBytes();
+        this.maxSubmissionsPerDay = maxSubmissionsPerDay;
     }
 
     @Transactional
@@ -91,17 +107,58 @@ class IntakeService {
         }
 
         Instant now = clock.instant();
-        IntakeSubmission submission = submissions.save(new IntakeSubmission(submitterId, courseTitle, email, note, current,
-                request.consentResearch(), request.consentReplicationPackage(), now));
-        List<IntakeFile> stored = new ArrayList<>(uploads.size());
-        for (MultipartFile upload : uploads) {
-            byte[] bytes = bytes(upload);
-            stored.add(new IntakeFile(submission.getId(), displayName(upload), upload.getContentType(), bytes,
-                    IntakeTerms.sha256(bytes), now));
+        if (submissions.countBySubmitterIdAndCreatedAtAfter(submitterId, now.minus(Duration.ofDays(1)))
+                >= maxSubmissionsPerDay) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "At most " + maxSubmissionsPerDay
+                    + " submissions per day; please try again tomorrow or put more files into one submission");
         }
-        files.saveAll(stored);
-        files.flush();
+        IntakeSubmission submission = submissions.saveAndFlush(new IntakeSubmission(submitterId, courseTitle, email,
+                note, current, request.consentResearch(), request.consentReplicationPackage(), now));
+        for (MultipartFile upload : uploads) {
+            store(submission, upload, now);
+        }
         return withFiles(List.of(submission)).getFirst();
+    }
+
+    /**
+     * Streams one upload from its temporary file into the database, so that no more than a buffer
+     * of it is in memory at a time: one pass for the hash, one for the insert. The entity
+     * {@link IntakeFile} is therefore only read, never written.
+     */
+    private void store(IntakeSubmission submission, MultipartFile upload, Instant now) {
+        String sha256 = sha256(upload);
+        long size = upload.getSize();
+        try (InputStream in = upload.getInputStream()) {
+            jdbc.update(connection -> {
+                PreparedStatement insert = connection.prepareStatement("""
+                        insert into materials.intake_file
+                            (org_id, submission_id, original_name, content_type, size_bytes, sha256, bytes, created_at)
+                        values (?, ?, ?, ?, ?, ?, ?, ?)""");
+                insert.setObject(1, submission.getOrgId());
+                insert.setObject(2, submission.getId());
+                insert.setString(3, displayName(upload));
+                insert.setString(4, upload.getContentType());
+                insert.setLong(5, size);
+                insert.setString(6, sha256);
+                insert.setBinaryStream(7, in, size);
+                insert.setTimestamp(8, Timestamp.from(now));
+                return insert;
+            });
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static String sha256(MultipartFile upload) {
+        try (DigestInputStream in = new DigestInputStream(upload.getInputStream(),
+                MessageDigest.getInstance("SHA-256"))) {
+            in.transferTo(OutputStream.nullOutputStream());
+            return HexFormat.of().formatHex(in.getMessageDigest().digest());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -124,6 +181,11 @@ class IntakeService {
 
     private void requireAllowed(MultipartFile file) {
         String name = displayName(file);
+        if (CONTROL_CHARACTER.matcher(name).find()) {
+            // Line breaks and other control characters have no place in a file name and would
+            // break tools that read the names line by line.
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File names must not contain control characters");
+        }
         int dot = name.lastIndexOf('.');
         String extension = dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
         if (!ALLOWED_EXTENSIONS.contains(extension)) {
@@ -156,13 +218,5 @@ class IntakeService {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
-    }
-
-    private static byte[] bytes(MultipartFile file) {
-        try {
-            return file.getBytes();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }

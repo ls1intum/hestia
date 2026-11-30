@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import javax.xml.namespace.QName;
-import net.shibboleth.utilities.java.support.resolver.CriteriaSet;
+import net.shibboleth.shared.resolver.CriteriaSet;
 import org.opensaml.core.xml.XMLObject;
 import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
 import org.opensaml.core.xml.schema.XSAny;
@@ -58,7 +58,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.security.saml2.core.OpenSamlInitializationService;
 import org.springframework.security.saml2.provider.service.registration.AssertingPartyMetadata;
-import org.springframework.security.saml2.provider.service.registration.OpenSaml4AssertingPartyMetadataRepository;
+import org.springframework.security.saml2.provider.service.registration.OpenSaml5AssertingPartyMetadataRepository;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Document;
 
@@ -120,7 +120,7 @@ class FederationMetadata {
         }
     }
 
-    private record Snapshot(OpenSaml4AssertingPartyMetadataRepository parties, Map<String, IdentityProvider> providers,
+    private record Snapshot(OpenSaml5AssertingPartyMetadataRepository parties, Map<String, IdentityProvider> providers,
             List<IdentityProvider> listed, Instant validUntil) {}
 
     private final boolean enabled;
@@ -269,7 +269,7 @@ class FederationMetadata {
         }
         Collator collator = Collator.getInstance(Locale.GERMAN);
         listed.sort(Comparator.comparing(IdentityProvider::displayName, collator));
-        return new Snapshot(new OpenSaml4AssertingPartyMetadataRepository(resolver), Map.copyOf(providers),
+        return new Snapshot(new OpenSaml5AssertingPartyMetadataRepository(resolver), Map.copyOf(providers),
                 List.copyOf(listed), validUntil);
     }
 
@@ -281,8 +281,12 @@ class FederationMetadata {
         signature.setRequireSignedRoot(true);
         RequiredValidUntilFilter validUntil = new RequiredValidUntilFilter();
         validUntil.setMaxValidityInterval(MAX_VALIDITY);
+        // OpenSAML 5 refuses to run a filter that was not initialized after its settings.
+        signature.initialize();
+        validUntil.initialize();
         MetadataFilterChain chain = new MetadataFilterChain();
         chain.setFilters(List.of(signature, validUntil));
+        chain.initialize();
         return chain;
     }
 

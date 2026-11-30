@@ -177,7 +177,7 @@ export const de = {
     intro:
       "Die Technische Universität München (TUM) nimmt den Schutz personenbezogener Daten ernst " +
       "und setzt auf sichere, verschlüsselte Kommunikation (u. a. HTTPS mit TUM-Zertifikat, " +
-      "TLS 1.3, HSTS). Im Rahmen des Forschungs- und Lehrvorhabens Hestia verarbeiten wir " +
+      "TLS 1.2 oder höher, HSTS). Im Rahmen des Forschungs- und Lehrvorhabens Hestia verarbeiten wir " +
       "personenbezogene Daten auf dieser Website und in den Hestia-Werkzeugen (ExamLense, " +
       "LearningGoalHub, Workshopper) unter Beachtung der geltenden datenschutzrechtlichen " +
       "Bestimmungen. Die Rechtsgrundlage ergibt sich, soweit nichts anderes angegeben ist, aus " +
@@ -221,8 +221,9 @@ export const de = {
         heading: "Empfänger von personenbezogenen Daten",
         body:
           "Der technische Betrieb der Server erfolgt im Rahmen der TUM (Professur für Applied " +
-          "Education Technologies; Server unter *.aet.cit.tum.de). Datensicherungen erfolgen " +
-          "ausschließlich innerhalb der Europäischen Union.\n\n" +
+          "Education Technologies; Server unter *.aet.cit.tum.de). Die Daten werden täglich " +
+          "gesichert; die Sicherungen werden verschlüsselt auf Servern der TUM gespeichert und " +
+          "verlassen die TUM nicht.\n\n" +
           "Für die KI-gestützten Funktionen werden Inhalte über den Dienst Logos verarbeitet, der " +
           "ebenfalls von der Professur für Applied Education Technologies auf TUM-Infrastruktur " +
           "betrieben wird. An externe, kommerzielle Anbieter von Sprachmodellen werden Inhalte nur " +
@@ -249,10 +250,13 @@ export const de = {
           "gesetzlicher Aufbewahrungsfristen zur Aufgabenerfüllung erforderlich ist. Kontodaten " +
           "werden für die Dauer der Nutzung gespeichert und auf Antrag gelöscht. Nutzerkonten " +
           "werden nach einem Jahr Inaktivität automatisch gelöscht, einschließlich der zugehörigen " +
-          "Inhalte: Nach 300 Tagen ohne Anmeldung erhalten Sie eine Warnung, nach 350 Tagen eine " +
-          "letzte Erinnerung, nach 365 Tagen wird das Konto gelöscht. Eine erneute Anmeldung setzt " +
-          "die Frist zurück. Server-Logdateien " +
-          "werden nach 90 Tagen automatisch gelöscht (siehe „Protokollierung“).",
+          "Inhalte: Nach 300 und nach 350 Tagen ohne Anmeldung hinterlegen wir eine Warnung, die Sie " +
+          "bei der nächsten Anmeldung sehen; nach 365 Tagen wird das Konto gelöscht. Eine Anmeldung " +
+          "setzt die Frist zurück. Hochgeladenes Lehrmaterial (siehe „Material spenden“) ist davon " +
+          "ausgenommen: Es wird höchstens drei Jahre ab dem Hochladen gespeichert und auf Widerruf " +
+          "sofort gelöscht. Server-Logdateien werden spätestens nach 90 Tagen automatisch gelöscht " +
+          "(siehe „Protokollierung“). Gelöschte Daten sind spätestens 45 Tage nach der Löschung auch " +
+          "aus allen Datensicherungen entfernt.",
       },
       {
         heading: "Ihre Rechte",
@@ -298,7 +302,7 @@ export const de = {
           "• Browser- und Betriebssystem-Erkennungsdaten (sofern übermittelt)\n" +
           "• Referrer-Webseite (sofern übermittelt)\n\n" +
           "Die Auswertung dient der Erkennung und Abwehr von Angriffen sowie der Fehleranalyse. " +
-          "Speicherdauer: Logdateien werden nach 90 Tagen automatisch gelöscht, sofern sie nicht " +
+          "Speicherdauer: Logdateien werden spätestens nach 90 Tagen automatisch gelöscht, sofern sie nicht " +
           "zur Aufklärung eines konkreten Sicherheitsvorfalls benötigt werden.",
       },
       {
@@ -323,14 +327,15 @@ export const de = {
         heading: "Anmeldung (Shibboleth / DFN-AAI)",
         body:
           "Die Hestia-Werkzeuge sind öffentlich erreichbar; für die Nutzung ist eine Anmeldung " +
-          "erforderlich. Die Anmeldung erfolgt über Shibboleth im Rahmen der Hochschul-Föderation " +
-          "DFN-AAI. So können sich neben Angehörigen der TUM auch Angehörige anderer teilnehmender " +
-          "Hochschulen mit ihrer Heimat-Kennung anmelden.\n\n" +
+          "erforderlich. Die Anmeldung erfolgt über Shibboleth (SAML). Angehörige der TUM melden sich " +
+          "mit ihrer TUM-Kennung an. Die Anmeldung für Angehörige anderer Hochschulen über die " +
+          "Hochschul-Föderation DFN-AAI ist vorbereitet und wird schrittweise freigeschaltet.\n\n" +
           "Die Authentifizierung findet ausschließlich bei Ihrer Heimateinrichtung statt; Ihr " +
           "Passwort erfahren wir nicht. Von dort werden uns – je nach deren Konfiguration – die für " +
           "den Betrieb erforderlichen Attribute übermittelt, insbesondere eine (ggf. pseudonyme) " +
-          "Nutzerkennung, Name, E-Mail-Adresse sowie Ihre Einrichtung und Rolle. Daraus legen wir " +
-          "ein Nutzerkonto an, um Ihnen Ihre Inhalte zuzuordnen.\n\n" +
+          "Nutzerkennung, Name, E-Mail-Adresse und Ihre Einrichtung. Im Nutzerkonto speichern wir " +
+          "Kennung, Name und Einrichtung, um Ihnen Ihre Inhalte zuzuordnen; die E-Mail-Adresse " +
+          "nur für die Dauer der Sitzung.\n\n" +
           "Speicherdauer: Kontodaten werden für die Dauer der Nutzung gespeichert und auf Antrag " +
           "gelöscht, soweit keine gesetzlichen Aufbewahrungsfristen entgegenstehen. Nach einem " +
           "Jahr Inaktivität wird das Konto automatisch gelöscht (siehe „Dauer der Speicherung“).",
@@ -376,6 +381,24 @@ export const de = {
           "personenbezogenen Daten, die für die Anfrage nicht erforderlich sind.",
       },
       {
+        heading: "Nutzungsdaten der KI-Funktionen",
+        body:
+          "Zu jedem KI-Auftrag und jedem Aufruf eines Sprachmodells speichern wir Nutzungsdaten: " +
+          "Ihr Nutzerkonto, den Kurs, das Werkzeug und den Zweck, Anbieter und Modell, die Zahl " +
+          "der verarbeiteten Tokens und den Zeitpunkt. Die Inhalte Ihrer Anfragen gehören nicht " +
+          "dazu.\n\n" +
+          "Wir verwenden diese Daten für den Betrieb (Kontingente, Kostenkontrolle) und für die " +
+          "Forschung im Forschungsvorhaben Hestia, um zu verstehen, wie die Werkzeuge in der " +
+          "Lehrentwicklung genutzt werden. Für die Forschung werten wir sie ohne Kontokennung aus; " +
+          "Ergebnisse werden nur zusammengefasst oder anonymisiert veröffentlicht. Eine Leistungs- " +
+          "oder Verhaltenskontrolle findet nicht statt. Logos speichert zu jedem Aufruf nur " +
+          "Modell, Tokenzahl und Zeitpunkt, ohne Nutzerkennung, für Betrieb und Abrechnung. " +
+          "Rechtsgrundlage: Art. 6 Abs. 1 lit. e DSGVO i. V. m. Art. 4 Abs. 1 und Art. 25 BayDSG " +
+          "sowie Art. 84 BayHIG.\n\n" +
+          "Speicherdauer: solange Ihr Konto besteht. Mit der Löschung des Kontos wird die " +
+          "Verknüpfung der Nutzungsdaten mit Ihrem Konto entfernt.",
+      },
+      {
         heading: "Newsletter",
         body:
           "Für den Newsletter geben Sie Ihre E-Mail-Adresse an. Wir verwenden das " +
@@ -388,9 +411,15 @@ export const de = {
       {
         heading: "Material spenden",
         body:
-          "Sie können uns freiwillig Lehrmaterialien für die Forschung zur Verfügung stellen. Der " +
-          "Upload erfolgt über eine Nextcloud-Instanz auf TUM-Infrastruktur; ein Login ist dafür " +
-          "nicht erforderlich. Sie entscheiden selbst, welche Materialien Sie teilen. Eine " +
+          "Sie können uns freiwillig Lehrmaterialien zur Auswertung und für die Forschung zur " +
+          "Verfügung stellen. Der Upload erfolgt nach der Anmeldung in den Hestia-Werkzeugen " +
+          "(Upload-Seite) oder, ohne Login, über eine Nextcloud-Instanz auf " +
+          "TUM-Infrastruktur. Beim Upload in Hestia speichern wir Ihre Kennung aus der Anmeldung, " +
+          "eine freiwillig angegebene Kontaktadresse, die hochgeladenen Dateien, Ihre Zustimmungen " +
+          "mit Zeitpunkt sowie die Version der Nutzungsbedingungen, denen Sie zugestimmt haben. Die " +
+          "Nutzung für die Forschung und die Veröffentlichung in einem Replikationspaket sind " +
+          "jeweils eigene, freiwillige Zustimmungen. Sie entscheiden selbst, welche Materialien " +
+          "Sie teilen. Eine " +
           "Veröffentlichung im Sinne von Open Science erfolgt nur mit Ihrer Zustimmung. " +
           "Rechtsgrundlage: Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Bitte laden Sie keine " +
           "nicht erforderlichen personenbezogenen Daten Dritter hoch.",

@@ -12,7 +12,8 @@ import java.util.UUID;
 
 /**
  * One uploaded file of a submission, bytes included. Listings read {@link IntakeFileInfo} through
- * the repository so they never load the bytes.
+ * the repository so they never load the bytes. Rows are written by {@code IntakeService}, which
+ * streams the bytes into the table instead of holding them in an entity.
  */
 @Entity
 @Table(schema = "materials", name = "intake_file")
@@ -44,17 +45,6 @@ public class IntakeFile extends OrgScoped {
     private Instant createdAt;
 
     protected IntakeFile() {
-    }
-
-    IntakeFile(UUID submissionId, String originalName, String contentType, byte[] bytes, String sha256,
-               Instant createdAt) {
-        this.submissionId = submissionId;
-        this.originalName = originalName;
-        this.contentType = contentType;
-        this.sizeBytes = bytes.length;
-        this.sha256 = sha256;
-        this.bytes = bytes;
-        this.createdAt = createdAt;
     }
 
     public UUID getId() {

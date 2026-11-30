@@ -16,6 +16,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.ServletContextInitializer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -28,6 +29,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.saml2.provider.service.authentication.AbstractSaml2AuthenticationRequest;
 import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository;
 import org.springframework.security.saml2.provider.service.web.Saml2AuthenticationRequestRepository;
+import org.springframework.security.saml2.provider.service.web.Saml2WebSsoAuthenticationRequestFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
@@ -71,6 +73,12 @@ class CoreSecurityConfig {
             PATHS.matcher(HttpMethod.POST, "/learninggoalhub/api/courses/*/learning-goals/topic-search/**"),
             PATHS.matcher(HttpMethod.POST, "/learninggoalhub/api/courses/*/learning-goals/terminal/generated"));
 
+    /**
+     * The start of a SAML login: each one stores an authentication request until the identity
+     * provider answers ({@link #samlAuthenticationRequests}), so it has its own per-address limit.
+     */
+    static final RequestMatcher LOGIN_START = PATHS.matcher("/saml2/authenticate/**");
+
     /** The assessment module (ExamLense) has its own per-address request limit. */
     static final RequestMatcher ASSESSMENT = PATHS.matcher("/examlense/**");
 
@@ -95,6 +103,27 @@ class CoreSecurityConfig {
         return env.getProperty("hestia.dev-login.impersonation", Boolean.class, false);
     }
 
+    /** A deployment (Staging or Production) names its target; local development does not. */
+    private boolean deployed() {
+        String target = env.getProperty("HESTIA_DEPLOY_TARGET");
+        return target != null && !target.isBlank();
+    }
+
+    /**
+     * Marks the session cookie {@code Secure} on a deployment. The deployments are reached only over
+     * HTTPS, but Tomcat is spoken to over plain HTTP behind the proxies and would leave the flag off.
+     * Local development on http://localhost keeps the cookie without it.
+     */
+    @Bean
+    ServletContextInitializer secureSessionCookieOnDeployments() {
+        boolean deployed = deployed();
+        return servletContext -> {
+            if (deployed) {
+                servletContext.getSessionCookieConfig().setSecure(true);
+            }
+        };
+    }
+
     @Bean
     SecurityFilterChain hestiaFilterChain(
             HttpSecurity http,
@@ -109,6 +138,8 @@ class CoreSecurityConfig {
             @Value("${app.ratelimit.window-seconds:10}") long assessmentWindowSeconds,
             @Value("${app.ratelimit.behind-proxy:false}") boolean behindProxy,
             @Value("${app.ratelimit.trusted-proxy-hops:2}") int trustedProxyHops,
+            @Value("${hestia.rate-limit.login-starts:30}") int loginStartLimit,
+            @Value("${hestia.rate-limit.login-window:1m}") Duration loginStartWindow,
             @Value("${app.cors.allowed-origins:}") String assessmentCorsOrigins) throws Exception {
 
         LlmRateLimitFilter llmRateLimit = new LlmRateLimitFilter(
@@ -118,10 +149,17 @@ class CoreSecurityConfig {
 
         FederatedRegistrations registrations = new FederatedRegistrations(configuredRegistrations, federation);
 
+        if (loginStartLimit > 0) { // a limit of 0 is off
+            // Before Spring's filter that answers the login start, so a refused start stores nothing.
+            http.addFilterBefore(only(LOGIN_START, new RateLimitFilter(loginStartLimit,
+                    Math.max(1, loginStartWindow.toSeconds()), behindProxy, trustedProxyHops)),
+                    Saml2WebSsoAuthenticationRequestFilter.class);
+        }
+
         http
             .cors(cors -> cors.configurationSource(assessmentCors(assessmentCorsOrigins)))
             .csrf(csrf -> csrf
-                .csrfTokenRepository(SpaCsrf.repository())
+                .csrfTokenRepository(SpaCsrf.repository(deployed()))
                 .csrfTokenRequestHandler(new SpaCsrf.RequestHandler()))
             .addFilterAfter(new SpaCsrf.CookieFilter(), BasicAuthenticationFilter.class)
             .authorizeHttpRequests(auth -> auth
