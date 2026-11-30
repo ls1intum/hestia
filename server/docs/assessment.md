@@ -66,8 +66,9 @@ carries no compatibility guarantee. Do not treat it as a stable interface. See
 ## Configure
 
 1. Copy `server/.env.example` to `server/.env` and fill in the AI provider values you want to
-   use. GPT strategies use `OPENAI_API_KEY`; Claude strategies use
-   `ANTHROPIC_API_KEY`; Gemini strategies use `GEMINI_API_KEY`.
+   use. GPT and Claude strategies go through Logos when `HESTIA_AI_LOGOS_ROUTES` lists them
+   (`server/docs/ai.md`, uses `LOGOS_API_KEY`); otherwise GPT strategies use `OPENAI_API_KEY`
+   and Claude strategies `ANTHROPIC_API_KEY`. Gemini strategies use `GEMINI_API_KEY`.
    Optional hardening: `FILES_SIGNING_SECRET` (dedicated HMAC key for signed
    file URLs; without it file URLs stop working after a restart) and `API_RATELIMIT_BEHIND_PROXY=true` (trust
    `X-Forwarded-For` for rate limiting, only behind a reverse proxy).
@@ -259,7 +260,10 @@ you want to use; selecting a model without its key returns a clear provider
 configuration error.
 
 ```
-# OpenAI GPT models (read by ai.yml as hestia.ai.openai.*)
+# GPT / Claude models through Logos (read by ai.yml as hestia.ai.logos-routes)
+HESTIA_AI_LOGOS_ROUTES=openai:gpt-5.5=<id on Logos>,anthropic:claude-opus-4-8=<id on Logos>
+
+# OpenAI GPT models without a Logos route (read by ai.yml as hestia.ai.openai.*)
 OPENAI_API_KEY=<your OpenAI key>
 
 # Anthropic Claude models
@@ -281,7 +285,7 @@ The parser model is chosen entirely server-side — the client only triggers a p
 key → 500 — see `AiExceptions.isTransient`), transparently retries the same PDF once
 with `ParserStrategies.FALLBACK_ID` (`gpt-5.5`), honoring the user's fast-mode choice.
 Non-transient failures (unstructured/malformed output, out-of-credits) are not retried.
-The fallback therefore requires a valid `OPENAI_API_KEY`. Exactly one `parse_metrics`
+The fallback therefore requires a Logos route for `gpt-5.5` or a valid `OPENAI_API_KEY`. Exactly one `parse_metrics`
 row is written per parse, stamped with the model that actually served; on a successful
 fallback the exam's `parser_model` is updated to the serving model too.
 
