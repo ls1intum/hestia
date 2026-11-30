@@ -3,7 +3,7 @@
 # Jackson, Testcontainers, JUnit, ...); this file only holds what Boot does not manage.
 
 [versions]
-spring-boot = "3.5.16"
+spring-boot = "4.2.0"
 # Overrides of versions Boot manages, for security fixes newer than the last Boot 3.5 release.
 # server/build.gradle.kts sets them as the BOM properties spring-security.version / tomcat.version.
 spring-security = "6.5.11"
