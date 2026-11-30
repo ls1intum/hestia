@@ -10,3 +10,10 @@ apps/landing-page/public/fonts/playfair.woff2
 # Default PowerPoint template for the Workshopper app used to export generated slides.
 # Verified to contain no sensitive data or copyrighted material.
 server/src/main/resources/templates/workshopper-default.pptx
+# Self-hosted fonts of the LearningGoalHub and ExamLense clients (same files as the landing page).
+apps/learninggoalhub/client/src/assets/fonts/inter.woff2
+apps/learninggoalhub/client/src/assets/fonts/jetbrains-mono.woff2
+apps/learninggoalhub/client/src/assets/fonts/playfair.woff2
+apps/examlense/client/src/assets/fonts/inter.woff2
+apps/examlense/client/src/assets/fonts/jetbrains-mono.woff2
+apps/examlense/client/src/assets/fonts/playfair.woff2

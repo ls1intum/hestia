@@ -9,6 +9,7 @@ import de.tum.cit.hestia.core.CourseRole;
 import de.tum.cit.hestia.core.CurrentUser;
 import de.tum.cit.hestia.core.OrgContext;
 import de.tum.cit.hestia.core.events.CourseDeleted;
+import de.tum.cit.hestia.core.internal.goal.CourseDeletionLinks;
 import de.tum.cit.hestia.core.spi.CourseDeletion;
 import java.time.Clock;
 import java.util.Arrays;
@@ -36,13 +37,16 @@ class CourseService implements CourseAccess, CourseApi {
     /** Resolved when a course is deleted: the hooks use core themselves (no cycle at startup). */
     private final ObjectProvider<CourseDeletion> deletionHooks;
     private final ApplicationEventPublisher events;
+    private final CourseDeletionLinks deletionLinks;
     private final Clock clock = Clock.systemUTC();
 
     /** Stored title of the personal course; the clients show their own label for it. */
     static final String PERSONAL_TITLE = "Einzelkram";
 
     CourseService(CoreCourseRepository courses, CourseMembershipRepository memberships, CurrentUser currentUser,
-            ObjectProvider<CourseDeletion> deletionHooks, ApplicationEventPublisher events) {
+            ObjectProvider<CourseDeletion> deletionHooks, ApplicationEventPublisher events,
+            CourseDeletionLinks deletionLinks) {
+        this.deletionLinks = deletionLinks;
         this.events = events;
         this.courses = courses;
         this.memberships = memberships;
@@ -111,6 +115,17 @@ class CourseService implements CourseAccess, CourseApi {
     public CourseInfo personalCourse() {
         UUID userId = currentUser.userId();
         CoreCourse course = courses.findPersonal(userId).orElse(null);
+        if (course != null && !ownedBy(course, userId)) {
+            // Another owner removed or demoted the creator: the course stays with its members as an
+            // ordinary course (as when the creator's account is deleted, see CourseRelease), and the
+            // creator gets a new personal course. Locked, so concurrent calls unmark it only once.
+            CoreCourse locked = courses.lockById(course.getId()).orElse(null);
+            if (locked != null && locked.isPersonal() && !ownedBy(locked, userId)) {
+                locked.unmarkPersonal(clock.instant());
+                courses.flush();
+            }
+            course = courses.findPersonal(userId).filter(c -> ownedBy(c, userId)).orElse(null);
+        }
         if (course == null) {
             // Two first requests at once: the partial unique index lets only one insert pass.
             courses.insertPersonalIfMissing(OrgContext.require(), userId, PERSONAL_TITLE);
@@ -118,6 +133,11 @@ class CourseService implements CourseAccess, CourseApi {
             memberships.insertIfMissing(course.getId(), userId, OrgContext.require(), CourseRole.OWNER.name());
         }
         return info(course, CourseRole.OWNER);
+    }
+
+    private boolean ownedBy(CoreCourse course, UUID userId) {
+        return memberships.findById(new CourseMembership.Key(course.getId(), userId))
+                .filter(m -> m.getRole() == CourseRole.OWNER).isPresent();
     }
 
     @Override
@@ -167,7 +187,10 @@ class CourseService implements CourseAccess, CourseApi {
      * {@link #delete(UUID)} after its checks and for deleting an inactive user's own courses.
      */
     void deleteWithoutCheck(CoreCourse course) {
-        deletionHooks.orderedStream().forEach(hook -> hook.beforeCourseDeleted(course.getId()));
+        deletionHooks.orderedStream().forEach(hook -> {
+            deletionLinks.unlinkAll(hook.alignmentTargets(course.getId()));
+            hook.beforeCourseDeleted(course.getId());
+        });
         events.publishEvent(new CourseDeleted(course.getOrgId(), course.getId()));
         courses.delete(course);
     }

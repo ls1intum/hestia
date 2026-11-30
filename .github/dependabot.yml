@@ -15,3 +15,54 @@ updates:
       - dependency-name: "ls1intum/.github*" # the reusable workflows, whatever path Dependabot reports
     commit-message:
       prefix: ci
+
+  # Application dependencies: one weekly pull request per ecosystem and folder. Security updates
+  # arrive on their own as soon as an advisory is published.
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      gradle:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: build
+  - package-ecosystem: npm
+    directories:
+      - /apps/learninggoalhub/client
+      - /apps/workshopper/client
+      - /apps/examlense/client
+      - /apps/landing-page
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: build
+  # Base images pinned by digest (server Dockerfile, client Dockerfiles, compose files).
+  - package-ecosystem: docker
+    directories:
+      - /server
+      - /apps/learninggoalhub/client
+      - /apps/workshopper/client
+      - /apps/examlense/client
+      - /apps/landing-page
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: build
+  - package-ecosystem: docker-compose
+    directories:
+      - /infra
+      - /infra/traefik
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: build

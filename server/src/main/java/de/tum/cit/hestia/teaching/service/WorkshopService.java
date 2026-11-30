@@ -285,9 +285,10 @@ public void saveTemplate(String sessionId, byte[] templateData, String fileName)
      */
     @Transactional
     public void deleteSession(String id) {
-        String templateId = repo.findById(id).map(WorkshopSessionEntity::getTemplateId).orElse(null);
+        WorkshopSessionEntity session = repo.findById(id).orElse(null);
+        String templateId = session == null ? null : session.getTemplateId();
+        if (session != null) goals.unlinkSession(id, session.getCourseId());
         repo.deleteById(id);
-        goals.unlinkSession(id);
         // Templates are stored 1:1 per owner entity; the FK is ON DELETE SET NULL, so clean up explicitly.
         if (templateId != null && templateId.equals(id)) {
             templateRepo.deleteById(templateId);
