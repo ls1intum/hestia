@@ -220,8 +220,8 @@ export const en: Dictionary = {
         heading: "Recipients of personal data",
         body:
           "The technical operation of the servers takes place within TUM (Professorship for Applied " +
-          "Education Technologies; servers under *.aet.cit.tum.de). Backups are performed " +
-          "exclusively within the European Union.\n\n" +
+          "Education Technologies; servers under *.aet.cit.tum.de). The data is backed up daily; " +
+          "the backups are stored encrypted on TUM servers and do not leave TUM.\n\n" +
           "For the AI-assisted features, content is processed via the Logos service, which is also " +
           "operated by the Professorship for Applied Education Technologies on TUM infrastructure. " +
           "Content is transmitted to external, commercial language-model providers only if you " +
@@ -247,8 +247,11 @@ export const en: Dictionary = {
           "deleted on request. User accounts, including their content, are deleted automatically " +
           "after one year of inactivity: after 300 days without sign-in you receive a warning, after " +
           "350 days a final reminder, and after 365 days the account is deleted. Signing in again " +
-          "resets the period. Server log files are automatically deleted after 90 days (see " +
-          "“Logging”).",
+          "resets the period. Uploaded teaching material (see “Donating material”) is exempt from " +
+          "this: it is stored for at most three years from the upload and deleted immediately when " +
+          "you withdraw your consent. Server log files are automatically deleted after 90 days (see " +
+          "“Logging”). Deleted data is removed from all backups no later than 45 days after " +
+          "deletion.",
       },
       {
         heading: "Your rights",
@@ -381,9 +384,13 @@ export const en: Dictionary = {
       {
         heading: "Donating material",
         body:
-          "You may voluntarily provide us with teaching materials for research. Uploads go to a " +
-          "Nextcloud instance on TUM infrastructure; no login is required. You decide yourself " +
-          "which materials to share. Publication in the sense of open science only takes place with " +
+          "You may voluntarily provide us with teaching materials for evaluation and research. " +
+          "Uploads go through the Hestia tools after signing in (upload page) or, " +
+          "without a login, to a Nextcloud instance on TUM infrastructure. For uploads in Hestia " +
+          "we store your identifier from the sign-in, a contact address you may provide, the " +
+          "uploaded files, your consents with their time and the version of the terms of use you " +
+          "accepted. Use for research and publication in a replication package are separate, " +
+          "voluntary consents. You decide yourself which materials to share. Publication in the sense of open science only takes place with " +
           "your consent. Legal basis: your consent (Art. 6(1)(a) GDPR). Please do not upload " +
           "unnecessary personal data of third parties.",
       },

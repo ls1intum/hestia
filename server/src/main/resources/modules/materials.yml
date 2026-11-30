@@ -4,7 +4,7 @@ hestia:
   intake:
     # Terms of use shown before a material upload: resources/intake/terms-<version>.md. A changed
     # text gets a new file and version; every submission records the version it accepted.
-    terms-version: 2026-11-18
+    terms-version: 2026-11-30
     max-files: 10
     max-file-size: 50MB
   figures:

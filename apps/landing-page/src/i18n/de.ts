@@ -221,8 +221,9 @@ export const de = {
         heading: "Empfänger von personenbezogenen Daten",
         body:
           "Der technische Betrieb der Server erfolgt im Rahmen der TUM (Professur für Applied " +
-          "Education Technologies; Server unter *.aet.cit.tum.de). Datensicherungen erfolgen " +
-          "ausschließlich innerhalb der Europäischen Union.\n\n" +
+          "Education Technologies; Server unter *.aet.cit.tum.de). Die Daten werden täglich " +
+          "gesichert; die Sicherungen werden verschlüsselt auf Servern der TUM gespeichert und " +
+          "verlassen die TUM nicht.\n\n" +
           "Für die KI-gestützten Funktionen werden Inhalte über den Dienst Logos verarbeitet, der " +
           "ebenfalls von der Professur für Applied Education Technologies auf TUM-Infrastruktur " +
           "betrieben wird. An externe, kommerzielle Anbieter von Sprachmodellen werden Inhalte nur " +
@@ -251,8 +252,11 @@ export const de = {
           "werden nach einem Jahr Inaktivität automatisch gelöscht, einschließlich der zugehörigen " +
           "Inhalte: Nach 300 Tagen ohne Anmeldung erhalten Sie eine Warnung, nach 350 Tagen eine " +
           "letzte Erinnerung, nach 365 Tagen wird das Konto gelöscht. Eine erneute Anmeldung setzt " +
-          "die Frist zurück. Server-Logdateien " +
-          "werden nach 90 Tagen automatisch gelöscht (siehe „Protokollierung“).",
+          "die Frist zurück. Hochgeladenes Lehrmaterial (siehe „Material spenden“) ist davon " +
+          "ausgenommen: Es wird höchstens drei Jahre ab dem Hochladen gespeichert und auf Widerruf " +
+          "sofort gelöscht. Server-Logdateien werden nach 90 Tagen automatisch gelöscht (siehe " +
+          "„Protokollierung“). Gelöschte Daten sind spätestens 45 Tage nach der Löschung auch aus " +
+          "allen Datensicherungen entfernt.",
       },
       {
         heading: "Ihre Rechte",
@@ -388,9 +392,15 @@ export const de = {
       {
         heading: "Material spenden",
         body:
-          "Sie können uns freiwillig Lehrmaterialien für die Forschung zur Verfügung stellen. Der " +
-          "Upload erfolgt über eine Nextcloud-Instanz auf TUM-Infrastruktur; ein Login ist dafür " +
-          "nicht erforderlich. Sie entscheiden selbst, welche Materialien Sie teilen. Eine " +
+          "Sie können uns freiwillig Lehrmaterialien zur Auswertung und für die Forschung zur " +
+          "Verfügung stellen. Der Upload erfolgt nach der Anmeldung in den Hestia-Werkzeugen " +
+          "(Upload-Seite) oder, ohne Login, über eine Nextcloud-Instanz auf " +
+          "TUM-Infrastruktur. Beim Upload in Hestia speichern wir Ihre Kennung aus der Anmeldung, " +
+          "eine freiwillig angegebene Kontaktadresse, die hochgeladenen Dateien, Ihre Zustimmungen " +
+          "mit Zeitpunkt sowie die Version der Nutzungsbedingungen, denen Sie zugestimmt haben. Die " +
+          "Nutzung für die Forschung und die Veröffentlichung in einem Replikationspaket sind " +
+          "jeweils eigene, freiwillige Zustimmungen. Sie entscheiden selbst, welche Materialien " +
+          "Sie teilen. Eine " +
           "Veröffentlichung im Sinne von Open Science erfolgt nur mit Ihrer Zustimmung. " +
           "Rechtsgrundlage: Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Bitte laden Sie keine " +
           "nicht erforderlichen personenbezogenen Daten Dritter hoch.",
