@@ -67,7 +67,10 @@ services:
       HESTIA_PLATFORM_ADMINS: ${HESTIA_PLATFORM_ADMINS:-}
       # TUM AET Logos gateway (materials and teaching). One key for the whole server.
       LOGOS_API_KEY: ${HESTIA_LOGOS_API_KEY:?set HESTIA_LOGOS_API_KEY in .env}
-      # assessment: AI providers. Each key is optional; without it the matching strategies are off.
+      # assessment: external models (consent required). Models listed in HESTIA_AI_LOGOS_ROUTES
+      # (<provider>:<model>=<Logos model id>, comma-separated) go through Logos with its key above.
+      HESTIA_AI_LOGOS_ROUTES: ${HESTIA_AI_LOGOS_ROUTES:-}
+      # Direct provider APIs for the other models. Each key is optional; without it they are off.
       OPENAI_API_KEY: ${EXAMLENSE_OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       ANTHROPIC_API_KEY: ${EXAMLENSE_ANTHROPIC_API_KEY:-}

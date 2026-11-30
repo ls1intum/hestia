@@ -15,7 +15,14 @@ dialog) adds a thin controller of its own.
 | Provider | Used for | Consent | Settings |
 | --- | --- | --- | --- |
 | Logos (TUM AET gateway, OpenAI-compatible) | everything by default: chat and vision in materials and teaching | not needed | `spring.ai.openai.*`, key `LOGOS_API_KEY`; defaults in `ai.internal.HestiaLlmDefaults` |
-| OpenAI, Anthropic, Google Gemini (direct) | only models Logos does not offer: ExamLense's benchmark models | required | `hestia.ai.{openai,anthropic,gemini}.*` in `modules/ai.yml`, keys `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` (blank = provider off) |
+| OpenAI, Anthropic through Logos | ExamLense's benchmark models listed in `hestia.ai.logos-routes` | required | `HESTIA_AI_LOGOS_ROUTES` (`<provider>:<model>=<Logos model id>`, comma-separated); Logos key and URL as above |
+| OpenAI, Anthropic, Google Gemini (direct) | ExamLense's benchmark models without a Logos route | required | `hestia.ai.{openai,anthropic,gemini}.*` in `modules/ai.yml`, keys `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` (blank = provider off) |
+
+An external model stays external when Logos relays it: its content still reaches the provider
+(Microsoft Azure for OpenAI models, Anthropic), so it still needs consent and is logged with its
+provider (`OPENAI`, `ANTHROPIC`) and the model id Logos answered with. A route wins over a direct key.
+Relayed calls use Logos' Chat Completions API with a forced function tool; PDFs go as `file` parts.
+Gemini has no route because Logos does not offer it; it runs only with `GEMINI_API_KEY`.
 
 The provider host names appear only in `ai.internal` and the configuration.
 
