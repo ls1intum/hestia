@@ -245,8 +245,8 @@ export const en: Dictionary = {
           "Personal data is stored only as long as necessary to fulfil our tasks, taking statutory " +
           "retention periods into account. Account data is stored for the duration of use and " +
           "deleted on request. User accounts, including their content, are deleted automatically " +
-          "after one year of inactivity: after 300 days without sign-in you receive a warning, after " +
-          "350 days a final reminder, and after 365 days the account is deleted. Signing in again " +
+          "after one year of inactivity: after 300 and after 350 days without sign-in we record a " +
+          "warning that you see at your next sign-in, and after 365 days the account is deleted. Signing in again " +
           "resets the period. Server log files are automatically deleted after 90 days at most (see " +
           "“Logging”).",
       },

@@ -249,8 +249,8 @@ export const de = {
           "gesetzlicher Aufbewahrungsfristen zur Aufgabenerfüllung erforderlich ist. Kontodaten " +
           "werden für die Dauer der Nutzung gespeichert und auf Antrag gelöscht. Nutzerkonten " +
           "werden nach einem Jahr Inaktivität automatisch gelöscht, einschließlich der zugehörigen " +
-          "Inhalte: Nach 300 Tagen ohne Anmeldung erhalten Sie eine Warnung, nach 350 Tagen eine " +
-          "letzte Erinnerung, nach 365 Tagen wird das Konto gelöscht. Eine erneute Anmeldung setzt " +
+          "Inhalte: Nach 300 und nach 350 Tagen ohne Anmeldung hinterlegen wir eine Warnung, die Sie " +
+          "bei der nächsten Anmeldung sehen; nach 365 Tagen wird das Konto gelöscht. Eine Anmeldung setzt " +
           "die Frist zurück. Server-Logdateien " +
           "werden spätestens nach 90 Tagen automatisch gelöscht (siehe „Protokollierung“).",
       },
