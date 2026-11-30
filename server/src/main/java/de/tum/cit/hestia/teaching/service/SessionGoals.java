@@ -248,9 +248,9 @@ public class SessionGoals {
         return counts;
     }
 
-    /** Removes all links of a session (it was deleted). */
-    public void unlinkSession(String sessionId) {
-        alignment.unlinkTarget(DomainModule.TEACHING, LINK_TYPE, sessionId);
+    /** Removes all links of a session of the course (it is deleted). */
+    public void unlinkSession(String sessionId, UUID courseId) {
+        alignment.unlinkTarget(courseId, DomainModule.TEACHING, LINK_TYPE, sessionId);
     }
 
     /** Removes the session's links to goals of the course it leaves. */

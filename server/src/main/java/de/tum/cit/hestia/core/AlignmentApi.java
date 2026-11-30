@@ -10,7 +10,9 @@ import java.util.UUID;
  * exam tasks). The module owning the object decides who may change its links and checks that
  * itself; {@code core} additionally requires {@code EDITOR} in the goal's course to make or remove
  * a single link, and returns only links of courses the user is a member of. A module removes the
- * links of an object it deletes ({@link #unlinkTarget}).
+ * links of an object it deletes ({@link #unlinkTarget}) or moves to another course
+ * ({@link #unlinkTargetInCourse}); both need {@code EDITOR} in the object's course. Links of the
+ * objects of a deleted course go through {@code core.spi.CourseDeletion#alignmentTargets}.
  *
  * <p>When a goal changes or is removed, {@code core} marks all its links for review
  * ({@code reviewState = REVIEW}, {@code reviewReason} {@code GOAL_CHANGED} or {@code GOAL_REMOVED})
@@ -24,10 +26,17 @@ public interface AlignmentApi {
 
     void unlink(UUID goalId, DomainModule module, String targetType, String targetId);
 
-    /** Removes all links of the object. */
-    void unlinkTarget(DomainModule module, String targetType, String targetId);
+    /**
+     * Removes all links of the object, also those to goals of other courses, for an object that is
+     * deleted or whose content is retracted. {@code targetCourseId} is the course the object belongs
+     * to; the user needs {@code EDITOR} there.
+     */
+    void unlinkTarget(UUID targetCourseId, DomainModule module, String targetType, String targetId);
 
-    /** Removes the object's links to goals of one course, for moving the object out of that course. */
+    /**
+     * Removes the object's links to goals of one course, for moving the object out of that course;
+     * the user needs {@code EDITOR} in {@code courseId}.
+     */
     void unlinkTargetInCourse(DomainModule module, String targetType, String targetId, UUID courseId);
 
     /** The links of one object, oldest first. */

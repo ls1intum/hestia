@@ -191,6 +191,57 @@ class ExamCourseIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void onlyAnEditorOfTheExamsCourseRemovesTheLinksOfItsTasks() throws Exception {
+        UUID course = course("alice", "Algorithms");
+        UUID bobs = course("bob", "Bob's course");
+        member(course, "alice", "carol", "VIEWER");
+        String examId = createExam("alice", course.toString());
+        String taskId = createTask("alice", examId);
+        GoalInfo goal = goal("alice", course, "g");
+        GoalInfo foreignGoal = goal("bob", bobs, "goal of a course alice is not in");
+        link("alice", goal, taskId);
+        link("bob", foreignGoal, taskId);
+
+        // A viewer (403) and a stranger (404) can neither delete the task nor the exam.
+        for (String user : List.of("carol", "dave")) {
+            int expected = user.equals("carol") ? 403 : 404;
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .delete("/examlense/api/tasks/" + taskId).with(as(user)))
+                .andExpect(status().is(expected));
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .delete("/examlense/api/exams/" + examId + "/tasks").param("section_id", UUID.randomUUID().toString())
+                    .with(as(user)))
+                .andExpect(status().is(expected));
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .delete("/examlense/api/exams/" + examId).with(as(user)))
+                .andExpect(status().is(expected));
+        }
+        assertThat(linkedGoals("alice", taskId)).containsExactly(goal.id());
+        assertThat(linkedGoals("bob", taskId)).containsExactly(foreignGoal.id());
+
+        // The exam's editor removes all links of the task, also to goals of courses she is not in.
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .delete("/examlense/api/tasks/" + taskId).with(as("alice")))
+            .andExpect(status().isNoContent());
+        assertThat(linkedGoals("alice", taskId)).isEmpty();
+        assertThat(linkedGoals("bob", taskId)).isEmpty();
+    }
+
+    @Test
+    void deletingACourseRemovesLinksToGoalsOfCoursesTheOwnerIsNotIn() throws Exception {
+        UUID doomed = course("alice", "Doomed");
+        UUID bobs = course("bob", "Bob's course");
+        String examId = createExam("alice", doomed.toString());
+        String taskId = createTask("alice", examId);
+        GoalInfo foreignGoal = goal("bob", bobs, "goal of a course alice is not in");
+        link("bob", foreignGoal, taskId);
+
+        runAs("alice", () -> courseApi.delete(doomed));
+
+        assertThat(runAs("bob", () -> alignment.linksOfGoal(foreignGoal.id()))).isEmpty();
+    }
+
+    @Test
     void deletingACourseDeletesItsExamsTheirLinksAndTheirStoredFiles() throws Exception {
         UUID doomed = course("alice", "Doomed");
         UUID other = course("alice", "Other");

@@ -34,7 +34,8 @@ personal data of others (for example student names or ID numbers).
 
 ## Inactivity deletion
 
-Accounts without a login for a year are deleted with their content; users are warned before.
+Accounts without a login for a year are deleted with their content. Warnings are recorded before and
+shown at the next login; a user who does not log in again does not see them.
 
 | Setting (`hestia.privacy.inactivity.*`) | Default | Meaning |
 | --- | --- | --- |
@@ -46,9 +47,9 @@ Accounts without a login for a year are deleted with their content; users are wa
 | `notifier` | `log` | how a warning is delivered besides the notice after login (see below) |
 
 The deployment passes `HESTIA_INACTIVITY_ENABLED` and `HESTIA_INACTIVITY_DRY_RUN` through
-(`infra/compose.prod.yaml`, set as GitHub environment variables). Dry run is the default on every
-deploy target for now: a user who does not log in never sees the in-app warning, so real deletions
-wait for the decision on how warnings reach users outside the app.
+(`infra/compose.prod.yaml`, set as GitHub environment variables). The server default is dry run;
+the deployments (Staging and Production) delete for real since 2026-11-30, accepting that a user who
+does not log in again is not warned outside the app.
 
 How a run works (`InactivitySweep`):
 
@@ -71,6 +72,12 @@ How a run works (`InactivitySweep`):
   the database removes memberships, consents and user-private objects and sets `created_by` to null.
   Intake submissions are kept: they are not linked to the account and have their own retention in
   the intake terms (see below).
+- **Notice after login.** `GET /core/api/privacy/inactivity-notices` lists the latest
+  unacknowledged warning; the clients show it once after login and acknowledge it
+  (`POST .../inactivity-notices/acknowledge`).
+- **Notifier.** `InactivityNotifier` is called after a warning was committed. The default (`log`)
+  logs ids only. `mail` is a placeholder that refuses to start: Hestia stores no e-mail address and
+  no mail server is configured, so e-mail delivery needs a decision first.
 
 ## Intake retention
 
@@ -87,9 +94,3 @@ still handled by hand.
 The daily submission limit (`hestia.intake.max-submissions-per-day`) holds under parallel uploads:
 `IntakeService.submit` takes a transaction-scoped advisory lock on organisation and submitter
 before it counts, so a second upload of the same submitter waits until the first has committed.
-- **Notice after login.** `GET /core/api/privacy/inactivity-notices` lists the latest
-  unacknowledged warning; the clients show it once after login and acknowledge it
-  (`POST .../inactivity-notices/acknowledge`).
-- **Notifier.** `InactivityNotifier` is called after a warning was committed. The default (`log`)
-  logs ids only. `mail` is a placeholder that refuses to start: Hestia stores no e-mail address and
-  no mail server is configured, so e-mail delivery needs a decision first.

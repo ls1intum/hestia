@@ -67,10 +67,10 @@ sudo docker logs --tail 100 hestia-traefik          # routing, certificate probl
 sudo docker logs --tail 20  hestia-backup           # one "backup written" line per day
 ```
 
-Container logs are kept by Docker's default driver; configure log rotation in
-`/etc/docker/daemon.json` (`"log-driver": "json-file"`, `"log-opts": {"max-size": "20m", "max-file": "5"}`)
-if the VM has no central logging. Docker needs a restart for the change and it only applies to
-containers created afterwards (redeploy once).
+Container logs go to journald (setup guide, step 2), which deletes entries older than 90 days.
+The logs hold IP addresses (nginx, server), so this limit is the one the privacy policy states; do
+not raise it without changing the policy. `docker logs` keeps working with the journald driver.
+Older entries: `sudo journalctl CONTAINER_NAME=hestia-server --since "2 days ago"`.
 
 ### What to watch
 
@@ -96,9 +96,9 @@ variables control it; the deploy writes them into `.env`:
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `HESTIA_INACTIVITY_ENABLED` | `true` | `false` stops the nightly run (kill switch) |
-| `HESTIA_INACTIVITY_DRY_RUN` | `true` | the run only logs what it would warn and delete; `false` deletes |
+| `HESTIA_INACTIVITY_DRY_RUN` | `false` | `false` deletes (default of the deployments since 2026-11-30); `true` only logs what it would warn and delete |
 
-Dry run stays on until it is decided how warnings reach users outside the app. Each run logs one
+Warnings are shown only at the next login; there is no mail. Each run logs one
 line `Inactivity sweep …` with its counts: `sudo docker logs hestia-server | grep -i 'inactivity\|dry run'`.
 A change takes effect after the next deploy, or at once with `hc up -d hestia-server` after editing
 `.env` on the VM (the next deploy overwrites `.env` again).
@@ -126,8 +126,9 @@ gh run watch
 Check afterwards: the run is green including the smoke test, and `sudo docker inspect -f
 '{{.Config.Image}}' hestia-server` shows the expected `sha-` tag.
 
-Base images (`postgres:16`, `traefik:v3.7`, `eclipse-temurin:21-jre`) move with their tags. Pull and
-recreate them on purpose: `hc pull && hc up -d` for the application, and for Traefik
+Base images are pinned by digest (`server/Dockerfile`, `infra/compose.prod.yaml`,
+`infra/traefik/compose.yaml`); Dependabot proposes new digests weekly as pull requests. After such
+a change is merged, pull and recreate on purpose: `hc pull && hc up -d` for the application, and for Traefik
 `cd /opt/hestia/traefik && sudo docker compose pull && sudo docker compose up -d`. A new Postgres
 minor version is a drop-in replacement, a new major version is not (do a dump and restore).
 
@@ -166,36 +167,48 @@ you remove it.)
 
 ### What is backed up
 
-`hestia-backup` writes a custom-format `pg_dump` of the whole database `hestia` once a day (and
-whenever the container is recreated) into `/opt/hestia/backups/hestia` (`BACKUP_DIR`), as
-`hestia-<YYYYMMDD-HHMMSS>.dump`. After each successful dump it deletes dumps older than
-`BACKUP_KEEP_DAYS` (default 14); a failed dump leaves no file, logs `backup FAILED` and never deletes
-older dumps.
+`hestia-backup` runs once a day at `BACKUP_AT` (default `01:00`, time zone `BACKUP_TZ`, default
+`Europe/Berlin`) and writes into `/opt/hestia/backups/hestia` (`BACKUP_DIR`):
 
-The database holds all module data **including the material intake files** (stored as bytes in
-`materials.intake_file`).
+- `hestia-<YYYYMMDD-HHMMSS>.dump`: a custom-format `pg_dump` of the whole database `hestia`. The
+  database holds all module data **including the material intake files** (stored as bytes in
+  `materials.intake_file`).
+- `hestia-storage-<YYYYMMDD-HHMMSS>.tar`: a tar of the named volume `storage` (mounted at
+  `/app/data` in the server), which holds the files that ExamLense stores (uploaded exams and their
+  figures). Uncompressed on purpose: the files are mostly PDFs, and a deduplicating off-VM copy
+  stores unchanged files only once.
+- `last-success`: the time of the last complete run.
 
-**Not covered:** the named volume `storage` (mounted at `/app/data` in the server), which holds the
-files that ExamLense stores (uploaded exams and their figures). Back it up separately, for example
-daily from cron:
+Both files of a run are written under a temporary name and renamed only when both succeeded. After
+a complete run, files older than `BACKUP_KEEP_DAYS` (default 13) are deleted; a failed run leaves no
+new file, logs `backup FAILED` and never deletes older backups. On its first start, or when the
+last success is older than 26 hours, the container backs up right away instead of waiting for
+`BACKUP_AT`. The container turns `unhealthy` when `last-success` is older than 26 hours.
+
+Run one backup by hand (for example before a risky change, or to test):
 
 ```bash
-sudo docker run --rm -v app_storage:/data:ro -v /opt/hestia/backups:/out alpine \
-  tar czf /out/storage-$(date +%Y%m%d).tar.gz -C /data .
+sudo docker exec hestia-backup sh /tmp/backup.sh
 ```
 
-The volume is named `<compose project>_storage`; the compose project is the folder name, so
-`app_storage` for `/opt/hestia/app`. Verify with `sudo docker volume ls` first.
+**Off the VM:** the local backups live on the same VM as the database. They protect against a bad
+migration, a deleted volume or a destructive request, not against losing the VM. Have
+`/opt/hestia/backups` copied to another system on a schedule (the service VM operator's backup
+system, or `rsync` to another host), after `BACKUP_AT` so that the copy sees complete files, and
+keep that copy encrypted and under access control: the backups contain personal data. Copy only
+this directory, not the live Postgres data directory.
 
-**Off the VM:** all dumps live on the same VM as the database. They protect against a bad
-migration, a deleted volume or a destructive request, not against losing the VM. Copy
-`/opt/hestia/backups` to another system on a schedule (the service VM operator's backup system, or
-`rsync` to another host) and keep that copy under access control: dumps contain personal data.
+**Deletion and retention:** a deletion in the application is not removed from existing backups.
+Material deleted today is gone from the local backups after `BACKUP_KEEP_DAYS` and from the off-VM
+copy after its retention. State the sum of both as the upper bound in the privacy policy, and after
+any restore repeat the deletions made since the backup was taken.
 
 Check that backups are running:
 
 ```bash
 ls -lh /opt/hestia/backups/hestia | tail -5
+cat /opt/hestia/backups/hestia/last-success
+sudo docker inspect -f '{{.State.Health.Status}}' hestia-backup
 sudo docker logs --tail 5 hestia-backup
 ```
 
@@ -231,6 +244,19 @@ the restore are not.
 To start from a completely empty database again: `hc down`, remove the volume
 (`sudo docker volume rm app_postgres-data`, check the name with `docker volume ls`), then `hc up -d`.
 The role script runs again on the empty data directory. This **deletes all data**; take a dump first.
+
+### Restore the file volume
+
+The tar holds the whole volume and belongs to the dump of the same run. Stop the server, unpack
+into the volume, start it again (the volume name is `<compose project>_storage`, check with
+`sudo docker volume ls`):
+
+```bash
+hc stop hestia-server
+sudo docker run --rm -v app_storage:/data -v /opt/hestia/backups/hestia:/in:ro alpine \
+  sh -c 'find /data -mindepth 1 -delete && tar xf /in/hestia-storage-<timestamp>.tar -C /data'
+hc start hestia-server
+```
 
 ### Restore drill
 
@@ -325,7 +351,10 @@ How logins behave, for operating the server:
 3. Check the server log for model calls without authorization errors, then revoke the old key.
 
 The ExamLense provider keys (`EXAMLENSE_OPENAI_API_KEY`, `EXAMLENSE_ANTHROPIC_API_KEY`,
-`EXAMLENSE_GEMINI_API_KEY`) rotate the same way.
+`EXAMLENSE_GEMINI_API_KEY`) rotate the same way. They are repository secrets and so reach every
+environment, but the server only receives them where the GitHub environment sets the variable
+`HESTIA_EXTERNAL_MODELS` (any non-empty value, e.g. `true`). Staging sets it; Production does not,
+so ExamLense calls no provider outside TUM there until the external models run through Logos.
 
 ### Database passwords
 

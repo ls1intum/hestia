@@ -29,6 +29,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.saml2.provider.service.authentication.AbstractSaml2AuthenticationRequest;
 import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository;
 import org.springframework.security.saml2.provider.service.web.Saml2AuthenticationRequestRepository;
+import org.springframework.security.saml2.provider.service.web.Saml2WebSsoAuthenticationRequestFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
@@ -71,6 +72,12 @@ class CoreSecurityConfig {
             PATHS.matcher(HttpMethod.POST, "/learninggoalhub/api/courses/*/exam-tasks/learning-goals"),
             PATHS.matcher(HttpMethod.POST, "/learninggoalhub/api/courses/*/learning-goals/topic-search/**"),
             PATHS.matcher(HttpMethod.POST, "/learninggoalhub/api/courses/*/learning-goals/terminal/generated"));
+
+    /**
+     * The start of a SAML login: each one stores an authentication request until the identity
+     * provider answers ({@link #samlAuthenticationRequests}), so it has its own per-address limit.
+     */
+    static final RequestMatcher LOGIN_START = PATHS.matcher("/saml2/authenticate/**");
 
     /** The assessment module (ExamLense) has its own per-address request limit. */
     static final RequestMatcher ASSESSMENT = PATHS.matcher("/examlense/**");
@@ -131,6 +138,8 @@ class CoreSecurityConfig {
             @Value("${app.ratelimit.window-seconds:10}") long assessmentWindowSeconds,
             @Value("${app.ratelimit.behind-proxy:false}") boolean behindProxy,
             @Value("${app.ratelimit.trusted-proxy-hops:2}") int trustedProxyHops,
+            @Value("${hestia.rate-limit.login-starts:30}") int loginStartLimit,
+            @Value("${hestia.rate-limit.login-window:1m}") Duration loginStartWindow,
             @Value("${app.cors.allowed-origins:}") String assessmentCorsOrigins) throws Exception {
 
         LlmRateLimitFilter llmRateLimit = new LlmRateLimitFilter(
@@ -139,6 +148,13 @@ class CoreSecurityConfig {
                 assessmentRequestLimit, assessmentWindowSeconds, behindProxy, trustedProxyHops));
 
         FederatedRegistrations registrations = new FederatedRegistrations(configuredRegistrations, federation);
+
+        if (loginStartLimit > 0) { // a limit of 0 is off
+            // Before Spring's filter that answers the login start, so a refused start stores nothing.
+            http.addFilterBefore(only(LOGIN_START, new RateLimitFilter(loginStartLimit,
+                    Math.max(1, loginStartWindow.toSeconds()), behindProxy, trustedProxyHops)),
+                    Saml2WebSsoAuthenticationRequestFilter.class);
+        }
 
         http
             .cors(cors -> cors.configurationSource(assessmentCors(assessmentCorsOrigins)))
