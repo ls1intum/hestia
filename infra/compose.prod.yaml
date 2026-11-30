@@ -71,12 +71,15 @@ services:
       HESTIA_PLATFORM_ADMINS: ${HESTIA_PLATFORM_ADMINS:-}
       # TUM AET Logos gateway (materials and teaching). One key for the whole server.
       LOGOS_API_KEY: ${HESTIA_LOGOS_API_KEY:?set HESTIA_LOGOS_API_KEY in .env}
-      # assessment: AI providers. Each key is optional; without it the matching strategies are off.
-      OPENAI_API_KEY: ${EXAMLENSE_OPENAI_API_KEY:-}
+      # assessment: external AI providers (direct calls, outside TUM). The keys are repository
+      # secrets and so reach every environment; they are passed on only where the environment
+      # sets HESTIA_EXTERNAL_MODELS (any non-empty value). Without it the keys are blank and the
+      # providers are off, which is the default on Production until they run through Logos.
+      OPENAI_API_KEY: ${HESTIA_EXTERNAL_MODELS:+${EXAMLENSE_OPENAI_API_KEY:-}}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
-      ANTHROPIC_API_KEY: ${EXAMLENSE_ANTHROPIC_API_KEY:-}
+      ANTHROPIC_API_KEY: ${HESTIA_EXTERNAL_MODELS:+${EXAMLENSE_ANTHROPIC_API_KEY:-}}
       ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-https://api.anthropic.com}
-      GEMINI_API_KEY: ${EXAMLENSE_GEMINI_API_KEY:-}
+      GEMINI_API_KEY: ${HESTIA_EXTERNAL_MODELS:+${EXAMLENSE_GEMINI_API_KEY:-}}
       # Daily jobs per user (module ai): reading in an exam / letting a model solve it.
       # 0 turns a limit off; usage is counted either way. There is no organisation-wide ceiling.
       HESTIA_AI_LIMIT_EXAM_PARSE: ${HESTIA_AI_LIMIT_EXAM_PARSE:-10}

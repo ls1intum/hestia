@@ -308,7 +308,7 @@ Names only (never commit or paste values; generate each random value with `opens
 | `HESTIA_APP_PASSWORD` | role `hestia_app` (the application) | yes |
 | `HESTIA_LOGOS_API_KEY` | Logos gateway (one key for the whole server) | yes |
 | `EXAMLENSE_FILES_SIGNING_SECRET` | HMAC key of signed file URLs; without it every restart invalidates all file URLs | yes |
-| `EXAMLENSE_OPENAI_API_KEY`, `EXAMLENSE_ANTHROPIC_API_KEY`, `EXAMLENSE_GEMINI_API_KEY` | ExamLense's direct provider calls; a missing key turns the matching strategies off | no |
+| `EXAMLENSE_OPENAI_API_KEY`, `EXAMLENSE_ANTHROPIC_API_KEY`, `EXAMLENSE_GEMINI_API_KEY` | ExamLense's direct provider calls; a missing key turns the matching strategies off. Passed on only with `HESTIA_EXTERNAL_MODELS` set | no |
 | `VM_SSH_PRIVATE_KEY` | CI's SSH access to the VM (step 8) | yes |
 
 **Variables**

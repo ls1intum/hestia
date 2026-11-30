@@ -351,7 +351,10 @@ How logins behave, for operating the server:
 3. Check the server log for model calls without authorization errors, then revoke the old key.
 
 The ExamLense provider keys (`EXAMLENSE_OPENAI_API_KEY`, `EXAMLENSE_ANTHROPIC_API_KEY`,
-`EXAMLENSE_GEMINI_API_KEY`) rotate the same way.
+`EXAMLENSE_GEMINI_API_KEY`) rotate the same way. They are repository secrets and so reach every
+environment, but the server only receives them where the GitHub environment sets the variable
+`HESTIA_EXTERNAL_MODELS` (any non-empty value, e.g. `true`). Staging sets it; Production does not,
+so ExamLense calls no provider outside TUM there until the external models run through Logos.
 
 ### Database passwords
 
