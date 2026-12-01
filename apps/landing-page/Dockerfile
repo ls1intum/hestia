@@ -2,7 +2,7 @@
 # The runtime image is nginx serving the static build. Build context is this directory
 # (apps/landing-page).
 
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
