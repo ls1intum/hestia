@@ -2,7 +2,7 @@
 # The runtime image is nginx: it serves the static build and proxies /api to the server.
 # Build context is this directory (apps/examlense/client).
 
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci
