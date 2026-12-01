@@ -27,7 +27,7 @@ opencsv = "5.9"
 archunit = "1.3.0"
 # Test certificates for the simulated SAML federation; the version Tika already brings
 bouncycastle = "1.85"
-spring-modulith = "1.4.14"
+spring-modulith = "2.2.0"
 
 [libraries]
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
