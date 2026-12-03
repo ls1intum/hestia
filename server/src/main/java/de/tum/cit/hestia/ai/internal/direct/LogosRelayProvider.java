@@ -1,9 +1,10 @@
 package de.tum.cit.hestia.ai.internal.direct;
 
 /**
- * An external model that the Logos gateway relays to its provider, called over Logos'
- * OpenAI-compatible Chat Completions API with the Logos credentials. The content still reaches the
- * provider, so the model stays external and needs consent.
+ * A model called over Logos' OpenAI-compatible Chat Completions API with the Logos credentials and a
+ * forced tool: either an external model that Logos relays to its provider (the content still reaches
+ * the provider, so the model stays external and needs consent) or one of Logos' own models
+ * (provider name "logos").
  */
 final class LogosRelayProvider implements DirectProvider {
 

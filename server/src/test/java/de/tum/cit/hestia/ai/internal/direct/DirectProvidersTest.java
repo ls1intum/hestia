@@ -7,6 +7,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static de.tum.cit.hestia.ai.Provider.ANTHROPIC;
 import static de.tum.cit.hestia.ai.Provider.GEMINI;
+import static de.tum.cit.hestia.ai.Provider.LOGOS;
 import static de.tum.cit.hestia.ai.Provider.OPENAI;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -68,6 +69,25 @@ class DirectProvidersTest {
         ReflectionTestUtils.setField(factory, "logosApiKey", "");
 
         assertThatThrownBy(() -> factory.build(OPENAI, "gpt-5.5"))
+            .isInstanceOf(AiExceptions.ProviderException.class)
+            .hasMessageContaining("LOGOS_API_KEY");
+    }
+
+    @Test
+    void aLogosModelWithAToolGoesToLogosChatCompletions() {
+        DirectProviders factory = withLogos("");
+
+        assertThat(factory.build(LOGOS, "Qwen/Qwen3.8-27B")).isInstanceOf(LogosRelayProvider.class)
+            .extracting(DirectProvider::name).isEqualTo("logos");
+        assertThat(factory.isConfigured(LOGOS)).isFalse();
+    }
+
+    @Test
+    void aLogosModelNeedsTheLogosKey() {
+        DirectProviders factory = withLogos("");
+        ReflectionTestUtils.setField(factory, "logosApiKey", "");
+
+        assertThatThrownBy(() -> factory.build(LOGOS, "openai/gpt-oss-120b"))
             .isInstanceOf(AiExceptions.ProviderException.class)
             .hasMessageContaining("LOGOS_API_KEY");
     }

@@ -11,7 +11,7 @@ import java.util.UUID;
  * without one, from the logged-in request.
  *
  * @param model       null means the default Logos model.
- * @param tool        forces structured output through a tool call; direct providers only.
+ * @param tool        forces structured output through a tool call (on Logos through its Chat Completions API).
  * @param temperature null for the configured default.
  * @param limits      timeouts and attempts for this call on Logos; null for the application defaults.
  */

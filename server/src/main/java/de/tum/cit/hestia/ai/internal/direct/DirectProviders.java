@@ -12,10 +12,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Calls the external models of commercial providers. A model listed in {@code hestia.ai.logos-routes}
- * goes through the Logos gateway, which relays it to the provider; any other model goes to the
- * provider's own API, if its key is set ({@code hestia.ai.<provider>.*}). Either way the content
- * reaches the provider, so the gateway checks consent before calling here.
+ * Calls models with a forced tool over a provider's own API shape. External models of commercial
+ * providers: a model listed in {@code hestia.ai.logos-routes} goes through the Logos gateway, which
+ * relays it to the provider; any other model goes to the provider's own API, if its key is set
+ * ({@code hestia.ai.<provider>.*}). Either way the content reaches the provider, so the gateway
+ * checks consent before calling here. A Logos model with a tool goes to Logos' Chat Completions API
+ * as well, since Spring AI's chat model does not force a tool; it stays on Logos and needs no consent.
  */
 @Component
 public class DirectProviders {
@@ -46,6 +48,9 @@ public class DirectProviders {
 
     @Value("${spring.ai.openai.chat.completions-path:/v1/chat/completions}")
     private String logosCompletionsPath;
+
+    @Value("${spring.ai.openai.chat.options.model:}")
+    private String logosDefaultModel;
 
     /** {@code <provider>:<model>=<Logos model id>}, comma-separated; see {@link LogosRoutes}. */
     @Value("${hestia.ai.logos-routes:}")
@@ -78,7 +83,11 @@ public class DirectProviders {
             throw new IllegalArgumentException("Direct providers answer through a tool; the request has none");
         }
         Provider provider = request.model().provider();
-        DirectProvider client = build(provider, request.model().id());
+        String model = request.model().id();
+        if (provider == Provider.LOGOS && model == null) {
+            model = require(logosDefaultModel, "Logos default model (spring.ai.openai.chat.options.model) is not set");
+        }
+        DirectProvider client = build(provider, model);
         DirectProvider.ChatResponse res = client.chat(
                 new DirectProvider.ChatRequest(request.system(), request.user(), request.tool()));
         DirectProvider.Usage usage = res.usage();
@@ -105,7 +114,10 @@ public class DirectProviders {
                 require(anthropicApiKey, "anthropic provider requires ANTHROPIC_API_KEY"), anthropicBaseUrl, model);
             case GEMINI -> new GeminiProvider(
                 require(geminiApiKey, "gemini provider requires GEMINI_API_KEY"), geminiBaseUrl, model);
-            case LOGOS -> throw new IllegalArgumentException("Logos is not a direct provider");
+            case LOGOS -> new LogosRelayProvider(
+                require(logosApiKey, "Logos requires LOGOS_API_KEY"),
+                require(logosBaseUrl, "Logos base URL (spring.ai.openai.base-url) is not set"),
+                logosCompletionsPath, "logos", model);
         };
     }
 

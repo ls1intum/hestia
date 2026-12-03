@@ -53,6 +53,7 @@ class AiGatewayIT {
     /** Requests the fake providers received: OpenAI Responses API and Logos chat completions. */
     static final AtomicInteger OPENAI_HITS = new AtomicInteger();
     static final AtomicInteger LOGOS_HITS = new AtomicInteger();
+    static final AtomicInteger LOGOS_TOOL_HITS = new AtomicInteger();
     static final HttpServer FAKE = startFake();
 
     @DynamicPropertySource
@@ -216,6 +217,25 @@ class AiGatewayIT {
     }
 
     @Test
+    void aLogosCallWithAToolGoesToChatCompletionsWithoutConsentAndIsLogged() {
+        int before = LOGOS_TOOL_HITS.get();
+        LlmResponse response = as("ivan", () -> gateway.chat(
+                LlmRequest.of("assessment", "exam-grade", "grade this")
+                        .withModel(ModelRef.logos("openai/gpt-oss-120b"))
+                        .withTool(TOOL)));
+
+        assertThat(response.toolArgs()).containsEntry("answer", "43");
+        assertThat(response.provider()).isEqualTo(Provider.LOGOS);
+        assertThat(LOGOS_TOOL_HITS.get()).isEqualTo(before + 1);
+        assertThat(as("ivan", () -> calls.findAll())).singleElement().satisfies(call -> {
+            assertThat(call.isExternal()).isFalse();
+            assertThat(call.getProvider()).isEqualTo("LOGOS");
+            assertThat(call.getPurpose()).isEqualTo("exam-grade");
+            assertThat(call.getPromptTokens()).isEqualTo(11);
+        });
+    }
+
+    @Test
     void jobsAreLimitedPerUser() {
         as("gina", () -> jobs.admit("materials", "test-job", null, ModelRef.logos()));
         as("gina", () -> jobs.admit("materials", "test-job", null, ModelRef.logos()));
@@ -249,6 +269,17 @@ class AiGatewayIT {
             });
             server.createContext("/logos/v1/chat/completions", exchange -> {
                 LOGOS_HITS.incrementAndGet();
+                String request = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                if (request.contains("\"tool_choice\"")) {
+                    LOGOS_TOOL_HITS.incrementAndGet();
+                    respond(exchange, """
+                            {"id":"c2","object":"chat.completion","created":1,"model":"logos-tool-test",
+                             "choices":[{"index":0,"message":{"role":"assistant","content":null,
+                              "tool_calls":[{"id":"t1","type":"function","function":{"name":"answer",
+                              "arguments":"{\\"answer\\":\\"43\\"}"}}]},"finish_reason":"tool_calls"}],
+                             "usage":{"prompt_tokens":11,"completion_tokens":4,"total_tokens":15}}""");
+                    return;
+                }
                 respond(exchange, """
                         {"id":"c1","object":"chat.completion","created":1,"model":"logos-test",
                          "choices":[{"index":0,"message":{"role":"assistant","content":"hello back"},"finish_reason":"stop"}],
