@@ -411,7 +411,7 @@ export const de = {
           "Meldungen entstehen gegebenenfalls öffentliche Aufgaben im Code-Repository, ohne " +
           "personenbezogene Daten. Rechtsgrundlage: Art. 6 Abs. 1 lit. e DSGVO i. V. m. " +
           "Art. 4 Abs. 1 BayDSG; für die E-Mail-Adresse Ihre Einwilligung (Art. 6 Abs. 1 lit. a " +
-          "DSGVO), die Sie mit der Angabe erteilen.\n\n" +
+          "DSGVO), die Sie mit der Angabe erteilen und jederzeit widerrufen können.\n\n" +
           "Speicherdauer: Die E-Mail-Adresse wird gelöscht, sobald die Meldung bearbeitet und " +
           "geschlossen ist, die Meldung selbst zwei Jahre nach dem Absenden. Mit der Löschung Ihres " +
           "Kontos wird die Verknüpfung der Meldung mit dem Konto entfernt.",

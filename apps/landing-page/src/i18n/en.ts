@@ -401,7 +401,7 @@ export const en: Dictionary = {
           "other services automatically. Reports may lead to public tasks in the code repository, " +
           "without personal data. Legal basis: Art. 6(1)(e) GDPR in conjunction with Art. 4(1) " +
           "BayDSG; for the e-mail address your consent (Art. 6(1)(a) GDPR), which you give by " +
-          "entering it.\n\n" +
+          "entering it and can withdraw at any time.\n\n" +
           "Storage period: the e-mail address is deleted as soon as the report has been dealt with " +
           "and closed, the report itself two years after it was sent. When your account is " +
           "deleted, the link between the report and the account is removed.",
