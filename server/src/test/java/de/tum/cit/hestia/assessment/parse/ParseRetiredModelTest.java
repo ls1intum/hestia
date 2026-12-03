@@ -87,7 +87,7 @@ class ParseRetiredModelTest {
         // Unknown ≠ retired: a typo or a client from a newer build should not
         // block a parse, and the registry's default already covers it.
         assertThat(service().preflight(EXAM_ID.toString(), "not-a-model").strategy().id())
-            .isEqualTo("gemini-3.5-flash");
+            .isEqualTo(de.tum.cit.hestia.assessment.ai.ParserStrategies.DEFAULT_ID);
         verify(progress, never()).fail(any(), anyString());
     }
 }

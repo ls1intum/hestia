@@ -113,6 +113,12 @@ final class FakeModelServer {
                 res.put("output", List.of(Map.of(
                     "type", "function_call", "name", "tool",
                     "arguments", JSON.writeValueAsString(toolArgs))));
+            } else if (path.endsWith("/chat/completions")) { // Logos
+                res.put("model", "fake-logos");
+                res.put("choices", List.of(Map.of("index", 0, "message", Map.of(
+                    "role", "assistant",
+                    "tool_calls", List.of(Map.of("id", "call-1", "type", "function", "function", Map.of(
+                        "name", "tool", "arguments", JSON.writeValueAsString(toolArgs))))))));
             } else if (path.endsWith("/messages")) { // Anthropic
                 res.put("model", "fake-anthropic");
                 res.put("content", List.of(Map.of("type", "tool_use", "name", "tool", "input", toolArgs)));

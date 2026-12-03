@@ -29,9 +29,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Covers the parser fallback: when the default parser (Gemini) fails transiently or
+ * Covers the parser fallback: when an external parser (Gemini) fails transiently or
  * its account is out of credits, the pipeline retries once with
- * {@link ParserStrategies#FALLBACK_ID} (GPT-5.5); other failures do not fall back.
+ * {@link ParserStrategies#FALLBACK_ID} (GPT-5.5); other failures do not fall back,
+ * and a parse on TUM's Logos model never falls back to a commercial one.
  */
 class ParseFallbackTest {
 
@@ -49,7 +50,8 @@ class ParseFallbackTest {
     /** One gateway; each parser model has its own stubbing, matched on the model id of the request. */
     private LlmGateway gateway;
 
-    private static final String GEMINI_MODEL = ParserStrategies.resolve(ParserStrategies.DEFAULT_ID).providerModel();
+    private static final ParserStrategy GEMINI = ParserStrategies.resolve("gemini-3.5-flash");
+    private static final String GEMINI_MODEL = GEMINI.providerModel();
     private static final String GPT_MODEL = ParserStrategies.resolve(ParserStrategies.FALLBACK_ID).providerModel();
 
     private static LlmRequest requestFor(String modelId) {
@@ -83,10 +85,29 @@ class ParseFallbackTest {
     }
 
     private void runParse() {
+        runParse(GEMINI);
+    }
+
+    private void runParse(ParserStrategy primary) {
         service.runAsync(
             EXAM_ID.toString(), UUID.randomUUID().toString(), "exam-pdfs/file.pdf",
-            ParserStrategies.resolve(ParserStrategies.DEFAULT_ID), UUID.randomUUID(), System.nanoTime()
+            primary, UUID.randomUUID(), System.nanoTime()
         );
+    }
+
+    @Test
+    void transientFailureOfTheLogosDefaultDoesNotFallBackToACommercialModel() {
+        ParserStrategy logos = ParserStrategies.resolve(ParserStrategies.DEFAULT_ID);
+        when(gateway.chat(requestFor(logos.providerModel())))
+            .thenThrow(new AiExceptions.ProviderException("logos busy", 503));
+
+        runParse(logos);
+
+        verify(gateway).chat(requestFor(logos.providerModel()));
+        verify(gateway, never()).chat(requestFor(GPT_MODEL));
+        verify(gateway, never()).chat(requestFor(GEMINI_MODEL));
+        verify(progress).fail(eq(EXAM_ID), anyString());
+        verify(persister, never()).persist(any(), any(), any());
     }
 
     @Test
@@ -147,7 +168,7 @@ class ParseFallbackTest {
 
         ArgumentCaptor<ParseAttempt> captor = ArgumentCaptor.forClass(ParseAttempt.class);
         verify(metricsRecorder).record(captor.capture());
-        assertThat(captor.getValue().parserModel).isEqualTo(ParserStrategies.DEFAULT_ID);
+        assertThat(captor.getValue().parserModel).isEqualTo(GEMINI.id());
     }
 
     /**

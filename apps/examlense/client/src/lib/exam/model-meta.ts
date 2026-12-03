@@ -17,6 +17,16 @@ export interface ModelMeta {
 }
 
 export const MODEL_META: Record<string, ModelMeta> = {
+  "gpt-oss-120b": {
+    provider: "TUM Logos",
+    name: "GPT-OSS 120B",
+    logoSrc: openaiLogo,
+  },
+  "qwen3.8-27b": {
+    provider: "TUM Logos",
+    name: "Qwen 3.8 27B",
+    logoSrc: qwenLogo,
+  },
   "gemini-3.5-flash": {
     provider: "Google",
     name: "Gemini 3.5 Flash",
@@ -50,6 +60,8 @@ export const MODEL_META: Record<string, ModelMeta> = {
 };
 
 export const MODEL_ORDER = [
+  "gpt-oss-120b",
+  "qwen3.8-27b",
   "gemini-3.5-flash",
   "gemini-2.5-flash",
   "gpt-5.5",

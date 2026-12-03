@@ -23,30 +23,45 @@ export interface LlmModel {
    * that default is. Undefined means the model does not reason by default.
    */
   defaultThinking?: string;
+  /**
+   * A commercial provider outside TUM (OpenAI, Anthropic, Google): the user must
+   * consent before it is used. TUM's open-source models on Logos are not external.
+   */
+  external?: boolean;
 }
 
 export const PARSER_MODELS: LlmModel[] = [
+  {
+    id: "qwen3.8-27b",
+    label: "Qwen 3.8 27B (TUM)",
+    description:
+      "Open-source vision model served by TUM's Logos gateway; PDF pages rasterized to images.",
+    external: false,
+  },
   {
     id: "gemini-3.5-flash",
     label: "Gemini 3.5 Flash (Google)",
     description:
       "Google Gemini reads the PDF directly (native document parsing, no rasterization).",
+    external: true,
   },
   {
     id: "claude-opus-4-8",
     label: "Claude Opus 4.8 (Anthropic)",
     description:
       "Anthropic flagship model; reads the PDF directly with native document input.",
+    external: true,
   },
   {
     id: "gpt-5.5",
     label: "GPT-5.5 (OpenAI)",
     description:
       "OpenAI frontier model; reads the PDF directly with native file input.",
+    external: true,
   },
 ];
 
-export const DEFAULT_PARSER_MODEL_ID = "gemini-3.5-flash";
+export const DEFAULT_PARSER_MODEL_ID = "qwen3.8-27b";
 
 /**
  * Retired ids, kept only so `parserModelLabel` still names them. The admin
@@ -100,16 +115,32 @@ export const parserModelLabel = (id: string): string =>
 
 export const SOLVER_MODELS: LlmModel[] = [
   {
+    id: "gpt-oss-120b",
+    label: "GPT-OSS 120B (TUM)",
+    description: "Open-weight reasoning model served by TUM's Logos gateway; text only.",
+    defaultThinking: "medium",
+    external: false,
+  },
+  {
+    id: "qwen3.8-27b",
+    label: "Qwen 3.8 27B (TUM)",
+    description: "Open-source vision model served by TUM's Logos gateway; sees figures.",
+    defaultThinking: "off",
+    external: false,
+  },
+  {
     id: "gemini-3.5-flash",
     label: "Gemini 3.5 Flash (Google)",
     description: "Google Gemini model for fast exam solving.",
     defaultThinking: "medium",
+    external: true,
   },
   {
     id: "gpt-5.5",
     label: "GPT-5.5 (OpenAI)",
     description: "OpenAI frontier model for complex reasoning and tool-heavy work.",
     defaultThinking: "medium",
+    external: true,
   },
   {
     id: "claude-opus-4-8",
@@ -118,6 +149,7 @@ export const SOLVER_MODELS: LlmModel[] = [
       "Anthropic flagship model for complex reasoning and long-context work.",
     // Omitting `thinking` on Opus 4.8 runs the model without it.
     defaultThinking: "off",
+    external: true,
   },
 ];
 
@@ -150,7 +182,7 @@ export const LEGACY_SOLVER_MODELS: LlmModel[] = [
   },
 ];
 
-export const DEFAULT_SOLVER_MODEL_ID = "gpt-5.5";
+export const DEFAULT_SOLVER_MODEL_ID = "gpt-oss-120b";
 
 export const solverModelLabel = (id: string): string =>
   SOLVER_MODELS.find((m) => m.id === id)?.label ??

@@ -2,6 +2,7 @@ package de.tum.cit.hestia.assessment.models;
 
 import de.tum.cit.hestia.assessment.ai.ParserStrategies;
 import de.tum.cit.hestia.assessment.ai.SolverStrategies;
+import de.tum.cit.hestia.assessment.ai.StrategyModels;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,7 +24,8 @@ import java.util.Map;
 @Tag(name = "Models", description = "Catalog of selectable AI parser and solver models.")
 public class ModelsController {
 
-    public record ModelSummary(String id, String label, String description) {}
+    /** {@code external}: a commercial provider outside TUM; the user must consent before it is used. */
+    public record ModelSummary(String id, String label, String description, boolean external) {}
 
     public record ModelListResponse(List<ModelSummary> models, String defaultId) {}
 
@@ -33,7 +35,7 @@ public class ModelsController {
     @GetMapping("/parser-models")
     public ModelListResponse parserModels() {
         List<ModelSummary> models = ParserStrategies.all().stream()
-            .map(s -> new ModelSummary(s.id(), s.label(), s.description()))
+            .map(s -> new ModelSummary(s.id(), s.label(), s.description(), StrategyModels.of(s).external()))
             .toList();
         return new ModelListResponse(models, ParserStrategies.DEFAULT_ID);
     }
@@ -44,7 +46,7 @@ public class ModelsController {
     @GetMapping("/solver-models")
     public ModelListResponse solverModels() {
         List<ModelSummary> models = SolverStrategies.all().stream()
-            .map(s -> new ModelSummary(s.id(), s.label(), s.description()))
+            .map(s -> new ModelSummary(s.id(), s.label(), s.description(), StrategyModels.of(s).external()))
             .toList();
         return new ModelListResponse(models, SolverStrategies.DEFAULT_ID);
     }
