@@ -105,6 +105,13 @@ class FeedbackIT {
         mvc.perform(post(FEEDBACK).with(as("bob-" + run)).contentType(APPLICATION_JSON)
                         .content("{\"kind\":\"WISH\",\"text\":\"x\",\"tool\":\"EXAMLENSE\",\"contactEmail\":\"nope\"}"))
                 .andExpect(status().isBadRequest());
+        // An address that would add recipients or headers to the admin's mailto: link.
+        for (String hostile : new String[] {"x@a.de?cc=evil%40x.com", "x@a.de&bcc=evil@x.com", "x=y@a.de"}) {
+            mvc.perform(post(FEEDBACK).with(as("bob-" + run)).contentType(APPLICATION_JSON)
+                            .content("{\"kind\":\"WISH\",\"text\":\"x\",\"tool\":\"EXAMLENSE\",\"contactEmail\":\""
+                                    + hostile + "\"}"))
+                    .andExpect(status().isBadRequest());
+        }
         // The course is context only: a value that is no course id does not cost the report.
         send("bob-" + run, "{\"kind\":\"WISH\",\"text\":\"x\",\"tool\":\"WORKSHOPPER\",\"courseId\":\"personal\"}");
     }

@@ -50,13 +50,23 @@ describe("FeedbackAdminPage", () => {
     expect(await screen.findByText("Export bricht ab")).toBeTruthy();
     expect(listFeedback).toHaveBeenCalledWith("NEW");
     expect(screen.getByText("/workshopper/wizard/goals")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "a@uni.test" }).getAttribute("href")).toBe("mailto:a@uni.test");
+    expect(screen.getByRole("link", { name: "a@uni.test" }).getAttribute("href")).toBe("mailto:a%40uni.test");
 
     await user.click(screen.getByRole("button", { name: "Erledigt" }));
     expect(setFeedbackStatus).toHaveBeenCalledWith("r1", "DONE");
 
     await user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "Alle");
     expect(listFeedback).toHaveBeenLastCalledWith(null);
+  });
+
+  it("keeps a hostile address inside the mailto: link's recipient", async () => {
+    const hostile = "x@a.de?cc=evil%40x.com";
+    listFeedback.mockResolvedValue([{ ...report, contactEmail: hostile }]);
+    renderPage();
+
+    const href = (await screen.findByRole("link", { name: hostile })).getAttribute("href") ?? "";
+    expect(href).toBe(`mailto:${encodeURIComponent(hostile)}`);
+    expect(href).not.toContain("?");
   });
 
   it("tells a non-admin that the page is for platform admins", async () => {

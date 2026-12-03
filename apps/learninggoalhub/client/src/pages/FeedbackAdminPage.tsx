@@ -97,7 +97,7 @@ export default function FeedbackAdminPage() {
               <dd className="break-all">
                 {report.contactEmail ? (
                   <>
-                    <a href={`mailto:${report.contactEmail}`} className="text-hestia-primary hover:underline">
+                    <a href={`mailto:${encodeURIComponent(report.contactEmail)}`} className="text-hestia-primary hover:underline">
                       {report.contactEmail}
                     </a>{" "}
                     (wird beim Schließen gelöscht)

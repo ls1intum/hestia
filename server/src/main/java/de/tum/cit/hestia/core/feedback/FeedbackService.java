@@ -22,7 +22,8 @@ class FeedbackService {
     private static final int MAX_PAGE_CHARS = 500;
     private static final int MAX_USER_AGENT_CHARS = 500;
     private static final int MAX_EMAIL_CHARS = 254;
-    private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    /** No {@code ? & = %}: the address ends up in the admins' {@code mailto:} link. */
+    private static final Pattern EMAIL = Pattern.compile("^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
     /** {@code courseId} is context only: a value that is not a course id is dropped, not refused. */
     record NewFeedback(Feedback.Kind kind, String text, Feedback.Tool tool, String page, String courseId,
