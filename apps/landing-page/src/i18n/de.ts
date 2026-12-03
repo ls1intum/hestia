@@ -254,7 +254,8 @@ export const de = {
           "bei der nächsten Anmeldung sehen; nach 365 Tagen wird das Konto gelöscht. Eine Anmeldung " +
           "setzt die Frist zurück. Hochgeladenes Lehrmaterial (siehe „Material spenden“) ist davon " +
           "ausgenommen: Es wird höchstens drei Jahre ab dem Hochladen gespeichert und auf Widerruf " +
-          "sofort gelöscht. Server-Logdateien werden spätestens nach 90 Tagen automatisch gelöscht " +
+          "sofort gelöscht. Rückmeldungen über den Feedback-Knopf werden nach zwei Jahren gelöscht " +
+          "(siehe „Rückmeldungen aus den Werkzeugen“). Server-Logdateien werden spätestens nach 90 Tagen automatisch gelöscht " +
           "(siehe „Protokollierung“). Gelöschte Daten sind spätestens 45 Tage nach der Löschung auch " +
           "aus allen Datensicherungen entfernt.",
       },
@@ -397,6 +398,23 @@ export const de = {
           "sowie Art. 84 BayHIG.\n\n" +
           "Speicherdauer: solange Ihr Konto besteht. Mit der Löschung des Kontos wird die " +
           "Verknüpfung der Nutzungsdaten mit Ihrem Konto entfernt.",
+      },
+      {
+        heading: "Rückmeldungen aus den Werkzeugen",
+        body:
+          "Über den Feedback-Knopf in den Werkzeugen können Sie einen Wunsch oder einen Fehler " +
+          "melden. Wir speichern Ihren Text, die Art der Meldung, Ihr Nutzerkonto, das Werkzeug, " +
+          "die Seite (ohne Parameter), gegebenenfalls den Kurs, die Kennung Ihres Browsers (User " +
+          "Agent) und den Zeitpunkt. Eine E-Mail-Adresse speichern wir nur, wenn Sie selbst eine " +
+          "angeben, weil Sie eine Antwort möchten. Die Meldungen lesen nur die Administrator:innen " +
+          "der Plattform; sie werden nicht automatisch an andere Dienste weitergegeben. Aus " +
+          "Meldungen entstehen gegebenenfalls öffentliche Aufgaben im Code-Repository, ohne " +
+          "personenbezogene Daten. Rechtsgrundlage: Art. 6 Abs. 1 lit. e DSGVO i. V. m. " +
+          "Art. 4 Abs. 1 BayDSG; für die E-Mail-Adresse Ihre Einwilligung (Art. 6 Abs. 1 lit. a " +
+          "DSGVO), die Sie mit der Angabe erteilen und jederzeit widerrufen können.\n\n" +
+          "Speicherdauer: Die E-Mail-Adresse wird gelöscht, sobald die Meldung bearbeitet und " +
+          "geschlossen ist, die Meldung selbst zwei Jahre nach dem Absenden. Mit der Löschung Ihres " +
+          "Kontos wird die Verknüpfung der Meldung mit dem Konto entfernt.",
       },
       {
         heading: "Newsletter",

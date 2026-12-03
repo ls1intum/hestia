@@ -249,7 +249,8 @@ export const en: Dictionary = {
           "warning that you see at your next sign-in, and after 365 days the account is deleted. " +
           "Signing in again resets the period. Uploaded teaching material (see “Donating material”) " +
           "is exempt from this: it is stored for at most three years from the upload and deleted " +
-          "immediately when you withdraw your consent. Server log files are automatically deleted " +
+          "immediately when you withdraw your consent. Reports sent with the feedback button are " +
+          "deleted after two years (see “Feedback from the tools”). Server log files are automatically deleted " +
           "after 90 days at most (see “Logging”). Deleted data is removed from all backups no later " +
           "than 45 days after deletion.",
       },
@@ -388,6 +389,22 @@ export const en: Dictionary = {
           "conjunction with Art. 4(1) and Art. 25 BayDSG and Art. 84 BayHIG.\n\n" +
           "Storage period: as long as your account exists. When the account is deleted, the link " +
           "between the usage data and your account is removed.",
+      },
+      {
+        heading: "Feedback from the tools",
+        body:
+          "With the feedback button in the tools you can ask for a feature or report a bug. We " +
+          "store your text, the kind of report, your user account, the tool, the page (without " +
+          "parameters), the course if there is one, your browser's identifier (user agent) and the " +
+          "time. We store an e-mail address only if you enter one yourself because you want an " +
+          "answer. Only the platform administrators read the reports; they are not passed on to " +
+          "other services automatically. Reports may lead to public tasks in the code repository, " +
+          "without personal data. Legal basis: Art. 6(1)(e) GDPR in conjunction with Art. 4(1) " +
+          "BayDSG; for the e-mail address your consent (Art. 6(1)(a) GDPR), which you give by " +
+          "entering it and can withdraw at any time.\n\n" +
+          "Storage period: the e-mail address is deleted as soon as the report has been dealt with " +
+          "and closed, the report itself two years after it was sent. When your account is " +
+          "deleted, the link between the report and the account is removed.",
       },
       {
         heading: "Newsletter",

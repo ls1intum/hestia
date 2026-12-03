@@ -90,3 +90,26 @@ deletion the run takes a Postgres advisory lock (a second instance skips), works
 at a time with its `OrgContext` and logs one line `Intake retention: …` with the counts.
 Exported copies and backups are not covered (exports are deleted by hand, backups expire on their
 own); a withdrawal before the three years is handled by hand.
+
+## Feedback button
+
+Every client shows a "Feedback" button after login (`FeedbackButton.tsx`, the same file in the three
+clients). A report is a wish or a bug with free text; the client adds the tool, the page (path
+only, query string and fragment are cut, also by the server) and, in LearningGoalHub and
+Workshopper, the course. The server adds the account, the browser's `User-Agent` and the time. A
+contact e-mail is stored only if the person types one (consent by typing it). Package
+`core.feedback`, table `core.feedback` (migration V19, `org_id` with row-level security).
+
+- **API.** `POST /core/api/feedback` for every logged-in user, at most
+  `hestia.feedback.max-per-day` (default 20) reports per person and 24 hours (`429`).
+  `GET /core/api/feedback[?status=NEW|DONE|REJECTED]` and `PATCH /core/api/feedback/{id}`
+  (`{"status": ...}`) need `ROLE_ADMIN` (`hestia.security.platform-admins`); an admin sees the
+  reports of their own organisation. The list is the page `/learninggoalhub/feedback`.
+- **Closing** (`DONE` or `REJECTED`) removes the contact e-mail at once, so answer before closing.
+  The reporter has no status view.
+- **Deletion.** `core.feedback.FeedbackRetention` runs daily at 03:50 (server time) and deletes every
+  report that will be two years old by the next run, in the pattern of the intake retention
+  (advisory lock, one organisation at a time, one log line `Feedback retention: …`). Deleting an
+  account sets the report's `user_id` to null; the report stays until its two years are over.
+- Nothing goes to GitHub or another service automatically; public issues are written by hand,
+  without personal data.
