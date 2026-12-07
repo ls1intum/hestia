@@ -61,7 +61,7 @@ public class PageDescriptionService {
 
     public PageDescriptionService(LlmClient llm,
                                   PageDescriptionRepository pageDescriptionRepository,
-                                  @Value("${hestia.figures.vision-model:qwen3.6-35b-a3b}") String visionModel) {
+                                  @Value("${hestia.figures.vision-model:Qwen/Qwen4-35B-A3B}") String visionModel) {
         this.llm = llm;
         this.pageDescriptionRepository = pageDescriptionRepository;
         this.visionModel = visionModel;

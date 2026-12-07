@@ -12,7 +12,7 @@ hestia:
     max-submissions-per-day: 10
   figures:
     # Vision model used to describe eligible text-poor slide pages during extraction.
-    vision-model: Qwen/Qwen3.8-27B
+    vision-model: Qwen/Qwen4-35B-A3B
     # Concurrent page-description calls. Below the text phases' width: each call carries several
     # rendered pages, so a wide burst of them draws 429s and the oversized payloads also provoke
     # 500s. This is spent on batches within a document, not on documents — spread across documents
@@ -27,7 +27,7 @@ hestia:
     # Vision model that names a bookmark-less PDF (slide deck/exercise) from its first rendered
     # pages. A VLM reads the slide layout to tell the session topic from the repeated course banner,
     # which flat text extraction cannot. On any failure the session falls back to the filename.
-    vision-model: Qwen/Qwen3.8-27B
+    vision-model: Qwen/Qwen4-35B-A3B
   bookmark:
     # Text model that judges whether a PDF's top-level bookmarks are separate course units (split into
     # a session each) or one lecture's internal outline (treat as a single session). Only the grey
