@@ -55,7 +55,7 @@ public class DocumentTitleService {
     private final boolean enabled;
 
     public DocumentTitleService(LlmClient llm,
-                                @Value("${hestia.title.vision-model:qwen3.6-35b-a3b}") String visionModel,
+                                @Value("${hestia.title.vision-model:Qwen/Qwen4-35B-A3B}") String visionModel,
                                 @Value("${hestia.title.enabled:true}") boolean enabled) {
         this.llm = llm;
         this.visionModel = visionModel;

@@ -30,7 +30,7 @@ public class HestiaLlmDefaults implements EnvironmentPostProcessor {
         Map<String, Object> defaults = new HashMap<>();
         defaults.put("spring.ai.openai.base-url", LOGOS_BASE_URL);
         defaults.put("spring.ai.openai.chat.options.model", "openai/gpt-oss-120b");
-        defaults.put("spring.ai.openai.chat.options.vision-model", "Qwen/Qwen3.8-27B");
+        defaults.put("spring.ai.openai.chat.options.vision-model", "Qwen/Qwen4-35B-A3B");
         defaults.put("spring.ai.openai.chat.options.temperature", "0.0");
         return defaults;
     }

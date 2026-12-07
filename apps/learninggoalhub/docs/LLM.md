@@ -9,7 +9,7 @@ runs stay comparable. To add a call, follow the steps in
 All calls go to the TUM AET Logos gateway through its OpenAI-compatible API
 (`spring.ai.openai`, key in `LOGOS_API_KEY`), through the server's `ai` module. The defaults come from
 `ai.internal.HestiaLlmDefaults` ([server/docs/ai.md](../../../server/docs/ai.md)), shared with Workshopper:
-`openai/gpt-oss-120b` for text and `Qwen/Qwen3.8-27B` for images. A call that names no model
+`openai/gpt-oss-120b` for text and `Qwen/Qwen4-35B-A3B` for images. A call that names no model
 gets the text default.
 
 Every call goes through `llm/LlmClient`, the module's adapter to `ai.LlmGateway`. Each request names

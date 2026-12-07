@@ -43,7 +43,7 @@ class PageDescriptionModelLiveIT {
     void comparesVisionModelsOverEveryPage() throws Exception {
         byte[] pdfBytes = Files.readAllBytes(new File(System.getenv("FIGURE_PDF")).toPath());
         List<String> models = csv(System.getenv().getOrDefault("FIGURE_MODELS",
-                "Qwen/Qwen3.8-27B"));
+                "Qwen/Qwen4-35B-A3B"));
         List<Integer> batches = csv(System.getenv().getOrDefault("FIGURE_BATCHES", "8")).stream()
                 .map(Integer::parseInt).toList();
 

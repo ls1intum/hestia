@@ -20,7 +20,7 @@ class HestiaLlmDefaultsTest {
         assertThat(environment.getProperty("spring.ai.openai.chat.options.model"))
                 .isEqualTo("openai/gpt-oss-120b");
         assertThat(environment.getProperty("spring.ai.openai.chat.options.vision-model"))
-                .isEqualTo("Qwen/Qwen3.8-27B");
+                .isEqualTo("Qwen/Qwen4-35B-A3B");
         assertThat(environment.getProperty("spring.ai.openai.chat.options.temperature")).isEqualTo("0.0");
     }
 

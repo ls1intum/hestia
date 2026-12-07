@@ -38,7 +38,7 @@ sibling Hestia modules (assessment, teaching) read the goals in-process from `co
    session. See [docs/api.md](docs/api.md).
 
 All model calls go to the TUM AET Logos gateway (OpenAI-compatible). Defaults are
-`openai/gpt-oss-120b` for text and `Qwen/Qwen3.8-27B` for vision, set in
+`openai/gpt-oss-120b` for text and `Qwen/Qwen4-35B-A3B` for vision, set in
 the server's `ai` module ([server/docs/ai.md](../../server/docs/ai.md)), which every model call goes through.
 
 ## Where things are
