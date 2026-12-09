@@ -79,6 +79,17 @@ describe("blockContent", () => {
     expect(content.activity).toEqual({ step: "3 min - Pair discussion: compare", text: "Pair discussion: compare" });
   });
 
+  it("what participants do comes from the participant section, never from an explain step", () => {
+    const b = block("LEARNING_CYCLE", [
+      section("You explain", ["5 min - Introduce the concept mapping activity and its purpose"]),
+      section("Participants Practice", ["8 min - Task: Map all knowledge on exam analysis in a concept map", "2 min - Compare your map with your neighbour"]),
+    ]);
+    const content = blockContent(b, []);
+    if (content.kind !== "cycle") throw new Error("expected a cycle");
+    expect(content.activity.text).toBe("Map all knowledge on exam analysis in a concept map");
+    expect(content.content.map(c => c.text)).toEqual(["Introduce the concept mapping activity and its purpose"]);
+  });
+
   it("a summary's activity step is not listed again as a takeaway", () => {
     const b = block("SUMMARY", [section("Wrap-up", ["2 min - Review key concepts", "1 min - Address final questions"])]);
     const content = blockContent(b, []);

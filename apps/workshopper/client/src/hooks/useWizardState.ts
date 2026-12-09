@@ -19,6 +19,7 @@ import type {
   DraftState,
   TemplateInfo,
   KeptGoal,
+  PrepItem,
 } from "@/lib/workshop-generator";
 
 /** The settings edited on the three form steps (Setup, Activities, Materials). */
@@ -48,7 +49,7 @@ const ALL_STEPS: { id: Step; label: string }[] = [
   { id: "course-summary", label: "Review" },
   { id: "goals", label: "Goals" },
   { id: "timeline", label: "Timetable" },
-  { id: "prepare", label: "Slides" },
+  { id: "prepare", label: "Vorbereitung" },
   { id: "final-review", label: "Final Review" },
 ];
 
@@ -128,6 +129,8 @@ export function useWizardState() {
   const [originalSession, setOriginalSession] = useState<WorkshopSession | null>(null);
   const [currentSkeleton, setCurrentSkeleton] = useState<SessionSkeleton | null>(null);
   const [completedTasks, setCompletedTasks] = useState<string[]>([]);
+  /** The lecturer's own session prep items (DraftState.prepItems) */
+  const [prepItems, setPrepItems] = useState<PrepItem[]>([]);
   const [slidesCache, setSlidesCache] = useState<Record<number, SlideData[]>>({});
   const [templateInfo, setTemplateInfo] = useState<TemplateInfo | null>(null);
   const [keptGoals, setKeptGoals] = useState<KeptGoal[] | null>(null);
@@ -291,16 +294,18 @@ export function useWizardState() {
       goals?: LearningGoalPlan[],
       skel?: SessionSkeleton,
       sess?: WorkshopSession | null,
-      tasks?: string[]
+      tasks?: string[],
+      prep?: PrepItem[]
     ): DraftState => ({
       workshopInput: input ?? workshopInput,
       refinedGoals: goals ?? refinedGoals,
       skeleton: skel ?? currentSkeleton ?? undefined,
       session: sess ?? session ?? undefined,
       completedTasks: tasks ?? completedTasks,
+      prepItems: prep ?? prepItems,
       keptGoals: keptGoals ?? undefined,
     }),
-    [workshopInput, refinedGoals, currentSkeleton, session, completedTasks, keptGoals]
+    [workshopInput, refinedGoals, currentSkeleton, session, completedTasks, prepItems, keptGoals]
   );
 
   // ── Navigation helpers ──────────────────────────────────────────────
@@ -318,6 +323,7 @@ export function useWizardState() {
     setSession(null);
     setCurrentSkeleton(null);
     setCompletedTasks([]);
+    setPrepItems([]);
     setSlidesCache({});
     setIsFinished(false);
     setHighestStepIdx(0);
@@ -338,6 +344,7 @@ export function useWizardState() {
     setSession(null);
     setCurrentSkeleton(null);
     setCompletedTasks([]);
+    setPrepItems([]);
     setSlidesCache({});
     setIsFinished(false);
     setHighestStepIdx(0);
@@ -368,6 +375,7 @@ export function useWizardState() {
       setSession(null);
       setCurrentSkeleton(null);
       setCompletedTasks([]);
+      setPrepItems([]);
       setSlidesCache({});
       setIsFinished(false);
 
@@ -380,6 +388,34 @@ export function useWizardState() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  /**
+   * Quick start from the dashboard: creates the course (when `newCourseTitle` is given) and a first
+   * session named `sessionTitle` in it, or in `courseId`, or (neither) in the personal course, then
+   * opens the session. A session that inherits complete course settings opens at Review, otherwise at
+   * Setup; the course settings stay editable later. Throws if saving fails (the caller shows it).
+   */
+  const quickCreateSession = async (opts: { sessionTitle: string; courseId?: string | null; newCourseTitle?: string }) => {
+    let courseId = opts.courseId ?? null;
+    if (opts.newCourseTitle) {
+      courseId = await saveCourseDraft({ workshopInput: { title: opts.newCourseTitle.trim() } }, null, "input-1");
+    }
+    let inherited: Partial<WorkshopInput> = {};
+    if (courseId) {
+      const detail = await getCourseDetail(courseId);
+      if (detail.draftStateJson) {
+        try {
+          const draft: DraftState = JSON.parse(detail.draftStateJson);
+          inherited = { ...(draft.workshopInput ?? {}) };
+          delete inherited.title;
+        } catch { /* a course without readable settings: the session starts at Setup */ }
+      }
+    }
+    const input: Partial<WorkshopInput> = { ...inherited, title: opts.sessionTitle.trim() };
+    const startStep: Step = courseId && (inherited.duration ?? 0) >= 10 ? "course-summary" : "input-1";
+    const saved = await saveDraft({ workshopInput: input }, null, startStep, courseId ?? undefined);
+    await resumeSession(saved.id, { type: "SESSION" });
   };
 
   /** Opens a session or course where it was left off; `step` (after a reload) opens that step instead if it is reachable. */
@@ -406,6 +442,7 @@ export function useWizardState() {
       setOriginalSession(null);
       setSlidesCache({});
       setCompletedTasks([]);
+      setPrepItems([]);
 
       setSessionIdSynced(detail.id);
       setEntityType(resolvedEntityType);
@@ -437,6 +474,7 @@ export function useWizardState() {
             setKeptGoals(draft.keptGoals ?? null);
             if (draft.skeleton) setCurrentSkeleton(draft.skeleton);
             if (draft.completedTasks) setCompletedTasks(draft.completedTasks);
+            setPrepItems(draft.prepItems ?? []);
           } catch (_) { /* best effort */ }
         }
         setSession(detail.session);
@@ -473,6 +511,7 @@ export function useWizardState() {
             setSession(draft.session);
           }
           if (draft.completedTasks) setCompletedTasks(draft.completedTasks);
+          setPrepItems(draft.prepItems ?? []);
         } catch (_) { /* best effort */ }
       }
 
@@ -703,6 +742,7 @@ export function useWizardState() {
     setSession(null);
     setCurrentSkeleton(null);
     setCompletedTasks([]);
+    setPrepItems([]);
     setIsFinished(false);
     setIsLoading(false);
     setStep("input-1");
@@ -853,6 +893,8 @@ export function useWizardState() {
     setCurrentSkeleton,
     completedTasks,
     setCompletedTasks,
+    prepItems,
+    setPrepItems,
     slidesCache,
     setSlidesCache,
     persistDraft,
@@ -860,6 +902,7 @@ export function useWizardState() {
     startNewSession,
     startNewCourse,
     startSessionFromCourse,
+    quickCreateSession,
     resumeSession,
     handleStep1,
     handleStep2Activities,

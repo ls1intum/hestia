@@ -47,6 +47,7 @@ export const MODE_COLORS: Record<ActivityMode, { border: string; dot: string; bg
 
 export const getStepMode = (text: string, parentMode: ActivityMode): ActivityMode => {
   const t = text.toLowerCase();
+  if (t.includes("concept map") || /^(?:\d+\s*(?:min|m)[\s—:-]*)?task[:\s]/.test(t)) return "practice";
   if (t.includes("lecture") || t.includes("presentation") || t.includes("explain") || t.includes("concept")) return "lecture";
   if (t.includes("evaluate") || t.includes("understanding check") || t.includes("assessment") || t.includes("assess")) return "evaluate";
   if (t.includes("summary") || t.includes("wrap up") || t.includes("conclusion")) return "summary";
@@ -67,10 +68,10 @@ export const getSectionMode = (label: string, defaultMode: ActivityMode): Activi
 
 export const getStepEmoji = (text: string) => {
   const t = text.toLowerCase();
+  if (t.includes("concept map")) return "🗺️";
   if (t.includes("lecture") || t.includes("presentation") || t.includes("explain") || t.includes("concept")) return "🧑‍🏫";
   if (t.includes("prompt") || t.includes("question") || t.includes("q&a") || t.includes("quiz")) return "❓";
   if (t.includes("activity") || t.includes("exercise") || t.includes("practice")) return "🛠️";
-  if (t.includes("concept map")) return "🗺️";
   if (t.includes("worked problem")) return "📝";
   if (t.includes("debate")) return "⚖️";
   if (t.includes("design sprint") || t.includes("prototype")) return "🚀";
@@ -106,7 +107,8 @@ export const ACTIVITY_GROUPS: ActivityGroup[] = [
     activities: [
       { emoji: "✅", name: "Quiz / Polls", desc: "Short, structured questions used to check understanding, gather opinions, or gauge the room in real time. Quick to run and useful for engagement or knowledge checks." },
       { emoji: "🛠️", name: "Hands-on Practice", desc: "A guided, practical exercise where participants directly apply a skill or tool themselves rather than just observing. Reinforces learning through doing and immediate feedback." },
-      { emoji: "🗺️", name: "Concept Mapping", desc: "Learner draws relationships between concepts. This is the single best individual activity for mapping relational or extended abstract knowledge." },
+      { emoji: "🗺️", name: "Concept Mapping", desc: "Each participant (or pair) draws a concept map of the topic: the key concepts as nodes, connected by arrows labelled with their relation, then compares or explains the map. Best for Understand and Analyze goals and relational (SOLO) thinking, where the point is how ideas connect." },
+      { emoji: "⚡", name: "Quick Check", desc: "A short formative check without equipment: each participant answers one short question on their own, explains the answer to a neighbour in a minute, or does a quick self-test; then the answer is revealed. Checks understanding, it is not practice." },
       { emoji: "📝", name: "Worked Problem", desc: "A problem with a known correct path, useful when you want to assess apply before moving to open-ended practice." },
     ],
   },
@@ -141,6 +143,8 @@ export const ACTIVITY_GROUPS: ActivityGroup[] = [
 
 export const getMechanicDescription = (mechanic: string) => {
   const m = String(mechanic).toLowerCase();
+  if (m.includes("concept map")) return "Each participant (or pair) draws a concept map of the topic: the key concepts as nodes, connected by arrows labelled with their relation, then compares or explains the map. Best for Understand and Analyze goals and relational (SOLO) thinking, where the point is how ideas connect.";
+  if (m.includes("quick check")) return "A short formative check without equipment: each participant answers one short question on their own, explains the answer to a neighbour in a minute, or does a quick self-test; then the answer is revealed. Checks understanding, it is not practice.";
   if (m.includes("think-pair-share") || m.includes("think pair share")) return "A three-step structure: individuals first reflect alone, then discuss with a partner, then share with the wider group. Balances independent thinking with collaborative discussion.";
   if (m.includes("brainstorm")) return "A free-flowing idea-generation session where quantity and creativity are prioritized over immediate judgment. Useful for problem-solving and innovation.";
   if (m.includes("role play") || m.includes("role-play")) return "Participants act out defined roles or scenarios to practice skills, explore perspectives, or simulate real-life interactions in a low-stakes environment. Great for building empathy and interpersonal skills.";
@@ -156,7 +160,6 @@ export const getMechanicDescription = (mechanic: string) => {
   if (m.includes("gallery walk")) return "Participants walk around the room to view, discuss, and add comments to charts or posters created by different groups.";
   if (m.includes("icebreaker")) return "A short, interactive activity designed to help participants get to know each other and feel comfortable in the group.";
   if (m.includes("snowball")) return "Individuals pair up to discuss an idea, then join another pair to form a group of four, continuing to double in size to synthesize ideas.";
-  if (m.includes("concept map")) return "Learner draws relationships between concepts. This is the single best individual activity for mapping relational or extended abstract knowledge.";
   if (m.includes("worked problem")) return "A problem with a known correct path, useful when you want to assess apply before moving to open-ended practice.";
   if (m.includes("debate")) return "Two sides argue a position with evidence. Strong for evaluating and weighing competing options rather than critiquing one artifact.";
   if (m.includes("design sprint") || m.includes("prototype challenge")) return "Group builds a small artifact (a plan, a mockup, a solution outline) in a time-boxed session. Cleanest option for testing the create level.";

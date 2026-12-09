@@ -10,7 +10,7 @@ export function SiteFooter() {
       <div className="mx-auto max-w-page px-6">
         <div className="grid grid-cols-1 items-start gap-10 md:grid-cols-2 md:gap-16">
           <div>
-            <HestiaWordmark className="block h-7" />
+            <HestiaWordmark className="block h-9 w-auto sm:h-10" />
             <p className="mt-4 max-w-[340px] text-base leading-relaxed text-hestia-text-muted">
               {t.footer.tagline}
             </p>

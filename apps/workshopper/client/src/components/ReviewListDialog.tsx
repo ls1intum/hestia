@@ -26,7 +26,7 @@ export function ReviewListDialog({ courseId, courseTitle, onOpenChange, onChange
       .then(setReviews)
       .catch(err => {
         setReviews([]);
-        toast({ title: "Could not load the review list", description: errorMessage(err, "Please try again."), variant: "destructive" });
+        toast({ title: "Prüfliste konnte nicht geladen werden", description: errorMessage(err, "Bitte versuch es noch einmal."), variant: "destructive" });
       });
 
   useEffect(() => {
@@ -45,11 +45,11 @@ export function ReviewListDialog({ courseId, courseTitle, onOpenChange, onChange
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         // The goal changed again while the list was open: show its current wording first
-        toast({ title: "The learning goal changed again", description: "The list was reloaded. Check the new wording." });
+        toast({ title: "Das Lernziel wurde erneut geändert", description: "Die Liste wurde neu geladen. Prüf die neue Formulierung." });
         await load(courseId);
         return;
       }
-      toast({ title: "Could not confirm", description: errorMessage(err, "Please try again."), variant: "destructive" });
+      toast({ title: "Bestätigen fehlgeschlagen", description: errorMessage(err, "Bitte versuch es noch einmal."), variant: "destructive" });
     } finally {
       setBusy(null);
     }
@@ -59,15 +59,15 @@ export function ReviewListDialog({ courseId, courseTitle, onOpenChange, onChange
     <Dialog open={courseId !== null} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>To review{courseTitle ? ` - ${courseTitle}` : ""}</DialogTitle>
+          <DialogTitle>Zu prüfen{courseTitle ? ` - ${courseTitle}` : ""}</DialogTitle>
           <DialogDescription>
-            A learning goal changed or was removed after it was linked. Check the linked item and confirm it.
+            Ein Lernziel wurde geändert oder entfernt, nachdem es verknüpft wurde. Prüf den verknüpften Eintrag und bestätige ihn.
           </DialogDescription>
         </DialogHeader>
         {reviews === null ? (
-          <div className="flex items-center gap-2 py-6 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
+          <div className="flex items-center gap-2 py-6 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Lade…</div>
         ) : reviews.length === 0 ? (
-          <p className="py-6 text-sm text-muted-foreground">Nothing to review.</p>
+          <p className="py-6 text-sm text-muted-foreground">Nichts zu prüfen.</p>
         ) : (
           <ul className="space-y-3">
             {reviews.map(r => (
@@ -79,12 +79,12 @@ export function ReviewListDialog({ courseId, courseTitle, onOpenChange, onChange
                   </div>
                   <Button size="sm" variant="outline" className="gap-1.5 shrink-0" disabled={busy === r.linkId} onClick={() => confirm(r)}>
                     {busy === r.linkId ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
-                    Reviewed
+                    Geprüft
                   </Button>
                 </div>
                 <div className="text-sm font-body space-y-1">
                   {r.goalRemoved || r.reason === "GOAL_REMOVED" ? (
-                    <p className="text-muted-foreground"><span className="font-medium">Goal was:</span> {r.seenText || r.currentText}</p>
+                    <p className="text-muted-foreground"><span className="font-medium">Ziel war:</span> {r.seenText || r.currentText}</p>
                   ) : (
                     <>
                       {r.seenText && r.seenText !== r.currentText && (

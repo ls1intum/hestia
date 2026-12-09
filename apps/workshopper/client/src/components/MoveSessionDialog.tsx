@@ -6,11 +6,11 @@ import { PERSONAL_COURSE_LABEL, type SessionSummary } from "@/lib/workshop-gener
 
 /** How a course is called on screen: the personal catch-all course is "Einzelkram". */
 export const courseLabel = (c: Pick<SessionSummary, "title" | "personal">) =>
-  c.personal ? PERSONAL_COURSE_LABEL : c.title || "Untitled Course";
+  c.personal ? PERSONAL_COURSE_LABEL : c.title || "Unbenannter Kurs";
 
 export const MOVE_CONFIRM_TEXT =
-  "Moving the session removes its links to the learning goals of its current course. " +
-  "The goals themselves stay in that course.";
+  "Beim Verschieben verliert die Sitzung ihre Verknüpfungen zu den Lernzielen ihres bisherigen Kurses. " +
+  "Die Lernziele selbst bleiben in diesem Kurs.";
 
 interface Props {
   open: boolean;
@@ -36,7 +36,7 @@ export function MoveSessionDialog({ open, onOpenChange, currentCourseId, initial
     setTarget(initialCourseId ?? "");
     listCourses()
       .then(all => setCourses(all.filter(c => c.role !== "VIEWER" && c.id !== currentCourseId)))
-      .catch(e => { if (!handleAuthError(e)) setError(errorMessage(e, "The courses could not be loaded.")); });
+      .catch(e => { if (!handleAuthError(e)) setError(errorMessage(e, "Die Kurse konnten nicht geladen werden.")); });
   }, [open, currentCourseId, initialCourseId]);
 
   const chosen = courses?.find(c => c.id === target);
@@ -49,7 +49,7 @@ export function MoveSessionDialog({ open, onOpenChange, currentCourseId, initial
       await onMove({ id: chosen.id, personal: !!chosen.personal, title: courseLabel(chosen) });
       onOpenChange(false);
     } catch (e) {
-      if (!handleAuthError(e)) setError(errorMessage(e, "The session could not be moved."));
+      if (!handleAuthError(e)) setError(errorMessage(e, "Die Sitzung konnte nicht verschoben werden."));
     } finally {
       setBusy(false);
     }
@@ -59,11 +59,11 @@ export function MoveSessionDialog({ open, onOpenChange, currentCourseId, initial
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Move to course</DialogTitle>
+          <DialogTitle>In anderen Kurs verschieben</DialogTitle>
           <DialogDescription>{MOVE_CONFIRM_TEXT}</DialogDescription>
         </DialogHeader>
         <div className="py-2 space-y-2">
-          <label htmlFor="move-target" className="text-sm font-body font-medium">Target course</label>
+          <label htmlFor="move-target" className="text-sm font-body font-medium">Zielkurs</label>
           <select
             id="move-target"
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-body"
@@ -71,14 +71,14 @@ export function MoveSessionDialog({ open, onOpenChange, currentCourseId, initial
             onChange={(e) => setTarget(e.target.value)}
             disabled={!courses || busy}
           >
-            <option value="">Choose a course…</option>
+            <option value="">Kurs wählen…</option>
             {(courses ?? []).map(c => <option key={c.id} value={c.id}>{courseLabel(c)}</option>)}
           </select>
           {error && <p className="text-sm text-destructive font-body">{error}</p>}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
-          <Button onClick={move} disabled={!chosen || busy}>Move session</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Abbrechen</Button>
+          <Button onClick={move} disabled={!chosen || busy}>Verschieben</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

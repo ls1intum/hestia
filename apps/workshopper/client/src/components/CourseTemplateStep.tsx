@@ -27,9 +27,9 @@ export default function CourseTemplateStep({ courseId, template, onTemplateChang
     try {
       await uploadCourseTemplate(courseId, file);
       onTemplateChange({ source: "COURSE", name: file.name });
-      toast({ title: "Course template saved", description: "It will be used for every session in this course." });
+      toast({ title: "Kursvorlage gespeichert", description: "Alle Sitzungen dieses Kurses nutzen sie." });
     } catch (err) {
-      toast({ title: "Upload failed", description: err instanceof Error ? err.message : "Error", variant: "destructive" });
+      toast({ title: "Hochladen fehlgeschlagen", description: err instanceof Error ? err.message : "Fehler", variant: "destructive" });
     } finally {
       setBusy(false);
     }
@@ -41,9 +41,9 @@ export default function CourseTemplateStep({ courseId, template, onTemplateChang
     try {
       await deleteCourseTemplate(courseId);
       onTemplateChange(null);
-      toast({ title: "Course template removed", description: "Sessions in this course now use the default design." });
+      toast({ title: "Kursvorlage entfernt", description: "Die Sitzungen dieses Kurses nutzen jetzt das Standarddesign." });
     } catch {
-      toast({ title: "Failed to remove template", variant: "destructive" });
+      toast({ title: "Vorlage konnte nicht entfernt werden", variant: "destructive" });
     } finally {
       setBusy(false);
     }
@@ -53,27 +53,27 @@ export default function CourseTemplateStep({ courseId, template, onTemplateChang
     <div className="space-y-2">
       <Card className="border-border/60 shadow-lg">
         <CardHeader>
-          <CardTitle className="font-display text-3xl">Slide Template (Optional)</CardTitle>
+          <CardTitle className="font-display text-3xl">Folienvorlage (optional)</CardTitle>
           <CardDescription>
-            Upload your university's PowerPoint template (.pptx): its title slide, logo and footer are used for the generated slides.
+            Lade die PowerPoint-Vorlage (.pptx) deiner Hochschule hoch: Titelfolie, Logo und Fußzeile werden für die erzeugten Folien übernommen.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="w-[220px]">
             <TemplateUploadBox
-              fileName={template ? template.name || "Course template" : null}
-              caption="Click to replace"
+              fileName={template ? template.name || "Kursvorlage" : null}
+              caption="Zum Ersetzen klicken"
               isBusy={busy}
               onUpload={courseId ? upload : undefined}
               onRemove={remove}
-              removeTitle="Remove course template"
-              note={courseId ? undefined : "Available once the course has been saved."}
+              removeTitle="Kursvorlage entfernen"
+              note={courseId ? undefined : "Verfügbar, sobald der Kurs gespeichert ist."}
             />
           </div>
 
           <div className="flex justify-between pt-2">
             <Button type="button" variant="outline" onClick={onBack} disabled={isLoading || busy} className="gap-2 font-body">
-              <ArrowLeft className="h-4 w-4" /> Previous step
+              <ArrowLeft className="h-4 w-4" /> Zurück
             </Button>
             <Button
               type="button"
@@ -82,7 +82,7 @@ export default function CourseTemplateStep({ courseId, template, onTemplateChang
               disabled={isLoading || busy}
               className="px-10 font-body font-semibold text-base gap-2"
             >
-              {isLoading ? <><Loader2 className="h-5 w-5 animate-spin" /> Saving…</> : <>Finish course <Check className="h-4 w-4" /></>}
+              {isLoading ? <><Loader2 className="h-5 w-5 animate-spin" /> Speichere…</> : <>Kurs speichern <Check className="h-4 w-4" /></>}
             </Button>
           </div>
         </CardContent>

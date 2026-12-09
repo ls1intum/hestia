@@ -70,7 +70,7 @@ export function useBlockRegeneration({ editing, initialSession, goals, meta, onM
       }
       return true;
     } catch (e) {
-      if (!handleAuthError(e)) toast({ title: messages.failure, description: errorMessage(e, "The AI request failed."), variant: "destructive" });
+      if (!handleAuthError(e)) toast({ title: messages.failure, description: errorMessage(e, "Die KI-Anfrage ist fehlgeschlagen."), variant: "destructive" });
       return false;
     } finally {
       setRegeneratingBlockId(null);
@@ -144,7 +144,7 @@ export function useBlockRegeneration({ editing, initialSession, goals, meta, onM
           blockId: b.blockId,
         };
       },
-      { success: { title: "Activity updated", description: `Switched to ${newActivity}` }, failure: "Generation failed" },
+      { success: { title: "Aktivität geändert", description: `Jetzt: ${newActivity}` }, failure: "Erzeugen fehlgeschlagen" },
     );
   };
 
@@ -175,7 +175,7 @@ export function useBlockRegeneration({ editing, initialSession, goals, meta, onM
         methods: Array.from(new Set([...(b.methods || []), methodToAdd])),
       };
     },
-    { success: { title: "Activity added", description: `Added ${methodToAdd}` }, failure: "Addition failed" },
+    { success: { title: "Aktivität hinzugefügt", description: `Neu: ${methodToAdd}` }, failure: "Hinzufügen fehlgeschlagen" },
   );
 
   /** Regenerates a Check Understanding block for new activity-to-goal mappings; resolves false if that failed. */
@@ -189,7 +189,7 @@ export function useBlockRegeneration({ editing, initialSession, goals, meta, onM
         meta: newMeta,
       }),
       (original, updated) => ({ ...updated, dndId: original.dndId, phaseLabel: original.phaseLabel || original.phase }),
-      { success: { title: "Mappings updated", description: "Understanding Check regenerated." }, failure: "Update failed" },
+      { success: { title: "Zuordnung übernommen", description: "Der Verständnischeck wurde neu erstellt." }, failure: "Übernehmen fehlgeschlagen" },
     );
   };
 

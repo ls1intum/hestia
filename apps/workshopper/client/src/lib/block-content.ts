@@ -71,20 +71,26 @@ export function blockContent(block: ActivityBlock, sessionGoals: string[]): Bloc
     }
 
     case "ACTIVATE": {
-      const step = allSteps.find(s => /prompt|question|discuss|think|consider|reflect/i.test(s)) || allSteps[0];
-      return { kind: "prompt", prompt: promptItem(step, /^prompt[:\s]*/i, objective) };
+      const step = allSteps.find(s => /prompt|task|question|discuss|think|consider|reflect/i.test(s)) || allSteps[0];
+      return { kind: "prompt", prompt: promptItem(step, /^(prompt|task)[:\s]*/i, objective) };
     }
 
     case "LEARNING_CYCLE": {
-      // Content: the first section ("You explain"); activity: the prompt or task step
+      // Content: the first section ("You explain"); activity: the participants' task. With a
+      // participant section next to the explain section, the task is only looked for there, so an
+      // explain step that mentions an activity ("Introduce the activity …") is never shown as
+      // what participants do.
+      const sections = block.sections || [];
+      const participantSteps = sections.length > 1 ? sections.slice(1).flatMap(s => s.steps || []) : allSteps;
       const activityStep =
-        allSteps.find(s => /^(?:\d+\s*(?:min|m)[\s—:-]*)?prompt[:\s]/i.test(s)) ||
-        allSteps.find(s => /^(?:\d+\s*(?:min|m)[\s—:-]*)?(?:activity|task|scenario)[:\s]/i.test(s)) ||
-        allSteps.find(s => /prompt|activity|task|scenario|discuss|question/i.test(s));
-      const content = (block.sections?.[0]?.steps || [])
+        participantSteps.find(s => /^(?:\d+\s*(?:min|m)[\s—:-]*)?(?:prompt|task)[:\s]/i.test(s)) ||
+        participantSteps.find(s => /^(?:\d+\s*(?:min|m)[\s—:-]*)?(?:activity|scenario)[:\s]/i.test(s)) ||
+        participantSteps.find(s => /prompt|activity|task|scenario|discuss|question/i.test(s)) ||
+        (sections.length > 1 ? participantSteps[0] : undefined);
+      const content = (sections[0]?.steps || [])
         .filter(s => s !== activityStep)
         .map(s => ({ step: s, text: stripStepTime(s).replace(/^explains?:\s*/i, "").trim() }));
-      return { kind: "cycle", content, activity: promptItem(activityStep, /^(activity|prompt)[:\s]*/i, objective) };
+      return { kind: "cycle", content, activity: promptItem(activityStep, /^(activity|prompt|task)[:\s]*/i, objective) };
     }
 
     case "SUMMARY": {

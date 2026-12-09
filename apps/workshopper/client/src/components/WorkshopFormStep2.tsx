@@ -62,9 +62,9 @@ export default function WorkshopFormStep2({ initialInput, onNext, isLoading = fa
     <div className="space-y-2">
       <Card className="border-border/60 shadow-lg">
         <CardHeader>
-          <CardTitle className="font-display text-3xl">Activities</CardTitle>
+          <CardTitle className="font-display text-3xl">Aktivitäten</CardTitle>
           <CardDescription>
-            Pick the activities you'd like incorporated into the session.
+            Wähle die Aktivitäten, die in der Sitzung vorkommen sollen.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -147,7 +147,7 @@ export default function WorkshopFormStep2({ initialInput, onNext, isLoading = fa
                     <div className="flex items-center gap-2 mb-2">
                       <span className="text-base">✨</span>
                       <span className="text-xs font-mono font-semibold uppercase tracking-widest text-muted-foreground">
-                        Custom
+                        Eigene
                       </span>
                       <div className="flex-1 h-px bg-border/50" />
                     </div>
@@ -184,7 +184,7 @@ export default function WorkshopFormStep2({ initialInput, onNext, isLoading = fa
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pl-6">
                     <div className="flex items-center gap-1">
                       <Input
-                        placeholder="Add custom activity…"
+                        placeholder="Eigene Aktivität hinzufügen…"
                         value={customActivity}
                         onChange={(e) => setCustomActivity(e.target.value)}
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustomActivity(); } }}
@@ -197,7 +197,7 @@ export default function WorkshopFormStep2({ initialInput, onNext, isLoading = fa
                         onClick={addCustomActivity}
                         disabled={isLoading || !customActivity.trim()}
                         className="h-8 w-8 shrink-0 p-0 text-xs font-semibold"
-                        title="Add custom activity"
+                        title="Eigene Aktivität hinzufügen"
                       >
                         +
                       </Button>
@@ -211,7 +211,7 @@ export default function WorkshopFormStep2({ initialInput, onNext, isLoading = fa
             <div className="flex justify-between pt-2">
               {onBack ? (
                 <Button type="button" variant="outline" onClick={onBack} disabled={isLoading} className="gap-2 font-body">
-                  <ArrowLeft className="h-4 w-4" /> Previous step
+                  <ArrowLeft className="h-4 w-4" /> Zurück
                 </Button>
               ) : <div />}
               <Button
@@ -221,7 +221,7 @@ export default function WorkshopFormStep2({ initialInput, onNext, isLoading = fa
                 onClick={handleNext}
                 disabled={isLoading}
               >
-                Next step <ArrowRight className="h-4 w-4" />
+                Weiter <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           </div>

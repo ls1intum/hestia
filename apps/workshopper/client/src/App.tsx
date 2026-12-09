@@ -6,6 +6,8 @@ import WorkshopFormStep2b from "@/components/WorkshopFormStep2b";
 import WorkshopGoalEntry from "@/components/WorkshopGoalEntry";
 import WorkshopGeneratedTimetable from "@/components/WorkshopGeneratedTimetable";
 import { SlideWorkstation } from "@/components/SlideWorkstation";
+import { OpenSlidesExport } from "@/components/slides/OpenSlidesExport";
+import { SessionPrepList } from "@/components/slides/SessionPrepList";
 import SessionsDashboard from "@/components/SessionsDashboard";
 import CourseSummary from "@/components/CourseSummary";
 import CourseTemplateStep from "@/components/CourseTemplateStep";
@@ -48,14 +50,16 @@ export default function App() {
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [moveDialogOpen, setMoveDialogOpen] = useState(false);
   const [isSlideWorkstationOpen, setIsSlideWorkstationOpen] = useState(true);
+  /** The AI slide workstation is no longer the default of the Preparation step; a link opens it. */
+  const [showSlideWorkstation, setShowSlideWorkstation] = useState(false);
   const {
     view, setView, step, setStep, highestStepIdx, setHighestStepIdx,
     darkMode, toggleDark, isLoading, setIsLoading,
     sessionId, session, workshopInput, refinedGoals, currentSkeleton, slidesCache, completedTasks,
     STEP_ORDER, entityType, isFinished,
     handleStep1, handleStep2Activities, handleStep2, handleCourseFinish, handleGoalsEntered,
-    startNewSession, startNewCourse, startSessionFromCourse, resumeSession, persistDraft,
-    setSlidesCache, setWorkshopInput, setCompletedTasks,
+    quickCreateSession, resumeSession, persistDraft,
+    setSlidesCache, setWorkshopInput, setCompletedTasks, prepItems, setPrepItems,
     setSession, setIsFinished, showTimelineBackConfirm, setShowTimelineBackConfirm, STEPS,
     originalSession, currentCourseId, sessionCourse, moveCurrentSession, buildDraft, flushDraft, leaveGuardRef, confirmLeave, keptGoals, keepGoalDraft,
     hasUnsavedSettings, saveSettings, discardSettings,
@@ -82,21 +86,19 @@ export default function App() {
     return (
       <>
         <div className="absolute top-4 right-4 z-10">
-          <Button variant="ghost" size="icon" onClick={toggleDark} aria-label="Toggle dark mode">
+          <Button variant="ghost" size="icon" onClick={toggleDark} aria-label="Dunkelmodus umschalten">
             {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
         </div>
         <SessionsDashboard
-          onNewSession={startNewSession}
-          onNewCourse={startNewCourse}
-          onNewSessionFromCourse={startSessionFromCourse}
+          onQuickCreate={quickCreateSession}
           onResumeSession={resumeSession}
         />
         {isLoading && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 backdrop-blur-sm">
             <div className="flex flex-col items-center gap-3 text-center">
               <Loader2 className="h-10 w-10 animate-spin text-primary" />
-              <p className="font-body font-medium text-foreground">Loading session…</p>
+              <p className="font-body font-medium text-foreground">Sitzung wird geöffnet…</p>
             </div>
           </div>
         )}
@@ -113,13 +115,10 @@ export default function App() {
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-border/50 bg-background/80 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
-          <button onClick={() => confirmLeave(() => { flushDraft(); setView("dashboard"); })} className="flex items-center gap-3 hover:opacity-80 transition-opacity shrink-0">
+          <button onClick={() => confirmLeave(() => { flushDraft(); setView("dashboard"); })} className="flex items-center gap-3 hover:opacity-80 transition-opacity shrink-0" title="Zurück zu meinen Kursen und Sitzungen">
             <ArrowLeft className="h-5 w-5 text-muted-foreground" />
-            <img src={hestiaLogoLight} alt="Hestia" className="h-6 w-auto dark:hidden" />
-            <img src={hestiaLogoDark} alt="Hestia" className="h-6 w-auto hidden dark:block" />
-            <span className="bg-primary/20 text-primary px-3 py-0.5 rounded-full font-body font-bold text-sm">
-              Workshopper
-            </span>
+            <img src={hestiaLogoLight} alt="HESTIA" className="h-6 w-auto dark:hidden" />
+            <img src={hestiaLogoDark} alt="HESTIA" className="h-6 w-auto hidden dark:block" />
           </button>
 
           <div className="hidden sm:flex items-center justify-center flex-1 gap-1.5 text-sm font-body text-muted-foreground whitespace-nowrap px-4">
@@ -167,12 +166,12 @@ export default function App() {
           </div>
 
           {entityType === "SESSION" && sessionId && sessionCourse && (
-            <Button variant="outline" size="sm" onClick={() => setMoveDialogOpen(true)} className="shrink-0" title="Move this session to another course">
-              {sessionCourse.personal ? PERSONAL_COURSE_LABEL : "Course"}: Move…
+            <Button variant="outline" size="sm" onClick={() => setMoveDialogOpen(true)} className="shrink-0" title="Sitzung in einen anderen Kurs verschieben">
+              {sessionCourse.personal ? PERSONAL_COURSE_LABEL : "Kurs"}: verschieben…
             </Button>
           )}
 
-          <Button variant="ghost" size="icon" onClick={toggleDark} aria-label="Toggle dark mode" className="shrink-0">
+          <Button variant="ghost" size="icon" onClick={toggleDark} aria-label="Dunkelmodus umschalten" className="shrink-0">
             {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </Button>
         </div>
@@ -309,9 +308,32 @@ export default function App() {
         {step === "prepare" && session && (
           <div className="space-y-6">
             <div>
-              <h2 className="font-display font-semibold text-2xl">Slide Preparation</h2>
-              <p className="text-muted-foreground font-body text-sm mt-1">Generate and edit the slides. Use the task list to help you prepare.</p>
+              <h2 className="font-display font-semibold text-2xl">Vorbereitung</h2>
+              <p className="text-muted-foreground font-body text-sm mt-1">Bring deinen Ablauf nach OpenSlides und hak ab, was vor der Sitzung zu tun ist.</p>
             </div>
+            <OpenSlidesExport session={session} meta={workshopInput} goals={refinedGoals} />
+            <SessionPrepList
+              session={session}
+              prepItems={prepItems}
+              completedTasks={completedTasks}
+              onPrepItemsChange={(items) => {
+                setPrepItems(items);
+                persistDraft(buildDraft(workshopInput, refinedGoals, currentSkeleton ?? undefined, session, completedTasks, items), isFinished ? "finished" : "prepare", sessionId, currentCourseId);
+              }}
+              onCompletedTasksChange={(tasks) => {
+                setCompletedTasks(tasks);
+                persistDraft(buildDraft(workshopInput, refinedGoals, currentSkeleton ?? undefined, session, tasks), isFinished ? "finished" : "prepare", sessionId, currentCourseId);
+              }}
+            />
+            {!showSlideWorkstation ? (
+              <button
+                type="button"
+                onClick={() => setShowSlideWorkstation(true)}
+                className="text-sm font-body text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              >
+                Folien stattdessen mit der KI erzeugen (PowerPoint) …
+              </button>
+            ) : (
             <SlideWorkstation
               session={session}
               meta={workshopInput as WorkshopInput}
@@ -338,9 +360,10 @@ export default function App() {
                 persistDraft(buildDraft(workshopInput, refinedGoals, currentSkeleton ?? undefined, session, tasks), isFinished ? "finished" : "prepare", sessionId, currentCourseId);
               }}
             />
+            )}
             <div className="mt-8 flex justify-between items-center bg-surface p-4 rounded-xl border shadow-sm">
               <Button variant="outline" onClick={() => confirmLeave(() => setStep("timeline"))} className="gap-2 font-body shrink-0 bg-transparent border-[1.5px] border-primary text-primary hover:bg-primary/5 transition-all duration-150">
-                <ArrowLeft className="h-4 w-4" /> Timetable
+                <ArrowLeft className="h-4 w-4" /> Ablauf
               </Button>
               <Button
                 onClick={() => confirmLeave(() => {
@@ -351,7 +374,7 @@ export default function App() {
                 })}
                 className="gap-2 shadow-md hover:shadow-lg bg-primary text-primary-foreground font-semibold shrink-0 rounded-lg transition-all duration-150"
               >
-                Review & Export <ArrowRight className="h-4 w-4" />
+                Prüfen & exportieren <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           </div>

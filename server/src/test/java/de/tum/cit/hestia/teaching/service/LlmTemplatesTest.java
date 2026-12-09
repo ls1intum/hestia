@@ -54,6 +54,11 @@ class LlmTemplatesTest {
 
         // Materials
         dummyData.put("availableMaterials", "Whiteboard and markers");
+        dummyData.put("lecturerMaterial", "Own taxonomy of exam goals");
+
+        // Invitation import
+        dummyData.put("invitation", "Workshop on prompting, 12 March, 9:30-12:00");
+        dummyData.put("today", "2026-12-09");
 
         for (Resource resource : resources) {
             String content = resource.getContentAsString(StandardCharsets.UTF_8);

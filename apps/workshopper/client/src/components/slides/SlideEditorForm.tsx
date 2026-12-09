@@ -64,45 +64,45 @@ export function SlideEditorForm({ slide, onChange }: {
 
   return (
     <div className="flex-1 p-8 overflow-y-auto space-y-6">
-      <Field label="Title" value={slide?.title || ""} onChange={title => onChange({ title })} />
-      <Field label="Subtitle" value={slide?.subtitle || ""} onChange={subtitle => onChange({ subtitle })} />
+      <Field label="Titel" value={slide?.title || ""} onChange={title => onChange({ title })} />
+      <Field label="Untertitel" value={slide?.subtitle || ""} onChange={subtitle => onChange({ subtitle })} />
 
       {isActivity && (
         <>
-          <Field label="Activity prompt" height="h-24" value={slide?.activityPrompt || ""}
+          <Field label="Arbeitsauftrag" height="h-24" value={slide?.activityPrompt || ""}
             onChange={activityPrompt => onChange({ activityPrompt })} />
-          <Field label="Instructions (one per line)" height="h-24" value={lines(slide?.activityInstructions)}
+          <Field label="Anleitung (eine Zeile pro Schritt)" height="h-24" value={lines(slide?.activityInstructions)}
             onChange={v => onChange({ activityInstructions: toLines(v) })} />
-          <Field label="Output expectation" value={slide?.activityOutputExpectation || ""}
+          <Field label="Erwartetes Ergebnis" value={slide?.activityOutputExpectation || ""}
             onChange={activityOutputExpectation => onChange({ activityOutputExpectation })} />
         </>
       )}
 
       {layout === "live_poll" && (
         <>
-          <Field label="Poll question" height="h-20" value={slide?.pollQuestion || ""}
+          <Field label="Umfragefrage" height="h-20" value={slide?.pollQuestion || ""}
             onChange={pollQuestion => onChange({ pollQuestion })} />
-          <Field label="Options (one per line)" height="h-24" value={lines(slide?.pollOptions)}
+          <Field label="Antwortoptionen (eine pro Zeile)" height="h-24" value={lines(slide?.pollOptions)}
             onChange={v => onChange({ pollOptions: toLines(v) })} />
         </>
       )}
 
       {layout === "debrief" && (
         <>
-          <Field label="Suggested answer" height="h-24" className="mt-4" value={slide?.suggestedAnswer || ""}
+          <Field label="Musterantwort" height="h-24" className="mt-4" value={slide?.suggestedAnswer || ""}
             onChange={suggestedAnswer => onChange({ suggestedAnswer })} />
-          <Field label="Common misconceptions (one per line)" height="h-24" className="mt-4" value={lines(slide?.commonMisconceptions)}
+          <Field label="Typische Fehlvorstellungen (eine pro Zeile)" height="h-24" className="mt-4" value={lines(slide?.commonMisconceptions)}
             onChange={v => onChange({ commonMisconceptions: toLines(v) })} />
         </>
       )}
 
       {!isActivity && layout !== "live_poll" && layout !== "debrief" && (
-        <Field label="Content (bullets)" height="h-32" value={lines(slide?.bullets)}
+        <Field label="Inhalt (Stichpunkte)" height="h-32" value={lines(slide?.bullets)}
           onChange={v => onChange({ bullets: toLines(v) })} />
       )}
 
       <div className="mt-4 pt-4" style={{ borderTop: "1px dashed var(--hestia-border)" }}>
-        <Field label="Speaker notes" height="h-24" labelColor="var(--hestia-primary)" value={coerceToString(slide?.notes)}
+        <Field label="Sprechernotizen" height="h-24" labelColor="var(--hestia-primary)" value={coerceToString(slide?.notes)}
           onChange={notes => onChange({ notes })} />
       </div>
     </div>

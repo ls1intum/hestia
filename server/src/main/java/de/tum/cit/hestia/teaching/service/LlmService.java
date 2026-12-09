@@ -129,7 +129,7 @@ public class LlmService {
                 null, false);
     }
     
-    public ActivityBlockDto hydrateActivityBlock(WorkshopInputDto meta, String sessionTypeLabel, String selectedActivitiesStr, String learningGoalsStr, String skeletonBlocksStr, String targetBlockStr, String evaluateRules, String availableMaterials) {
+    public ActivityBlockDto hydrateActivityBlock(WorkshopInputDto meta, String sessionTypeLabel, String selectedActivitiesStr, String learningGoalsStr, String skeletonBlocksStr, String targetBlockStr, String evaluateRules, String availableMaterials, String lecturerMaterial) {
         BeanOutputConverter<ActivityBlockDto> converter = new BeanOutputConverter<>(ActivityBlockDto.class);
         return callWithStructuredOutput("timetable-block", "generate-timetable-block-system", "generate-timetable-block-user",
                 Map.ofEntries(
@@ -142,8 +142,18 @@ public class LlmService {
                        Map.entry("skeletonBlocks", skeletonBlocksStr != null ? skeletonBlocksStr : ""),
                        Map.entry("targetBlock", targetBlockStr != null ? targetBlockStr : ""),
                        Map.entry("availableMaterials", availableMaterials != null ? availableMaterials : ""),
-                       Map.entry("evaluateRules", evaluateRules != null ? evaluateRules : "")
+                       Map.entry("evaluateRules", evaluateRules != null ? evaluateRules : ""),
+                       Map.entry("lecturerMaterial", lecturerMaterial != null && !lecturerMaterial.isBlank() ? lecturerMaterial : "NONE")
                 ),
+                converter, false);
+    }
+
+    /** The order in which to teach the goals (1-based goal numbers), prerequisites first. */
+    public List<Integer> orderGoals(String goalsStr, String lecturerMaterial) {
+        BeanOutputConverter<List<Integer>> converter = new BeanOutputConverter<>(new ParameterizedTypeReference<List<Integer>>() {});
+        return callWithStructuredOutput("timetable-order", "generate-timetable-order-system", "generate-timetable-order-user",
+                Map.of("goals", goalsStr != null ? goalsStr : "",
+                       "lecturerMaterial", lecturerMaterial != null && !lecturerMaterial.isBlank() ? lecturerMaterial : "NONE"),
                 converter, false);
     }
 
@@ -155,5 +165,13 @@ public class LlmService {
     public Map<String, Object> generatePptxSlide(String type, Map<String, Object> model) {
         BeanOutputConverter<Map<String, Object>> converter = new BeanOutputConverter<>(new ParameterizedTypeReference<Map<String, Object>>() {});
         return callWithStructuredOutput("slide-block", "generate-slide-block-" + type + "-system", "generate-slide-block-" + type + "-user", model, converter, true);
+    }
+
+    /** Extracts the planning facts (title, date, times, participants, …) from a pasted invitation. */
+    public InvitationDetailsDto parseInvitation(String invitation, String today) {
+        BeanOutputConverter<InvitationDetailsDto> converter = new BeanOutputConverter<>(InvitationDetailsDto.class);
+        return callWithStructuredOutput("parse-invitation", "parse-invitation-system", "parse-invitation-user",
+                Map.of("invitation", invitation, "today", today),
+                converter, false);
     }
 }

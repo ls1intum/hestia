@@ -62,9 +62,9 @@ export default function WorkshopFormStep2b({ initialInput, onGenerate, isLoading
     <div className="space-y-2">
       <Card className="border-border/60 shadow-lg">
         <CardHeader>
-          <CardTitle className="font-display text-3xl">Materials</CardTitle>
+          <CardTitle className="font-display text-3xl">Ausstattung</CardTitle>
           <CardDescription>
-            Select the materials that will be available during the session.
+            Was steht dir in der Sitzung zur Verfügung?
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -72,7 +72,7 @@ export default function WorkshopFormStep2b({ initialInput, onGenerate, isLoading
             {/* Materials Checklist */}
             <div className="space-y-2">
               <Label className="font-body font-medium">
-                Available Materials{" "}
+                Verfügbare Ausstattung{" "}
               </Label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {MATERIALS.map((mat) => (
@@ -96,7 +96,7 @@ export default function WorkshopFormStep2b({ initialInput, onGenerate, isLoading
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
                 <div className="relative">
                   <Input
-                    placeholder="Add custom material…"
+                    placeholder="Eigene Ausstattung hinzufügen…"
                     value={customMaterial}
                     onChange={(e) => setCustomMaterial(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustomMaterial(); } }}
@@ -109,7 +109,7 @@ export default function WorkshopFormStep2b({ initialInput, onGenerate, isLoading
                     onClick={addCustomMaterial}
                     disabled={isLoading || !customMaterial.trim()}
                     className="absolute left-full top-0 ml-1 h-8 w-8 shrink-0 p-0 text-xs font-semibold"
-                    title="Add custom material"
+                    title="Eigene Ausstattung hinzufügen"
                   >
                     +
                   </Button>
@@ -121,7 +121,7 @@ export default function WorkshopFormStep2b({ initialInput, onGenerate, isLoading
             <div className="flex justify-between pt-2">
               {onBack ? (
                 <Button type="button" variant="outline" onClick={onBack} disabled={isLoading} className="gap-2 font-body">
-                  <ArrowLeft className="h-4 w-4" /> Previous step
+                  <ArrowLeft className="h-4 w-4" /> Zurück
                 </Button>
               ) : <div />}
               <Button
@@ -131,9 +131,9 @@ export default function WorkshopFormStep2b({ initialInput, onGenerate, isLoading
                 disabled={isLoading}
               >
                 {isLoading ? (
-                  <><Loader2 className="h-5 w-5 animate-spin" /> Generating…</>
+                  <><Loader2 className="h-5 w-5 animate-spin" /> Wird erstellt…</>
                 ) : (
-                  <>Next step <ArrowRight className="h-4 w-4" /></>
+                  <>Weiter <ArrowRight className="h-4 w-4" /></>
                 )}
               </Button>
             </div>

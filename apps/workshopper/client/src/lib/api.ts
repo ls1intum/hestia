@@ -13,6 +13,7 @@ import type {
   DraftState,
   CourseGoal,
   AlignmentReview,
+  InvitationDetails,
 } from "./workshop-generator";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? import.meta.env.BASE_URL + "api";
@@ -297,6 +298,19 @@ export function refineGoal(goal: string, context: Record<string, unknown>): Prom
 /** Fixes the grammar of the goals; returns them in the same order */
 export function fixGoalsGrammar(goals: string[]): Promise<string[]> {
   return post<string[]>("/workshop/fix-goals-grammar", goals);
+}
+
+/** Reads a pasted invitation (e-mail) and returns what it states about the session */
+export function parseInvitation(text: string): Promise<InvitationDetails> {
+  return post<InvitationDetails>("/workshop/parse-invitation", { text });
+}
+
+/** Returns the text of a PDF the lecturer adds as own material (nothing is stored on the server) */
+export async function readMaterialPdf(file: File): Promise<string> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await postForm("/workshop/material-text", form);
+  return (await parseJson<{ text?: string }>(res)).text ?? "";
 }
 
 // ── Exports ────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 import type { ActivityBlock, LearningGoalPlan } from "./workshop-generator";
 import type { ActivityMode } from "./constants";
-import { defaultEvaluateMappings } from "./activity-taxonomy";
+import { defaultEvaluateMappings, QUICK_CHECK, isCheckFormat } from "./activity-taxonomy";
 
 /**
  * Everything the client knows about a block phase, in one place. To add a phase, add an entry
@@ -73,7 +73,7 @@ export const PHASES: Record<string, PhaseInfo> = {
             method: m.method,
             label: "Goal " + m.lgIds.map(id => goals.findIndex(g => g.id === id) + 1).join(" & "),
           }))
-        : [{ method: selectedActivities[0] || "Quiz / Polls", label: "Goal 1" }];
+        : [{ method: selectedActivities.find(isCheckFormat) || QUICK_CHECK, label: "Goal 1" }];
       const perStep = Math.max(1, Math.floor(10 / labelled.length));
       const steps = labelled.map(l => `${perStep} min - ${l.label} - ${l.method}: Question to be added`);
       return oneSection("EVALUATE", "Check Understanding", perStep * labelled.length, "Check Understanding", steps);

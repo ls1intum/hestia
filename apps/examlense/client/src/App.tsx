@@ -15,6 +15,7 @@ import { AiConsentDialog } from "./components/shared/chrome/AiConsentDialog.tsx"
 import { UploadConfirmationDialog } from "./components/shared/chrome/UploadConfirmationDialog.tsx";
 import { InactivityNoticeDialog } from "./components/shared/chrome/InactivityNoticeDialog.tsx";
 import { FeedbackButton, type FeedbackClasses } from "./components/shared/chrome/FeedbackButton.tsx";
+import { LegalLinks } from "./components/shared/chrome/LegalLinks.tsx";
 
 const queryClient = new QueryClient();
 
@@ -67,6 +68,7 @@ const App = () => (
         {/* Exam pages carry the exam id in their path; the course is not sent from here. */}
         <FeedbackButton tool="EXAMLENSE" classes={FEEDBACK_CLASSES} />
       </SignInGate>
+      <LegalLinks />
     </TooltipProvider>
   </QueryClientProvider>
 );

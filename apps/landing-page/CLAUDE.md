@@ -43,8 +43,8 @@ real need appears.
   - `NewsletterForm.tsx` — shared by hero and footer (`variant="hero" | "footer"`); submits to the Listmonk public subscription form via a no-cors `fetch` (empty honeypot `nonce`), then shows an optimistic success `Alert`
   - `ImpressumPage.tsx` — the bilingual Impressum, rendered from `t.imprint.sections`
   - `DatenschutzPage.tsx` — the bilingual privacy policy, rendered from `t.privacy.sections`
-  - `TestSystemBanner.tsx` — fixed top-left "Testsystem/Test system" marker; hidden when `IS_PRODUCTION`
-  - `PlaceholderBadge.tsx` — visible dashed "Platzhalter · …" pill marking still-unwired integrations (Datenkonzept)
+  - `TestSystemBanner.tsx` — fixed bottom-left "Testsystem/Test system" marker; hidden when `IS_PRODUCTION`
+  - `PlaceholderBadge.tsx` — visible dashed "Platzhalter · …" pill marking still-unwired integrations (Datenkonzept text; its link points to the privacy policy for now)
   - `HestiaWordmark.tsx` — theme-dependent logo (`src/assets/hestia-wordmark-{light,dark}.svg`)
 - `src/i18n/` — `de.ts` is the source of truth; `Dictionary = typeof de` forces `en.ts` to
   match. `src/hooks/use-language.tsx` provides `LanguageProvider`/`useI18n()`: stored choice

@@ -29,7 +29,7 @@ export function CoreGoalPicker({ courseId, takenIds, onAdd, disabled }: Props) {
       .then(g => { if (!cancelled) setGoals(g); })
       .catch(e => {
         if (cancelled || handleAuthError(e)) return;
-        setError(errorMessage(e, "The course's goals could not be loaded."));
+        setError(errorMessage(e, "Die Lernziele des Kurses konnten nicht geladen werden."));
       });
     return () => { cancelled = true; };
   }, [courseId]);
@@ -50,19 +50,19 @@ export function CoreGoalPicker({ courseId, takenIds, onAdd, disabled }: Props) {
   };
 
   if (!courseId) {
-    return <p className="text-sm text-muted-foreground font-body">Save the session's settings first to pick goals from its course.</p>;
+    return <p className="text-sm text-muted-foreground font-body">Speichere zuerst die Eckdaten der Sitzung, dann kannst du Lernziele aus ihrem Kurs wählen.</p>;
   }
   if (error) return <p className="text-sm text-destructive font-body">{error}</p>;
   if (!goals) {
-    return <p className="flex items-center gap-2 text-sm text-muted-foreground font-body"><Loader2 className="h-4 w-4 animate-spin" /> Loading goals…</p>;
+    return <p className="flex items-center gap-2 text-sm text-muted-foreground font-body"><Loader2 className="h-4 w-4 animate-spin" /> Lade Lernziele…</p>;
   }
   if (offered.length === 0) {
-    return <p className="text-sm text-muted-foreground font-body">The course has no further learning goals to pick.</p>;
+    return <p className="text-sm text-muted-foreground font-body">Der Kurs hat keine weiteren Lernziele zur Auswahl.</p>;
   }
 
   return (
     <div className="space-y-3">
-      <ul className="space-y-2" aria-label="Learning goals of the course">
+      <ul className="space-y-2" aria-label="Lernziele des Kurses">
         {offered.map(g => (
           <li key={g.id}>
             <label className="flex items-start gap-2 text-sm font-body cursor-pointer">
@@ -79,7 +79,7 @@ export function CoreGoalPicker({ courseId, takenIds, onAdd, disabled }: Props) {
         ))}
       </ul>
       <Button type="button" variant="outline" size="sm" onClick={add} disabled={disabled || selected.size === 0}>
-        Add selected goals
+        Ausgewählte Lernziele hinzufügen
       </Button>
     </div>
   );

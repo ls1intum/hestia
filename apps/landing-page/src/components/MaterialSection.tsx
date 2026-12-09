@@ -1,6 +1,5 @@
 import { Button } from "@/components/ui/button";
 import { ArrowRightIcon, CheckIcon } from "@/components/icons";
-import { PlaceholderBadge } from "@/components/PlaceholderBadge";
 import { KLAUSUR_CHECK_MAILTO, NEXTCLOUD_UPLOAD_URL } from "@/config";
 import { useI18n } from "@/hooks/use-language";
 
@@ -10,7 +9,7 @@ export function MaterialSection() {
   return (
     <section
       id="material"
-      className="scroll-mt-16 border-t border-hestia-border bg-[color-mix(in_srgb,var(--hestia-text)_3%,var(--hestia-bg))] py-[88px]"
+      className="scroll-mt-16 sm:scroll-mt-[84px] border-t border-hestia-border bg-[color-mix(in_srgb,var(--hestia-text)_3%,var(--hestia-bg))] py-[88px]"
     >
       <div className="mx-auto max-w-page px-6">
         <div className="max-w-[680px]">
@@ -75,10 +74,9 @@ export function MaterialSection() {
             </div>
             <div className="mt-5 border-t border-hestia-border pt-4 text-sm leading-normal text-hestia-text-muted">
               {t.material.dataConcept.pre}
-              <a href="#" className="font-semibold text-hestia-primary hover:text-hestia-primary-hover">
+              <a href="#/datenschutz" className="font-semibold text-hestia-primary hover:text-hestia-primary-hover">
                 {t.material.dataConcept.link}
-              </a>{" "}
-              <PlaceholderBadge label="Text" />
+              </a>
             </div>
           </div>
         </div>

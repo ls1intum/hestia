@@ -27,6 +27,13 @@ export default function Layout({ children }: { children: ReactNode }) {
       </header>
       {/* Less air above the page than below it: the views that fill the window start higher. */}
       <main className="mx-auto px-6 pb-8 pt-5">{children}</main>
+      {/* Imprint and privacy policy live on the landing page and must be reachable from every page. */}
+      <footer className="border-t border-hestia-border">
+        <nav aria-label="Rechtliches" className="mx-auto flex max-w-5xl gap-4 px-6 py-3 text-xs text-hestia-text-muted">
+          <a href="/#/impressum" className="hover:text-hestia-text">Impressum</a>
+          <a href="/#/datenschutz" className="hover:text-hestia-text">Datenschutz</a>
+        </nav>
+      </footer>
     </div>
   );
 }

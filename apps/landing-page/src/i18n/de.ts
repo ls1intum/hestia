@@ -103,7 +103,7 @@ export const de = {
           "Wir veröffentlichen unser Tool und alle Daten, wenn du dem zustimmst.",
       },
     ],
-    dataConcept: { pre: "Details im ", link: "Datenkonzept" },
+    dataConcept: { pre: "Wie wir mit dem Material umgehen, steht in der ", link: "Datenschutzerklärung" },
     uploadCta: "Material hochladen",
     uploadNote: "Du wirst zu unserer Nextcloud weitergeleitet.",
   },

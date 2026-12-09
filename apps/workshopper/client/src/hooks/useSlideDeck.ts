@@ -83,7 +83,7 @@ export function useSlideDeck({ session, meta, goals, setSlidesCache, setTemplate
   /** Generates the slides of every block (a few blocks at a time) and saves them with the session. */
   const generate = async () => {
     setIsGenerating(true);
-    toast({ title: "Generating Lecture Slides", description: "This may take a minute…" });
+    toast({ title: "Folien werden erzeugt", description: "Das kann eine Minute dauern …" });
     const cache: Record<number, SlideData[]> = {};
     try {
       for (let i = 0; i < session.blocks.length; i += GENERATION_CONCURRENCY) {
@@ -101,11 +101,11 @@ export function useSlideDeck({ session, meta, goals, setSlidesCache, setTemplate
       setSlidesCache(cache);
       if (session.id) await saveSlides(session.id, cache);
 
-      toast({ title: "Slides Generated!", description: "Scroll right to preview your deck." });
+      toast({ title: "Folien erzeugt", description: "Die Vorschau steht rechts." });
       setJustGenerated(true);
       setTimeout(() => setJustGenerated(false), 4000);
     } catch (e) {
-      if (!handleAuthError(e)) toast({ title: "Generation failed", description: errorMessage(e, "Unknown error"), variant: "destructive" });
+      if (!handleAuthError(e)) toast({ title: "Erzeugen fehlgeschlagen", description: errorMessage(e, "Unbekannter Fehler"), variant: "destructive" });
     } finally {
       setIsGenerating(false);
     }
@@ -114,13 +114,13 @@ export function useSlideDeck({ session, meta, goals, setSlidesCache, setTemplate
   /** Downloads the deck as PPTX, in the template stored for the session (or its course). */
   const download = async (slides: SlideData[]) => {
     setIsDownloading(true);
-    toast({ title: "Preparing Download…" });
+    toast({ title: "Download wird vorbereitet …" });
     try {
       const blob = await exportPptxWithTemplate(session, meta, slides);
       saveAs(blob, downloadName.slides(session.title));
-      toast({ title: "Downloaded!", description: "Your slide deck is ready." });
+      toast({ title: "Heruntergeladen", description: "Deine Folien sind fertig." });
     } catch (e) {
-      if (!handleAuthError(e)) toast({ title: "Download Failed", description: errorMessage(e, "Assembly failed"), variant: "destructive" });
+      if (!handleAuthError(e)) toast({ title: "Download fehlgeschlagen", description: errorMessage(e, "Die Folien konnten nicht zusammengestellt werden."), variant: "destructive" });
     } finally {
       setIsDownloading(false);
     }
@@ -132,9 +132,9 @@ export function useSlideDeck({ session, meta, goals, setSlidesCache, setTemplate
     try {
       await uploadSessionTemplate(session.id, file);
       setTemplateInfo?.({ source: "SESSION", name: file.name });
-      toast({ title: "Template Saved", description: "Your branding template has been uploaded." });
+      toast({ title: "Vorlage gespeichert", description: "Deine Vorlage ist hochgeladen." });
     } catch (e) {
-      if (!handleAuthError(e)) toast({ title: "Upload Failed", description: errorMessage(e, "Error"), variant: "destructive" });
+      if (!handleAuthError(e)) toast({ title: "Hochladen fehlgeschlagen", description: errorMessage(e, "Fehler"), variant: "destructive" });
     } finally {
       setIsUploading(false);
     }
@@ -147,9 +147,9 @@ export function useSlideDeck({ session, meta, goals, setSlidesCache, setTemplate
     try {
       await deleteSessionTemplate(session.id);
       setTemplateInfo?.(null);
-      toast({ title: "Template removed", description: "This session now uses the default design." });
+      toast({ title: "Vorlage entfernt", description: "Diese Sitzung nutzt jetzt das Standarddesign." });
     } catch (e) {
-      if (!handleAuthError(e)) toast({ title: "Failed to remove template", variant: "destructive" });
+      if (!handleAuthError(e)) toast({ title: "Vorlage konnte nicht entfernt werden", variant: "destructive" });
     } finally {
       setIsUploading(false);
     }

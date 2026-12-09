@@ -53,11 +53,11 @@ import type { SessionSummary } from "@/lib/workshop-generator";
 import { useToast } from "@/hooks/use-toast";
 import { ReviewListDialog } from "@/components/ReviewListDialog";
 import { MoveSessionDialog, courseLabel } from "@/components/MoveSessionDialog";
+import { QuickCreateDialog, type QuickCreateTarget } from "@/components/QuickCreateDialog";
 
 interface Props {
-  onNewSession: () => void;
-  onNewCourse: () => void;
-  onNewSessionFromCourse: (id: string) => void;
+  /** Creates a session (and, with `newCourseTitle`, its new course first) and opens it in the wizard. */
+  onQuickCreate: (opts: { sessionTitle: string; courseId?: string | null; newCourseTitle?: string }) => Promise<void>;
   onResumeSession: (id: string, opts?: { type?: "SESSION" | "COURSE" }) => void;
 }
 
@@ -79,23 +79,35 @@ function formatRelativeTime(dateInput: string | unknown): string {
   const diffHours = Math.floor(diffMs / 3600000);
   const diffDays = Math.floor(diffMs / 86400000);
 
-  if (diffMins < 1) return "just now";
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  if (diffMins < 1) return "gerade eben";
+  if (diffMins < 60) return `vor ${diffMins} Min.`;
+  if (diffHours < 24) return `vor ${diffHours} Std.`;
+  if (diffDays < 7) return diffDays === 1 ? "gestern" : `vor ${diffDays} Tagen`;
+  return date.toLocaleDateString("de-DE", { day: "numeric", month: "short" });
 }
 
 const STEP_LABELS: Record<string, string> = {
-  "input-1": "Setup",
-  "input-2": "Activities",
-  "goals": "Learning Goals",
-  "ordering": "Goal Order",
-  "skeleton": "Timetable",
-  "result": "Complete",
+  "input-1": "Grunddaten",
+  "input-2": "Aktivitäten",
+  "input-2b": "Materialien",
+  "course-summary": "Überblick",
+  "goals": "Lernziele",
+  "ordering": "Reihenfolge der Ziele",
+  "skeleton": "Ablauf",
+  "timeline": "Ablauf",
+  "prepare": "Folien",
+  "final-review": "Abschluss",
+  "result": "Fertig",
 };
 
-export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSessionFromCourse, onResumeSession }: Props) {
+/** German status texts for a session card (from the flags of `getSessionStatus`). */
+function statusTexts(status: ReturnType<typeof getSessionStatus>) {
+  if (status.isFinished) return { label: "Fertig", short: "Fertig" };
+  if (status.isReadyForPrep) return { label: "Bereit zur Vorbereitung", short: "Bereit" };
+  return { label: "In Arbeit", short: "Entwurf" };
+}
+
+export default function SessionsDashboard({ onQuickCreate, onResumeSession }: Props) {
   const { toast } = useToast();
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -110,6 +122,8 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
   const [reviewCounts, setReviewCounts] = useState<Record<string, number>>({});
   const [reviewCourse, setReviewCourse] = useState<{ id: string; title?: string } | null>(null);
   const [deletingItem, setDeletingItem] = useState<{ id: string, type: "SESSION" | "COURSE" } | null>(null);
+  /** Open while asking for the name(s) of a new course or session. */
+  const [quickCreate, setQuickCreate] = useState<QuickCreateTarget | null>(null);
 
   const toggleCourse = (id: string) => {
     setCollapsedCourses(prev => {
@@ -170,7 +184,7 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
       }
       loadSessions(true);
     } catch (err: any) {
-      toast({ title: "Failed to delete", description: err.message, variant: "destructive" });
+      toast({ title: "Löschen fehlgeschlagen", description: err.message, variant: "destructive" });
     }
     setDeletingItem(null);
   };
@@ -194,7 +208,7 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
           loadSessions(true);
         } catch (err: any) {
           // A-3: use toast instead of alert()
-          toast({ title: "Failed to rename", description: err.message, variant: "destructive" });
+          toast({ title: "Umbenennen fehlgeschlagen", description: err.message, variant: "destructive" });
         }
       }
     }
@@ -207,7 +221,7 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
       await downloadPdf(id);
     } catch (err: any) {
       // A-3: use toast instead of alert()
-      toast({ title: "Failed to export PDF", description: err.message, variant: "destructive" });
+      toast({ title: "PDF-Export fehlgeschlagen", description: err.message, variant: "destructive" });
     }
   };
 
@@ -217,7 +231,7 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
       await downloadPptx(id);
     } catch (err: any) {
       // A-3: use toast instead of alert()
-      toast({ title: "Failed to export PPTX", description: err.message, variant: "destructive" });
+      toast({ title: "Folien-Export fehlgeschlagen", description: err.message, variant: "destructive" });
     }
   };
 
@@ -227,56 +241,49 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
       await downloadCourseZip(id, title);
     } catch (err: any) {
       // A-3: use toast instead of alert()
-      toast({ title: "Failed to export Course ZIP", description: err.message, variant: "destructive" });
+      toast({ title: "Kurs-Export fehlgeschlagen", description: err.message, variant: "destructive" });
     }
   };
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Hero header */}
-      <div className="relative overflow-hidden border-b border-border/50 bg-card">
-        <div className="absolute inset-0 bg-grid-pattern opacity-[0.03]" />
-        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-3">
-          <div className="flex items-center gap-3 mb-1.5">
-            <img src={hestiaLogoLight} alt="Hestia" className="h-8 w-auto dark:hidden" />
-            <img src={hestiaLogoDark} alt="Hestia" className="h-8 w-auto hidden dark:block" />
-            <span className="bg-primary/20 text-primary px-3 py-1 rounded-full font-body font-bold text-base">
-              Workshopper
-            </span>
-          </div>
-          <p className="text-muted-foreground font-body text-sm max-w-xl">
-            Design and prepare for sessions with AI assistance.
-          </p>
+      {/* Header: the HESTIA wordmark only; the planner is part of the one platform, not a tool of its own */}
+      <div className="border-b border-border/50 bg-card">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center">
+          <a href="/" title="Zur HESTIA-Startseite" className="hover:opacity-80 transition-opacity">
+            <img src={hestiaLogoLight} alt="HESTIA" className="h-8 w-auto dark:hidden" />
+            <img src={hestiaLogoDark} alt="HESTIA" className="h-8 w-auto hidden dark:block" />
+          </a>
         </div>
       </div>
 
-      {/* Sessions list */}
+      {/* Courses and sessions */}
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10">
         {isAuthenticated === false ? (
           <div className="text-center py-24">
             <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-6">
               <GraduationCap className="h-8 w-8 text-primary" />
             </div>
-            <h2 className="font-display font-semibold text-3xl text-foreground mb-4">Welcome to Workshopper</h2>
+            <h2 className="font-display font-semibold text-3xl text-foreground mb-4">Sitzungen planen</h2>
             <p className="text-muted-foreground font-body max-w-lg mx-auto mb-8">
-              Log in with your TUM account to create, manage, and export your workshop sessions and courses.
+              Melde dich mit deiner TUM-Kennung an, um Kurse und Sitzungen zu planen und zu exportieren.
             </p>
             <Button 
               onClick={() => window.location.href = import.meta.env.BASE_URL + "saml2/discovery"} 
               size="lg" 
               className="rounded-xl shadow-sm text-base px-8 h-12"
             >
-              Log in with TUM
+              Mit TUM anmelden
             </Button>
           </div>
         ) : loading ? (
           <div className="flex items-center justify-center py-20 text-muted-foreground gap-3">
             <Loader2 className="h-5 w-5 animate-spin" />
-            <span className="font-body">Loading sessions…</span>
+            <span className="font-body">Lade Kurse und Sitzungen…</span>
           </div>
         ) : error ? (
           <div className="text-center py-20">
-            <p className="text-destructive font-body mb-2">Failed to load sessions</p>
+            <p className="text-destructive font-body mb-2">Kurse und Sitzungen konnten nicht geladen werden</p>
             <p className="text-sm text-muted-foreground">{error}</p>
           </div>
         ) : sessions.length === 0 ? (
@@ -284,41 +291,38 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
             <div className="w-16 h-16 rounded-2xl bg-muted flex items-center justify-center mx-auto mb-4">
               <BookOpen className="h-8 w-8 text-muted-foreground" />
             </div>
-            <h2 className="font-display font-semibold text-2xl text-foreground mb-2">No items yet</h2>
+            <h2 className="font-display font-semibold text-2xl text-foreground mb-2">Noch nichts geplant</h2>
             <p className="text-muted-foreground font-body mb-6">
-              Create your first course or standalone session to get started.
+              Leg einen Kurs an oder starte direkt mit einer einzelnen Sitzung.
             </p>
             <div className="flex justify-center gap-3">
-              <Button variant="outline" onClick={onNewCourse} className="gap-2 rounded-xl">
+              <Button variant="outline" onClick={() => setQuickCreate({ kind: "course" })} className="gap-2 rounded-xl">
                 <Plus className="h-4 w-4" />
-                Create Course
+                Neuer Kurs
               </Button>
-              <Button id="empty-new-session-btn" onClick={onNewSession} className="gap-2 rounded-xl shadow-sm">
+              <Button id="empty-new-session-btn" onClick={() => setQuickCreate({ kind: "session" })} className="gap-2 rounded-xl shadow-sm">
                 <Plus className="h-4 w-4" />
-                Create Session
+                Neue Sitzung
               </Button>
             </div>
           </div>
         ) : (
           <div>
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="font-display font-semibold text-2xl text-foreground">
-                Your Library
-                <span className="ml-2 text-sm font-normal text-muted-foreground font-body">
-                  ({sessions.length} items)
-                </span>
-              </h2>
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={onNewCourse} className="gap-2 rounded-xl">
-                  <Plus className="h-4 w-4" />
-                  New Course
-                </Button>
-                <Button id="new-session-btn" onClick={onNewSession} className="gap-2 rounded-xl shadow-sm">
-                  <Plus className="h-4 w-4" />
-                  New Session
-                </Button>
-              </div>
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <h2 className="font-display font-semibold text-2xl text-foreground">Meine Kurse und Sitzungen</h2>
+              <Button id="new-session-btn" onClick={() => setQuickCreate({ kind: "session" })} className="gap-2 rounded-xl shadow-sm">
+                <Plus className="h-4 w-4" />
+                Neue Sitzung
+              </Button>
             </div>
+            <button
+              type="button"
+              id="new-course-btn"
+              onClick={() => setQuickCreate({ kind: "course" })}
+              className="mb-4 w-full flex items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-border hover:border-primary/50 hover:bg-primary/5 text-muted-foreground hover:text-primary transition-colors py-3 font-body font-medium"
+            >
+              <Plus className="h-5 w-5" /> Neuer Kurs
+            </button>
 
             {/* Split items */}
             {(() => {
@@ -378,7 +382,7 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
                         await reorderSessions(siblingIds);
                       } catch (err: any) {
                         // A-3: use toast instead of alert()
-                        toast({ title: "Failed to reorder", description: err.message, variant: "destructive" });
+                        toast({ title: "Umsortieren fehlgeschlagen", description: err.message, variant: "destructive" });
                       } finally {
                         loadSessions(true);
                       }
@@ -390,7 +394,7 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
                     return (
                       <div className={`flex-shrink-0 w-10 h-10 rounded-xl flex flex-col items-center justify-center transition-colors gap-0 ${status.iconClass}`}>
                         {status.isFinished ? <CheckCircle2 className="h-4 w-4" /> : status.isReadyForPrep ? <Sparkles className="h-4 w-4" /> : <FileEdit className="h-4 w-4" />}
-                        <span className="text-xs font-bold uppercase tracking-wide leading-none mt-0.5">{status.statusShort}</span>
+                        <span className="text-xs font-bold uppercase tracking-wide leading-none mt-0.5">{statusTexts(status).short}</span>
                       </div>
                     );
                   })()}
@@ -399,16 +403,16 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
                       const status = getSessionStatus(session);
                       return (
                         <div className="flex items-center gap-2 mb-0.5">
-                          <span className="font-display font-semibold text-foreground truncate">{session.title || "Workshop Session"}</span>
+                          <span className="font-display font-semibold text-foreground truncate">{session.title || "Unbenannte Sitzung"}</span>
                           <span className={`flex-shrink-0 text-xs font-medium px-2 py-0.5 rounded-full font-body ${status.statusClass}`}>
-                            {status.statusLabel}
+                            {statusTexts(status).label}
                           </span>
                           {(session.openReviews ?? 0) > 0 && (
                             <span
                               className="flex-shrink-0 text-xs font-medium px-2 py-0.5 rounded-full font-body bg-amber-500/15 text-amber-700 dark:text-amber-400"
-                              title="A learning goal of this session changed or was removed"
+                              title="Ein Lernziel dieser Sitzung wurde geändert oder entfernt"
                             >
-                              review ({session.openReviews})
+                              prüfen ({session.openReviews})
                             </span>
                           )}
                         </div>
@@ -432,20 +436,20 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-48 font-body">
-                        <DropdownMenuItem onClick={(e) => handleRenameClick(e as any, session.id, session.title || "Workshop Session")}>
-                          <Pencil className="mr-2 h-4 w-4" /><span>Rename</span>
+                        <DropdownMenuItem onClick={(e) => handleRenameClick(e as any, session.id, session.title || "Unbenannte Sitzung")}>
+                          <Pencil className="mr-2 h-4 w-4" /><span>Umbenennen</span>
                         </DropdownMenuItem>
                         {session.status === "complete" && (
                           <>
-                            <DropdownMenuItem onClick={(e) => handleExportPptx(e as any, session.id)}><Presentation className="mr-2 h-4 w-4" /><span>Export Slides (PPTX)</span></DropdownMenuItem>
-                            <DropdownMenuItem onClick={(e) => handleExportPdf(e as any, session.id)}><FileText className="mr-2 h-4 w-4" /><span>Export Timetable (PDF)</span></DropdownMenuItem>
+                            <DropdownMenuItem onClick={(e) => handleExportPptx(e as any, session.id)}><Presentation className="mr-2 h-4 w-4" /><span>Folien exportieren (PPTX)</span></DropdownMenuItem>
+                            <DropdownMenuItem onClick={(e) => handleExportPdf(e as any, session.id)}><FileText className="mr-2 h-4 w-4" /><span>Ablauf exportieren (PDF)</span></DropdownMenuItem>
                           </>
                         )}
                         <DropdownMenuItem onClick={() => setMovingSession({ id: session.id, courseId: session.courseId })}>
-                          <FolderInput className="mr-2 h-4 w-4" /><span>Move to course…</span>
+                          <FolderInput className="mr-2 h-4 w-4" /><span>In anderen Kurs verschieben…</span>
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={(e) => handleDeleteClick(e as any, session.id, "SESSION")} className="text-destructive focus:text-destructive focus:bg-destructive/10">
-                          <Trash2 className="mr-2 h-4 w-4" /><span>Delete</span>
+                          <Trash2 className="mr-2 h-4 w-4" /><span>Löschen</span>
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -458,7 +462,7 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
                   {courses.length > 0 && (
                     <div className="space-y-3">
                       <h3 className="font-display font-semibold text-lg text-foreground flex items-center gap-2">
-                        <BookOpen className="h-5 w-5 text-primary" /> Courses
+                        <BookOpen className="h-5 w-5 text-primary" /> Kurse
                       </h3>
                       <div className="grid gap-3">
                         {courses.map((course) => {
@@ -493,7 +497,7 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
                                   </div>
                                   <div>
                                     <h4 className="font-display font-semibold text-foreground text-lg hover:underline decoration-primary/30 decoration-2 underline-offset-4">{courseLabel(course)}</h4>
-                                    <p className="text-sm text-muted-foreground font-body">Created {formatRelativeTime(course.createdAt)} • {childSessions.length} {childSessions.length === 1 ? 'session' : 'sessions'}</p>
+                                    <p className="text-sm text-muted-foreground font-body">Angelegt {formatRelativeTime(course.createdAt)} • {childSessions.length} {childSessions.length === 1 ? 'Sitzung' : 'Sitzungen'}</p>
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-2">
@@ -504,11 +508,21 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
                                       onClick={() => setReviewCourse({ id: course.id, title: courseLabel(course) })}
                                       className="gap-2 bg-amber-500/10 border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-500/20"
                                     >
-                                      {reviewCounts[course.id]} to review
+                                      {reviewCounts[course.id]} zu prüfen
                                     </Button>
                                   )}
-                                  <Button variant="outline" size="sm" onClick={() => course.personal ? onNewSession() : onNewSessionFromCourse(course.id)} className="gap-2 bg-background">
-                                    <Plus className="h-3 w-3" /> Add Session
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setQuickCreate({
+                                      kind: "session",
+                                      courseId: course.personal ? undefined : course.id,
+                                      courseTitle: courseLabel(course),
+                                      suggestedTitle: `Sitzung ${childSessions.length + 1}`,
+                                    })}
+                                    className="gap-2 bg-background"
+                                  >
+                                    <Plus className="h-3 w-3" /> Sitzung hinzufügen
                                   </Button>
                                   <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
@@ -519,20 +533,20 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
                                     <DropdownMenuContent align="end" className="w-56 font-body">
                                       {!course.personal && (
                                         <>
-                                          <DropdownMenuItem onClick={(e) => handleRenameClick(e as any, course.id, course.title || "Untitled Course")}>
-                                            <Pencil className="mr-2 h-4 w-4" /><span>Rename</span>
+                                          <DropdownMenuItem onClick={(e) => handleRenameClick(e as any, course.id, course.title || "Unbenannter Kurs")}>
+                                            <Pencil className="mr-2 h-4 w-4" /><span>Umbenennen</span>
                                           </DropdownMenuItem>
                                           <DropdownMenuItem onClick={() => onResumeSession(course.id, { type: "COURSE" })}>
-                                            <FileEdit className="mr-2 h-4 w-4" /><span>Edit course settings</span>
+                                            <FileEdit className="mr-2 h-4 w-4" /><span>Kurseinstellungen bearbeiten</span>
                                           </DropdownMenuItem>
                                         </>
                                       )}
                                       <DropdownMenuItem onClick={(e) => handleExportCourseZip(e as any, course.id, course.title)}>
-                                        <Presentation className="mr-2 h-4 w-4" /><span>Export all materials (.zip)</span>
+                                        <Presentation className="mr-2 h-4 w-4" /><span>Alle Materialien exportieren (.zip)</span>
                                       </DropdownMenuItem>
                                       {!course.personal && course.role === "OWNER" && (
                                         <DropdownMenuItem onClick={(e) => handleDeleteClick(e as any, course.id, "COURSE")} className="text-destructive focus:text-destructive focus:bg-destructive/10">
-                                          <Trash2 className="mr-2 h-4 w-4" /><span>Delete Course</span>
+                                          <Trash2 className="mr-2 h-4 w-4" /><span>Kurs löschen</span>
                                         </DropdownMenuItem>
                                       )}
                                     </DropdownMenuContent>
@@ -580,32 +594,42 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
         }}
       />
 
+      <QuickCreateDialog
+        target={quickCreate}
+        onOpenChange={(open) => !open && setQuickCreate(null)}
+        onCreate={({ courseTitle, sessionTitle }) => onQuickCreate({
+          sessionTitle,
+          newCourseTitle: courseTitle,
+          courseId: quickCreate?.kind === "session" ? quickCreate.courseId : undefined,
+        })}
+      />
+
       {/* Delete Dialog */}
       <AlertDialog open={deletingItem !== null} onOpenChange={(open) => !open && setDeletingItem(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogTitle>Wirklich löschen?</AlertDialogTitle>
             <AlertDialogDescription>
               {deletingItem?.type === "COURSE" ? (() => {
                 // C-1: show child session names so user knows what they're deleting
                 const children = sessions.filter(s => s.courseId === deletingItem.id);
                 return (
                   <>
-                    This action cannot be undone. This will permanently delete the course
+                    Das lässt sich nicht rückgängig machen. Der Kurs wird endgültig gelöscht
                     {children.length > 0 ? (
-                      <> and its <strong>{children.length} {children.length === 1 ? "session" : "sessions"}</strong>: {children.map(c => c.title || "Untitled").join(", ")}.</>
+                      <>, mit {children.length === 1 ? "seiner" : "seinen"} <strong>{children.length} {children.length === 1 ? "Sitzung" : "Sitzungen"}</strong>: {children.map(c => c.title || "Unbenannt").join(", ")}.</>
                     ) : (
-                      " and all sessions within it."
+                      "."
                     )}
-                    {" "}Exams in ExamLense and materials and learning goals in LearningGoalHub that belong to this course are deleted too.
+                    {" "}Klausuren, Materialien und Lernziele dieses Kurses werden ebenfalls gelöscht.
                   </>
                 );
-              })() : "This action cannot be undone. This will permanently delete this session."}
+              })() : "Das lässt sich nicht rückgängig machen. Die Sitzung wird endgültig gelöscht."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setDeletingItem(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete} variant="destructive">Delete</AlertDialogAction>
+            <AlertDialogCancel onClick={() => setDeletingItem(null)}>Abbrechen</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete} variant="destructive">Löschen</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -614,7 +638,7 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
       <Dialog open={renamingId !== null} onOpenChange={(open) => !open && setRenamingId(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Rename</DialogTitle>
+            <DialogTitle>Umbenennen</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <Input
@@ -627,9 +651,9 @@ export default function SessionsDashboard({ onNewSession, onNewCourse, onNewSess
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRenamingId(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setRenamingId(null)}>Abbrechen</Button>
             {/* I-3: disable Save when the field is empty so it can't silently no-op */}
-            <Button onClick={submitRename} disabled={renamingTitle.trim() === ""}>Save</Button>
+            <Button onClick={submitRename} disabled={renamingTitle.trim() === ""}>Speichern</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

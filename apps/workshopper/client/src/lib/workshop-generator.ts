@@ -22,6 +22,31 @@ export interface WorkshopInput {
   selectedActivities?: string[];
   availableMaterials?: string[];
   evaluateMappings?: { method: string; lgIds: string[] }[];
+  /** Time range the duration was computed from ("HH:mm"); kept so the form shows it again */
+  startTime?: string;
+  endTime?: string;
+  /** Date of the session (YYYY-MM-DD), e.g. from an imported invitation; shown on Step 1 only */
+  date?: string;
+  location?: string;
+  /** The lecturer's own material (pasted or read from a file) the session should revolve around; at most MAX_MATERIAL_CHARS */
+  material?: string;
+}
+
+/** Longest own material sent with the session settings (the PDF text endpoint cuts to the same length). */
+export const MAX_MATERIAL_CHARS = 20_000;
+
+/** What an invitation states about a session (POST /workshop/parse-invitation); null = not stated */
+export interface InvitationDetails {
+  title: string | null;
+  sessionType: SessionType | null;
+  date: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  duration: number | null;
+  participants: number | null;
+  studentBackground: string | null;
+  location: string | null;
+  notes: string | null;
 }
 
 export interface SubSkill {
@@ -90,6 +115,8 @@ export interface ActivityBlock {
   sections?: ActivitySection[];
   duration: number;
   lgIndex?: number;
+  /** The learning goal a learning cycle block has to achieve, when the server sends it (see block-goal.ts) */
+  learningGoal?: string;
 }
 
 export interface SlideData {
@@ -254,6 +281,14 @@ export interface DraftState {
   skeleton?: SessionSkeleton;
   session?: WorkshopSession;
   completedTasks?: string[];
+  /** The lecturer's own items of the session prep checklist (ticked ones are in completedTasks) */
+  prepItems?: PrepItem[];
+}
+
+/** An item the lecturer added to the session prep checklist (Preparation step). */
+export interface PrepItem {
+  id: string;
+  text: string;
 }
 
 export function stripLgPrefix(text: string): string {

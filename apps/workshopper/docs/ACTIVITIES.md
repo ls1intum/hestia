@@ -11,6 +11,7 @@ The catalogue lives in `client/src/lib/constants.ts` (`ACTIVITY_GROUPS`). The sl
 | Individual | Quiz / Polls | `live_poll` |
 | Individual | Hands-on Practice | `activity_sidebar` |
 | Individual | Concept Mapping | `activity_sidebar` |
+| Individual | Quick Check | `activity_sidebar` |
 | Individual | Worked Problem | `activity_grid3` |
 | Pair | Think-Pair-Share | `activity_grid3` |
 | Pair | Peer Review | `activity_sidebar` |
@@ -22,16 +23,18 @@ The catalogue lives in `client/src/lib/constants.ts` (`ACTIVITY_GROUPS`). The sl
 | Whole Class | Q&A Session | `activity_q&a` |
 | Whole Class | Debate | `activity_sidebar` |
 
-Lecturers can also type custom activities; their slides use the `activity_sidebar` layout.
+Lecturers can also type custom activities; their slides use the `activity_sidebar` layout. A few other spellings count as the catalogue activity ("Concept Map" is Concept Mapping, "Quiz" or "Poll" is Quiz / Polls).
+
+The server describes each catalogue activity to the model (what participants do, which levels it fits; `ActivityRecommender.describe`), so the steps follow the activity's real procedure. Keep these descriptions in line with `ACTIVITY_GROUPS`.
 
 ## Which activity a goal gets
 
-Learning cycles and Check Understanding use the best fit for the goal's Bloom's and SOLO level, limited to the activities the lecturer selected. If none of the selected activities fits the goal's level, the next lower level is tried, and so on. With no activities selected, any activity can be used. The table is implemented twice and must stay in sync: `ActivityRecommender.java` (server) and `activity-taxonomy.ts` (client).
+Learning cycles use the best fit for the goal's Bloom's and SOLO level, limited to the activities the lecturer selected. If none of the selected activities fits the goal's level, the next lower level is tried, and so on. With no activities selected, any activity can be used. The table is implemented twice and must stay in sync: `ActivityRecommender.java` (server) and `activity-taxonomy.ts` (client).
 
 | Bloom's level | Best fit, in order |
 |---|---|
 | Remember | Quiz / Polls |
-| Understand | Q&A Session, Think-Pair-Share |
+| Understand | Q&A Session, Think-Pair-Share, Concept Mapping |
 | Apply | Worked Problem, Hands-on Practice |
 | Analyze | Case Study, Group Discussion, Concept Mapping |
 | Evaluate | Debate, Peer Review |
@@ -43,6 +46,23 @@ Learning cycles and Check Understanding use the best fit for the goal's Bloom's 
 | Multistructural | Q&A Session, Brainstorming, Worked Problem |
 | Relational | Concept Mapping, Think-Pair-Share, Group Discussion, Case Study |
 | Extended abstract | Design Sprint / Prototype Challenge, Debate, Role Play, Peer Review |
+
+Check Understanding checks, it does not practise: each goal gets a formative check (`recommendCheck` / `ActivityRecommender.recommendCheck`) from the table below, limited to the selected activities and falling back to lower levels in the same way. If none fits, any selected activity that works as a check is used (Quick Check, Quiz / Polls, Think-Pair-Share, Worked Problem, Q&A Session, Peer Review, Concept Mapping), and otherwise a Quick Check. Practice formats such as Hands-on Practice are never chosen as a check.
+
+| Bloom's level | Check, in order |
+|---|---|
+| Remember | Quiz / Polls, Quick Check, Q&A Session |
+| Understand | Think-Pair-Share, Quick Check, Quiz / Polls |
+| Apply | Worked Problem, Quick Check, Quiz / Polls |
+| Analyze | Think-Pair-Share, Concept Mapping, Quick Check |
+| Evaluate, Create | Peer Review, Think-Pair-Share, Quick Check |
+
+| SOLO level | Check, in order |
+|---|---|
+| Unistructural | Quiz / Polls, Quick Check |
+| Multistructural | Quick Check, Quiz / Polls, Worked Problem |
+| Relational | Think-Pair-Share, Concept Mapping, Quick Check |
+| Extended abstract | Peer Review, Think-Pair-Share, Quick Check |
 
 ## Reference slide content
 

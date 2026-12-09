@@ -27,7 +27,7 @@ function parseEvaluateStep(s: string) {
 }
 
 const formatGoalLabel = (nums: number[]) =>
-  nums.length === 1 ? `Learning Goal ${nums[0]}` : `Learning Goals ${nums.slice(0, -1).join(", ")} & ${nums[nums.length - 1]}`;
+  nums.length === 1 ? `Lernziel ${nums[0]}` : `Lernziele ${nums.slice(0, -1).join(", ")} & ${nums[nums.length - 1]}`;
 
 /**
  * The Check Understanding block in view mode (timetable and Final Review): one card per goal, or per
@@ -55,7 +55,7 @@ export function UnderstandingCheckSteps({ allSteps, renderEditable, mappings, go
     return (
       <div className="pl-4 space-y-2">
         <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-2">
-          Understanding Check
+          Verständnischeck
         </p>
         {groups.map((g, gi) => (
           <div key={gi} className="rounded-lg text-sm overflow-hidden"
@@ -75,7 +75,7 @@ export function UnderstandingCheckSteps({ allSteps, renderEditable, mappings, go
                   {renderEditable(p.raw, p.question, "leading-relaxed w-full")}
                 </div>
               )) : (
-                <span className="text-muted-foreground not-italic text-xs">No question generated yet for this activity.</span>
+                <span className="text-muted-foreground not-italic text-xs">Für diese Aktivität gibt es noch keine Frage.</span>
               )}
             </div>
           </div>
@@ -104,7 +104,7 @@ export function UnderstandingCheckSteps({ allSteps, renderEditable, mappings, go
             {(lgNum || isCombined) && (
               <div className="px-3 py-1.5 flex items-center gap-2" style={{ backgroundColor: 'color-mix(in srgb, var(--hestia-surface) 50%, transparent)' }}>
                 <span className="font-mono text-xs font-bold shrink-0 uppercase tracking-widest opacity-70" style={{ color: 'var(--hestia-phase-evaluate)' }}>
-                  {isCombined ? "Combined Goals" : `Learning Goal ${lgNum}`}
+                  {isCombined ? "Mehrere Lernziele" : `Lernziel ${lgNum}`}
                 </span>
                 {activity && (
                   <span className="inline-flex items-center whitespace-nowrap rounded-full h-5 px-2.5 text-[0.75rem] font-semibold shrink-0"

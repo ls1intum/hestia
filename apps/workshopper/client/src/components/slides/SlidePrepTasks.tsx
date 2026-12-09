@@ -16,13 +16,13 @@ function prepTasks(slide: SlideData, block: ActivityBlock | undefined): PrepTask
   const isActivity = slide.layout?.startsWith("activity_") || slide.layout === "live_poll" || slide.layout === "debrief";
 
   if (isActivity) {
-    const tasks = [{ id: "review-instructions", text: "Review activity instructions and prompt" }];
+    const tasks = [{ id: "review-instructions", text: "Anleitung und Arbeitsauftrag prüfen" }];
     const hasMaterials = [...(block?.materials || []), ...(block?.sections || []).flatMap(s => s.materials || [])]
       .some(m => m && !String(m).toLowerCase().includes("slide"));
-    if (hasMaterials) tasks.push({ id: "prepare-material", text: "Prepare materials" });
+    if (hasMaterials) tasks.push({ id: "prepare-material", text: "Material vorbereiten" });
     return tasks;
   }
-  return isLecture ? [{ id: "replace-slide", text: "Replace slide with your own lecture slide" }] : [];
+  return isLecture ? [{ id: "replace-slide", text: "Folie durch deine eigene Vortragsfolie ersetzen" }] : [];
 }
 
 /**
@@ -39,7 +39,7 @@ export function SlidePrepTasks({ slide, slideIndex, block, completedTasks, onTog
 }) {
   const tasks = slide ? prepTasks(slide, block) : [];
   if (tasks.length === 0) {
-    return <p style={{ fontSize: "0.875rem", color: "var(--hestia-text-muted)" }}>No specific preparation tasks for this slide.</p>;
+    return <p style={{ fontSize: "0.875rem", color: "var(--hestia-text-muted)" }}>Für diese Folie gibt es nichts vorzubereiten.</p>;
   }
 
   return (

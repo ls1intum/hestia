@@ -28,3 +28,5 @@ Return a JSON array with at most 2 suggestions. Each suggestion must follow this
   \}
 ]
 IMPORTANT: For a "split" suggestion, "values" MUST contain an array of ALL separated goal strings.
+LANGUAGE: Write "values" and "message" in the language of the learning goal text (a German goal gets German suggestions).
+Only suggest a change that fixes one of the problems above; do not rephrase a goal that is fine just to word it differently.

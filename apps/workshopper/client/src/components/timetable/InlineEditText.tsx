@@ -1,6 +1,9 @@
 import { useState, useRef, useEffect } from "react";
 
-/** A block title that turns into an input on click (or always, while the block is in edit mode). */
+/**
+ * A block title that turns into an input on click or double-click (or always, while the block is in
+ * edit mode). Enter or leaving the field saves, Escape cancels.
+ */
 export function InlineEditText({
   value, editing, alwaysEdit = false, onStartEdit, onSave, className = "",
 }: {
@@ -53,7 +56,13 @@ export function InlineEditText({
           value={draft}
           onChange={e => setDraft(e.target.value)}
           onBlur={commit}
-          onKeyDown={e => { if (e.key === "Enter") commit(); if (e.key === "Escape") { setDraft(value); onSave(value); } }}
+          onKeyDown={e => {
+            if (e.key === "Enter") { e.preventDefault(); if (alwaysEdit) e.currentTarget.blur(); else commit(); }
+            if (e.key === "Escape") { e.preventDefault(); setDraft(value); onSave(value); }
+          }}
+          onClick={e => e.stopPropagation()}
+          onPointerDown={e => e.stopPropagation()}
+          title="Enter speichert, Esc bricht ab"
           className={`font-body font-semibold bg-background border border-primary/60 rounded-md focus:outline-none focus:ring-1 focus:ring-primary ${inputClassName} ${className}`}
           style={{ minWidth: 40 }}
         />
@@ -68,9 +77,13 @@ export function InlineEditText({
         e.stopPropagation();
         onStartEdit();
       }}
-      title="Click to edit"
+      onDoubleClick={e => {
+        e.stopPropagation();
+        onStartEdit();
+      }}
+      title="Klicken zum Bearbeiten"
     >
-      {value || "Click to edit..."}
+      {value || "Titel eingeben …"}
     </span>
   );
 }

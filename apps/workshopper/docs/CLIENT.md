@@ -26,6 +26,7 @@ client/src/
 │   └── utils.ts
 ├── components/
 │   ├── SessionsDashboard.tsx  # start page: courses, sessions, drag and drop, exports
+│   ├── QuickCreateDialog.tsx  # names a new course + first session, or a session; then opens the wizard
 │   ├── WorkshopFormStep1/2/2b.tsx   # Setup, Activities, Materials
 │   ├── CourseTemplateStep.tsx # course step 4: slide template
 │   ├── CourseSummary.tsx      # Review step of a session inside a course
@@ -72,12 +73,19 @@ There is no external store. `useWizardState.ts` holds the wizard's state in Reac
 6. **Timetable** (`WorkshopGeneratedTimetable` + `timetable/SortableBlockRow`):
    * reorder blocks (dnd-kit), add blocks from a template, delete blocks;
    * switch or add activities (each regenerates the block);
-   * edit a block in edit mode, which is a draft saved with ✓;
-   * map evaluation activities to goals (`EvaluateMappingPanel`).
-7. **Preparation** (`SlideWorkstation`, rendered by `App.tsx`): generate slides per block, edit them, tick off the prep tasks of each slide (saved with the session), upload a template, download the deck.
+   * edit any text of a block by double-click (Enter or leaving the field saves, Shift+Enter adds a line, Escape cancels); the block's pencil opens all its fields at once; every change is saved right away;
+   * each learning cycle shows its learning goal ("Lernziel …", `lib/block-goal.ts`: the block's `learningGoal` field, else its goal tag, title or position);
+   * Next with more minutes planned than the session has asks before continuing;
+   * map evaluation activities to goals (`EvaluateMappingPanel`); "Zuordnung übernehmen" regenerates the block, and leaving the step with a changed mapping asks first.
+7. **Preparation** (rendered by `App.tsx`):
+   * `slides/OpenSlidesExport`: the session as an OpenSlides agenda import (CSV: title, text, agenda_duration, agenda_comment, agenda_type) and as JSON (`lib/openslides-export.ts`), with a short guide;
+   * `slides/SessionPrepList`: the prep checklist from the timetable plus the lecturer's own items (`DraftState.prepItems`; ticks in `completedTasks`);
+   * behind a link, `SlideWorkstation`: generate slides per block, edit them, tick off the prep tasks of each slide, upload a template, download the deck.
 8. **Final Review** (`WorkshopFinalReview`): overview, PDF and PPTX export.
 
 **Course:** Setup, Activities, Materials, **Template** (`CourseTemplateStep`). Sessions created in a course start from its settings.
+
+**Quick start (dashboard):** "Neuer Kurs", "Sitzung hinzufügen" and "Neue Sitzung" only ask for names (`QuickCreateDialog`). `quickCreateSession` saves the course (if new) and the session, then opens the session at Review when its course has settings, otherwise at Setup. Course settings stay editable from the course menu.
 
 ## UI Library
 * **Tailwind CSS:** layout and styling; the colour tokens are CSS variables (`--hestia-*`) in `index.css`.
@@ -102,4 +110,4 @@ npm run build
 npm test
 ```
 
-Runs the unit tests (Vitest), which sit next to the code as `*.test.ts`: `block-content`, `block-edits`, `phases`, `api` (download names, error messages) and `useSlideDeck` (the deck and slide re-matching).
+Runs the unit tests (Vitest), which sit next to the code as `*.test.ts`: `block-content`, `block-edits`, `openslides-export` (with block goals and session prep), `phases`, `api` (download names, error messages) and `useSlideDeck` (the deck and slide re-matching).

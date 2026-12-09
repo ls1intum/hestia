@@ -20,7 +20,7 @@ function Heading({ children }: { children: React.ReactNode }) {
  *
  * `renderText` draws one item: the timetable makes it editable, Final Review shows the text.
  */
-export function BlockDetails({ content, methods, isEditMode = false, renderText, className = "pl-4", sections, onSaveSectionDuration }: {
+export function BlockDetails({ content, methods, isEditMode = false, renderText, className = "pl-4", sections, onSaveSectionDuration, learningGoal }: {
   content: BlockContent;
   methods: string[];
   isEditMode?: boolean;
@@ -30,8 +30,10 @@ export function BlockDetails({ content, methods, isEditMode = false, renderText,
   sections?: ActivitySection[];
   /** Called when the user edits a section's time badge in edit mode */
   onSaveSectionDuration?: (sectionIdx: number, v: string) => void;
+  /** Shown at the top of a learning cycle ("Lernziel 2: …"); the timetable shows it in the block row instead */
+  learningGoal?: { text: string; index: number } | null;
 }) {
-  const activityHeading = `Participants Do${methods.length > 0 ? ` · ${methods[0]}` : ""}`;
+  const activityHeading = `Teilnehmende tun${methods.length > 0 ? ` · ${methods[0]}` : ""}`;
   const activityBox = (item: ShownStep, accent: string) => (item.text || isEditMode) && (
     <div>
       <Heading>{activityHeading}</Heading>
@@ -55,10 +57,10 @@ export function BlockDetails({ content, methods, isEditMode = false, renderText,
     case "goals":
       return (
         <div className={`${className} space-y-1.5`}>
-          <Heading>Learning Goals</Heading>
+          <Heading>Lernziele</Heading>
           {list(content.goals, i => (
             <span className="font-mono text-xs font-bold shrink-0 mt-0.5 whitespace-nowrap" style={{ color: "var(--hestia-primary)" }}>
-              Learning Goal {i + 1}
+              Lernziel {i + 1}
             </span>
           ))}
         </div>
@@ -67,7 +69,7 @@ export function BlockDetails({ content, methods, isEditMode = false, renderText,
     case "prompt":
       return (
         <div className={`${className} space-y-1.5`}>
-          <Heading>Participants Do</Heading>
+          <Heading>Teilnehmende tun</Heading>
           <div className="px-3 py-2 rounded-lg text-sm italic leading-relaxed" style={promptStyle("var(--hestia-phase-evaluate)")}>
             {renderText(content.prompt, "w-full")}
           </div>
@@ -80,17 +82,25 @@ export function BlockDetails({ content, methods, isEditMode = false, renderText,
       const activitySectionIdx = sections && sections.length > 1 ? 1 : undefined;
       return (
         <div className={`${className} space-y-3`}>
+          {learningGoal && (
+            <p className="text-sm leading-relaxed">
+              <span className="font-semibold" style={{ color: "var(--hestia-primary)" }}>
+                Lernziel{learningGoal.index > 0 ? ` ${learningGoal.index}` : ""}:
+              </span>{" "}
+              {learningGoal.text}
+            </p>
+          )}
           {content.content.length > 0 && (
             <div>
               <Heading>
-                You Explain
+                Du erklärst
                 {isEditMode && onSaveSectionDuration && explainDuration != null ? (
                   <span className="ml-2 inline-flex items-center gap-0.5">
                     <MinutesInput
                       value={explainDuration}
                       onSave={(v: string) => onSaveSectionDuration(0, v)}
                       className="w-[34px] px-1 text-right text-xs font-mono"
-                      title="Explain section duration (minutes)"
+                      title="Dauer des Erklärteils (Minuten)"
                     />
                     <span className="text-[0.7rem] font-mono opacity-60">m</span>
                   </span>
@@ -111,7 +121,7 @@ export function BlockDetails({ content, methods, isEditMode = false, renderText,
                       value={activityDuration}
                       onSave={(v: string) => onSaveSectionDuration(activitySectionIdx, v)}
                       className="w-[34px] px-1 text-right text-xs font-mono"
-                      title="Activity section duration (minutes)"
+                      title="Dauer der Aktivität (Minuten)"
                     />
                     <span className="text-[0.7rem] font-mono opacity-60">m</span>
                   </span>
@@ -133,7 +143,7 @@ export function BlockDetails({ content, methods, isEditMode = false, renderText,
         <div className={`${className} space-y-3`}>
           {content.takeaways.length > 0 && (
             <div>
-              <Heading>Key Takeaways</Heading>
+              <Heading>Kernaussagen</Heading>
               {list(content.takeaways, () => <span className="shrink-0 mt-0.5" style={{ color: "var(--hestia-primary)" }}>✦</span>)}
             </div>
           )}

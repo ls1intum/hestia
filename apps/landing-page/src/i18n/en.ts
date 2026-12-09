@@ -104,7 +104,7 @@ export const en: Dictionary = {
         description: "We publish our tool and all data, if you agree to it.",
       },
     ],
-    dataConcept: { pre: "Details in the ", link: "data concept" },
+    dataConcept: { pre: "How we handle the material is described in the ", link: "privacy policy" },
     uploadCta: "Upload material",
     uploadNote: "You'll be redirected to our Nextcloud.",
   },

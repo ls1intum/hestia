@@ -40,6 +40,7 @@ public class WorkshopSessionFacade {
     private final FixGoalsGrammarUseCase fixGoalsGrammarUseCase;
     private final GenerateSlideBlockUseCase generateSlideBlockUseCase;
     private final AssemblePptxUseCase assemblePptxUseCase;
+    private final ParseInvitationUseCase parseInvitationUseCase;
     
     private final WorkshopSessionRepository repo;
     private final TeachingPlanRepository plans;
@@ -70,7 +71,8 @@ public class WorkshopSessionFacade {
             UsageGuard usageGuard,
             CourseAccess courseAccess,
             CurrentUser currentUser,
-            CourseApi courseApi) {
+            CourseApi courseApi,
+            ParseInvitationUseCase parseInvitationUseCase) {
         this.generateTimetableUseCase = generateTimetableUseCase;
         this.refineLearningGoalUseCase = refineLearningGoalUseCase;
         this.fixGoalsGrammarUseCase = fixGoalsGrammarUseCase;
@@ -85,6 +87,7 @@ public class WorkshopSessionFacade {
         this.courseAccess = courseAccess;
         this.currentUser = currentUser;
         this.courseApi = courseApi;
+        this.parseInvitationUseCase = parseInvitationUseCase;
     }
 
     /**
@@ -243,6 +246,18 @@ public class WorkshopSessionFacade {
     public List<String> fixGoalsGrammar(List<String> goals) throws Exception {
         usageGuard.checkGoalTexts(goals);
         return usageGuard.runAi(() -> fixGoalsGrammarUseCase.execute(goals));
+    }
+
+    /** Reads a pasted invitation and returns what it states about the session (for the wizard's first step). */
+    public InvitationDetailsDto parseInvitation(ParseInvitationRequestDto request) throws Exception {
+        String text = request == null ? null : request.text();
+        if (text == null || text.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The invitation is empty.");
+        }
+        if (text.length() > 2 * ParseInvitationUseCase.MAX_INVITATION_CHARS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The invitation is too long.");
+        }
+        return usageGuard.runAi(() -> parseInvitationUseCase.execute(text));
     }
 
     public List<Map<String, Object>> generateBlockSlides(ActivityBlockDto block, WorkshopInputDto meta, List<LearningGoalPlanDto> goals) throws Exception {
