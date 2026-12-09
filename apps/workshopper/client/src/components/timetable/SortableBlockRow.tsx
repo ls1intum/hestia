@@ -26,6 +26,7 @@ import { LearningGoalPlan, WorkshopInput } from "@/lib/workshop-generator";
 import { EvaluateMappingPanel } from "./EvaluateMappingPanel";
 import { UnderstandingCheckSteps } from "./UnderstandingCheckSteps";
 import type { BlockGoal } from "@/lib/block-goal";
+import { useI18n } from "@/hooks/use-language";
 
 export function SortableBlockRow({
   block, isExpanded, editing, meta, isRegenerating, selectedActivities,
@@ -65,8 +66,8 @@ export function SortableBlockRow({
   /** Reports the mapping panel's unconfirmed boxes while the block is in edit mode. */
   onPendingMappingsChange?: (mappings: { method: string; lgIds: string[] }[]) => void;
 }) {
-  
-  
+  const { t } = useI18n();
+  const tr = t.timetable.row;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: block.dndId
   });
@@ -106,8 +107,8 @@ export function SortableBlockRow({
             <div className="absolute inset-0 z-20 flex items-center justify-center rounded-[12px] bg-background/70 backdrop-blur-sm">
               <div className="flex flex-col items-center gap-2 text-center px-4">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="font-body font-medium text-sm text-foreground">Die KI überarbeitet diesen Block …</p>
-                <p className="font-body text-xs text-muted-foreground">Das kann bis zu einer Minute dauern.</p>
+                <p className="font-body font-medium text-sm text-foreground">{tr.regenerating}</p>
+                <p className="font-body text-xs text-muted-foreground">{tr.upToAMinute}</p>
               </div>
             </div>
           )}
@@ -125,7 +126,7 @@ export function SortableBlockRow({
                   value={block.duration}
                   onSave={onSaveBlockDuration}
                   className="w-[48px] px-1.5 py-0.5 text-xs font-mono font-bold"
-                  title="Dauer des Blocks (Minuten)"
+                  title={tr.blockDuration}
                 />
               ) : (
               <div
@@ -167,7 +168,7 @@ export function SortableBlockRow({
                 </div>
                 {needsEvaluatePriority && (
                   <span className="ml-2 text-xs font-bold uppercase tracking-wider text-destructive bg-destructive/10 px-2 py-0.5 rounded-full">
-                    Bitte prüfen
+                    {tr.pleaseCheck}
                   </span>
                 )}
               </div>
@@ -188,7 +189,7 @@ export function SortableBlockRow({
                           onPointerDown={e => e.stopPropagation()}
                           style={{ backgroundColor: modeColors.badgeBg, color: modeColors.badgeText }}
                           className="inline-flex items-center gap-1 whitespace-nowrap rounded-full h-5 px-2.5 text-[0.75rem] font-semibold cursor-pointer hover:opacity-80 transition-opacity shrink-0"
-                          title="Klicken, um die Aktivität zu wechseln"
+                          title={tr.switchActivity}
                         >
                           {m} <ChevronDown className="h-2.5 w-2.5 opacity-50" />
                         </div>
@@ -201,7 +202,7 @@ export function SortableBlockRow({
                           onClick={e => { e.stopPropagation(); onDeleteActivity(m); }}
                         >
                           <Trash2 className="h-4 w-4 mr-2" />
-                          Aktivität entfernen
+                          {tr.removeActivity}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -217,12 +218,12 @@ export function SortableBlockRow({
                   {isEditMode && block.phase !== "SUMMARY" && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-primary hover:bg-primary/10 shrink-0" title="Aktivität hinzufügen">
+                        <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-primary hover:bg-primary/10 shrink-0" title={tr.addActivity}>
                           <Plus className="h-3.5 w-3.5" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent onClick={e => e.stopPropagation()} className="w-52">
-                        <ActivityMenuItems selectedActivities={selectedActivities} label={act => `${act} hinzufügen`} onPick={onAddActivity} />
+                        <ActivityMenuItems selectedActivities={selectedActivities} label={tr.addActivityNamed} onPick={onAddActivity} />
                       </DropdownMenuContent>
                     </DropdownMenu>
                   )}
@@ -237,7 +238,7 @@ export function SortableBlockRow({
                     : "text-muted-foreground/40 hover:text-primary hover:bg-primary/10"
                   }`}
                 onClick={e => { e.stopPropagation(); handleToggleEditMode(); }}
-                title={isEditMode ? "Felder schließen (alles ist gespeichert)" : "Alle Felder bearbeiten"}
+                title={isEditMode ? tr.closeFields : tr.editAllFields}
                 aria-pressed={isEditMode}
               >
                 <Pencil className="h-3.5 w-3.5" />
@@ -248,7 +249,7 @@ export function SortableBlockRow({
                 variant="ghost" size="icon"
                 className="h-7 w-7 text-muted-foreground/40 hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0"
                 onClick={e => { e.stopPropagation(); onDeleteBlock(); }}
-                title="Block löschen"
+                title={tr.deleteBlock}
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
@@ -256,7 +257,7 @@ export function SortableBlockRow({
               {/* Expand chevron — rightmost */}
               {phase.expandable ? (
                 <CollapsibleTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                  <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={isExpanded ? tr.collapse : tr.expand}>
                     {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   </Button>
                 </CollapsibleTrigger>
@@ -271,7 +272,7 @@ export function SortableBlockRow({
             <div className="mt-2 ml-[92px] flex items-start gap-1.5 text-xs font-body text-foreground/80" data-testid="block-learning-goal">
               <Target className="h-3.5 w-3.5 mt-0.5 shrink-0 text-primary" />
               <span>
-                <span className="font-semibold text-primary">Lernziel{learningGoal.index > 0 ? ` ${learningGoal.index}` : ""}:</span>{" "}
+                <span className="font-semibold text-primary">{learningGoal.index > 0 ? t.timetable.details.goal(learningGoal.index) : t.timetable.details.goalNoNumber}:</span>{" "}
                 {learningGoal.text}
               </span>
             </div>
@@ -395,20 +396,20 @@ export function SortableBlockRow({
                                       value={parseInt(timeVal || "0", 10)}
                                       onSave={v => onSaveStepTime(sIdx, stIdx, v)}
                                       className="w-[34px] px-1 text-right text-xs font-mono"
-                                      title="Dauer des Schritts (Minuten)"
+                                      title={tr.stepDuration}
                                     />
                                   ) : (
                                     <span className="w-6 text-right text-xs font-mono">{timeVal || "0"}</span>
                                   )}
                                   <span className="text-xs text-muted-foreground font-mono ml-0.5">m</span>
                                 </div>
-                                <span className="text-sm mt-0.5 shrink-0" title="Art der Aktivität">{subEmoji}</span>
+                                <span className="text-sm mt-0.5 shrink-0" title={tr.activityKind}>{subEmoji}</span>
                                 <div className="flex items-center flex-1 min-w-0">
                                   {renderEditable(step, contentText, "flex-1 text-sm text-foreground leading-relaxed py-0.5")}
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0 opacity-80 group-hover:opacity-100 transition-opacity">
                                   {isEditMode && (
-                                    <Button variant="ghost" size="icon" className="h-5 w-5 ml-1 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => onDeleteStep(sIdx, stIdx)}>
+                                    <Button variant="ghost" size="icon" className="h-5 w-5 ml-1 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => onDeleteStep(sIdx, stIdx)} aria-label={tr.deleteStep}>
                                       <Trash2 className="h-3 w-3" />
                                     </Button>
                                   )}
@@ -423,7 +424,7 @@ export function SortableBlockRow({
                   {isEditMode && (
                     <div className="flex items-center gap-3 pl-2 mt-2 group">
                       <Plus className="h-3.5 w-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                      <input placeholder="Schritt hinzufügen (Enter) …" className="flex-1 text-sm bg-transparent border-b border-transparent focus:border-primary/50 focus:outline-none py-0.5 text-foreground/85 placeholder:text-muted-foreground/50 transition-colors"
+                      <input placeholder={tr.addStep} className="flex-1 text-sm bg-transparent border-b border-transparent focus:border-primary/50 focus:outline-none py-0.5 text-foreground/85 placeholder:text-muted-foreground/50 transition-colors"
                         onKeyDown={e => {
                           if (e.key === "Enter" && e.currentTarget.value.trim()) {
                             onAddStep(e.currentTarget.value.trim());
@@ -451,11 +452,12 @@ function ActivityMenuItems({ selectedActivities, onPick, label = act => act }: {
   onPick: (activity: string) => void;
   label?: (activity: string) => string;
 }) {
+  const { t } = useI18n();
   const catalogue = ACTIVITY_GROUPS.flatMap(g => g.activities.map(a => a.name));
   const custom = Array.from(new Set(selectedActivities)).filter(a => !catalogue.includes(a));
   const groups = [
     ...ACTIVITY_GROUPS.map(g => ({ key: g.label, emoji: g.groupEmoji, label: g.label, activities: g.activities.map(a => a.name) })),
-    ...(custom.length > 0 ? [{ key: "other", emoji: "✨", label: "Eigene", activities: custom }] : []),
+    ...(custom.length > 0 ? [{ key: "other", emoji: "✨", label: t.timetable.row.ownActivities, activities: custom }] : []),
   ];
   return (
     <>

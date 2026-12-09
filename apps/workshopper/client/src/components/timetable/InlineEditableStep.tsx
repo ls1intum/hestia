@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useI18n } from "@/hooks/use-language";
 
 /**
  * One text of a block (a step, a prompt, the objective). Double-click turns it into a text field;
@@ -20,6 +21,7 @@ export function InlineEditableStep({
   className?: string;
   style?: React.CSSProperties;
 }) {
+  const { t } = useI18n();
   const [val, setVal] = useState(cleanText);
   const [isEditing, setIsEditing] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -81,8 +83,8 @@ export function InlineEditableStep({
         onBlur={handleBlur}
         onClick={e => e.stopPropagation()}
         onPointerDown={e => e.stopPropagation()}
-        placeholder="Text eingeben …"
-        title="Enter speichert, Shift+Enter neue Zeile, Esc bricht ab"
+        placeholder={t.timetable.inline.enterText}
+        title={t.timetable.inline.enterSavesShiftEnter}
         onKeyDown={e => {
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
@@ -104,10 +106,10 @@ export function InlineEditableStep({
     <div
       className={`cursor-text rounded hover:bg-primary/5 whitespace-pre-wrap ${className || ""}`}
       style={style}
-      title="Doppelklick zum Bearbeiten"
+      title={t.timetable.inline.doubleClickToEdit}
       onDoubleClick={e => { e.stopPropagation(); setIsEditing(true); }}
     >
-      {cleanText || <span className="text-muted-foreground not-italic">Doppelklick zum Ausfüllen</span>}
+      {cleanText || <span className="text-muted-foreground not-italic">{t.timetable.inline.doubleClickToFill}</span>}
     </div>
   );
 }

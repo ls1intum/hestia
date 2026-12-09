@@ -14,6 +14,7 @@ import { blockContent, blockMethods } from "@/lib/block-content";
 import { BlockDetails } from "./timetable/BlockDetails";
 import { UnderstandingCheckSteps } from "./timetable/UnderstandingCheckSteps";
 import { blockLearningGoal } from "@/lib/block-goal";
+import { useI18n } from "@/hooks/use-language";
 
 interface Props {
   session: WorkshopSession;
@@ -31,6 +32,8 @@ const fmtTime = (m: number) => {
 };
 
 export default function WorkshopFinalReview({ session, goals = [], meta, slidesCache, onBack, onDone }: Props) {
+  const { t } = useI18n();
+  const f = t.forms.finalReview;
   const [isExporting, setIsExporting] = useState(false);
 
   const totalDuration = session.blocks.reduce((s, b) => s + (b.duration || 0), 0);
@@ -45,7 +48,7 @@ export default function WorkshopFinalReview({ session, goals = [], meta, slidesC
 
   const downloadDeck = async () => {
     setIsExporting(true);
-    toast({ title: "Folien werden vorbereitet …", description: "Vorhandene Folien werden zusammengefügt, fehlende erzeugt." });
+    toast({ title: f.preparingSlides, description: f.preparingSlidesDescription });
     try {
       const allCachedSlides = session.blocks.flatMap((_, i) => slidesCache[i] ?? []);
       const hasAllCached = session.blocks.every((_, i) => !!slidesCache[i]);
@@ -54,9 +57,9 @@ export default function WorkshopFinalReview({ session, goals = [], meta, slidesC
         ? await assemblePptx(session, meta, allCachedSlides)
         : await exportPptx(session, meta, goals);
       saveAs(blob, downloadName.slides(session.title));
-      toast({ title: "Folien heruntergeladen", description: hasAllCached ? "Aus den vorhandenen Folien zusammengestellt." : "Von der KI erzeugt." });
+      toast({ title: f.slidesDownloaded, description: hasAllCached ? f.fromCached : f.fromAi });
     } catch (e) {
-      if (!handleAuthError(e)) toast({ title: "Download fehlgeschlagen", description: errorMessage(e, "Der Export ist fehlgeschlagen."), variant: "destructive" });
+      if (!handleAuthError(e)) toast({ title: f.downloadFailed, description: errorMessage(e, f.exportFailed), variant: "destructive" });
     } finally {
       setIsExporting(false);
     }
@@ -64,12 +67,12 @@ export default function WorkshopFinalReview({ session, goals = [], meta, slidesC
 
   const downloadPdf = async () => {
     setIsExporting(true);
-    toast({ title: "PDF wird erstellt …" });
+    toast({ title: f.creatingPdf });
     try {
       saveAs(await exportPdf(session, meta, goals), downloadName.timetable(session.title));
-      toast({ title: "PDF heruntergeladen" });
+      toast({ title: f.pdfDownloaded });
     } catch (e) {
-      if (!handleAuthError(e)) toast({ title: "Download fehlgeschlagen", description: errorMessage(e, "Der Export ist fehlgeschlagen."), variant: "destructive" });
+      if (!handleAuthError(e)) toast({ title: f.downloadFailed, description: errorMessage(e, f.exportFailed), variant: "destructive" });
     } finally {
       setIsExporting(false);
     }
@@ -81,16 +84,16 @@ export default function WorkshopFinalReview({ session, goals = [], meta, slidesC
         {/* Header Block */}
         <div className="p-6 pb-2">
           <div className="font-display font-bold text-3xl mb-2 flex items-center justify-between gap-4">
-            <span>{session.title || "Sitzungsplan"}</span>
+            <span>{session.title || f.sessionPlan}</span>
           </div>
           <div className="flex items-center gap-x-6 gap-y-2 flex-wrap text-sm text-muted-foreground font-body">
-            <span className="flex items-center gap-1.5 font-medium"><Clock className="h-4 w-4 text-primary/60" /> {meta.duration || totalDuration} min</span>
-            <span className="flex items-center gap-1.5 font-medium"><Users className="h-4 w-4 text-primary/60" /> {meta.participants} Teilnehmende{session.studentBackground ? `, ${session.studentBackground}` : ""}</span>
+            <span className="flex items-center gap-1.5 font-medium"><Clock className="h-4 w-4 text-primary/60" /> {f.minutes(meta.duration || totalDuration)}</span>
+            <span className="flex items-center gap-1.5 font-medium"><Users className="h-4 w-4 text-primary/60" /> {f.participants(meta.participants)}{session.studentBackground ? `, ${session.studentBackground}` : ""}</span>
           </div>
 
           <div className="mt-5 space-y-4">
             <div>
-              <h3 className="font-body font-semibold flex items-center gap-2 mb-1"><Target className="h-4 w-4 text-primary" /> Lernziele</h3>
+              <h3 className="font-body font-semibold flex items-center gap-2 mb-1"><Target className="h-4 w-4 text-primary" /> {f.goals}</h3>
               <ul className="text-sm font-body text-foreground/80 flex flex-col gap-1.5 list-none">
                 {goals?.map((g, idx) => (
                   <li key={idx} className="flex items-start gap-1.5">
@@ -283,22 +286,22 @@ export default function WorkshopFinalReview({ session, goals = [], meta, slidesC
             onClick={onBack}
             className="gap-2 font-body shrink-0 bg-transparent border-[1.5px] border-primary text-primary hover:bg-primary/5 transition-all duration-150"
           >
-            <ArrowLeft className="h-4 w-4" /> Zurück
+            <ArrowLeft className="h-4 w-4" /> {t.common.back}
           </Button>
 
           <div className="flex items-center gap-2 flex-wrap justify-end">
             <Button size="sm" variant="outline" onClick={downloadPdf} disabled={isExporting} className="gap-2 transition-all duration-150">
-              <Download className="h-3.5 w-3.5" /> Ablauf als PDF
+              <Download className="h-3.5 w-3.5" /> {f.pdf}
             </Button>
             <Button size="sm" variant="outline" onClick={downloadDeck} disabled={isExporting} className="gap-2 transition-all duration-150">
-              <Download className="h-3.5 w-3.5" /> Folien als PPTX
+              <Download className="h-3.5 w-3.5" /> {f.pptx}
             </Button>
             <Button
               size="sm"
               onClick={onDone}
               className="gap-2 shadow-md hover:shadow-lg bg-primary text-primary-foreground font-semibold shrink-0 rounded-lg transition-all duration-150"
             >
-              <CheckCircle2 className="h-3.5 w-3.5" /> Abschließen
+              <CheckCircle2 className="h-3.5 w-3.5" /> {f.finish}
             </Button>
           </div>
         </div>

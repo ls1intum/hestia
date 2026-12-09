@@ -6,6 +6,7 @@ import { TemplateInfo } from "@/lib/workshop-generator";
 import { uploadCourseTemplate, deleteCourseTemplate } from "@/lib/api";
 import { toast } from "@/hooks/use-toast";
 import { TemplateUploadBox } from "./TemplateUploadBox";
+import { useI18n } from "@/hooks/use-language";
 
 interface Props {
   /** The saved course; null until step 1 has been saved */
@@ -20,6 +21,8 @@ interface Props {
 /** Last step of creating or editing a course: its slide template, used by all of its sessions. */
 export default function CourseTemplateStep({ courseId, template, onTemplateChange, onBack, onFinish, isLoading = false }: Props) {
   const [busy, setBusy] = useState(false);
+  const { t: tr } = useI18n();
+  const t = tr.dashboard.courseTemplate;
 
   const upload = async (file: File) => {
     if (!courseId) return;
@@ -27,9 +30,9 @@ export default function CourseTemplateStep({ courseId, template, onTemplateChang
     try {
       await uploadCourseTemplate(courseId, file);
       onTemplateChange({ source: "COURSE", name: file.name });
-      toast({ title: "Kursvorlage gespeichert", description: "Alle Sitzungen dieses Kurses nutzen sie." });
+      toast({ title: t.saved, description: t.savedText });
     } catch (err) {
-      toast({ title: "Hochladen fehlgeschlagen", description: err instanceof Error ? err.message : "Fehler", variant: "destructive" });
+      toast({ title: t.uploadFailed, description: err instanceof Error ? err.message : tr.common.error, variant: "destructive" });
     } finally {
       setBusy(false);
     }
@@ -41,9 +44,9 @@ export default function CourseTemplateStep({ courseId, template, onTemplateChang
     try {
       await deleteCourseTemplate(courseId);
       onTemplateChange(null);
-      toast({ title: "Kursvorlage entfernt", description: "Die Sitzungen dieses Kurses nutzen jetzt das Standarddesign." });
+      toast({ title: t.removed, description: t.removedText });
     } catch {
-      toast({ title: "Vorlage konnte nicht entfernt werden", variant: "destructive" });
+      toast({ title: t.removeFailed, variant: "destructive" });
     } finally {
       setBusy(false);
     }
@@ -53,27 +56,27 @@ export default function CourseTemplateStep({ courseId, template, onTemplateChang
     <div className="space-y-2">
       <Card className="border-border/60 shadow-lg">
         <CardHeader>
-          <CardTitle className="font-display text-3xl">Folienvorlage (optional)</CardTitle>
+          <CardTitle className="font-display text-3xl">{t.title}</CardTitle>
           <CardDescription>
-            Lade die PowerPoint-Vorlage (.pptx) deiner Hochschule hoch: Titelfolie, Logo und Fußzeile werden für die erzeugten Folien übernommen.
+            {t.description}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="w-[220px]">
             <TemplateUploadBox
-              fileName={template ? template.name || "Kursvorlage" : null}
-              caption="Zum Ersetzen klicken"
+              fileName={template ? template.name || t.courseTemplate : null}
+              caption={t.replace}
               isBusy={busy}
               onUpload={courseId ? upload : undefined}
               onRemove={remove}
-              removeTitle="Kursvorlage entfernen"
-              note={courseId ? undefined : "Verfügbar, sobald der Kurs gespeichert ist."}
+              removeTitle={t.removeTitle}
+              note={courseId ? undefined : t.availableLater}
             />
           </div>
 
           <div className="flex justify-between pt-2">
             <Button type="button" variant="outline" onClick={onBack} disabled={isLoading || busy} className="gap-2 font-body">
-              <ArrowLeft className="h-4 w-4" /> Zurück
+              <ArrowLeft className="h-4 w-4" /> {tr.common.back}
             </Button>
             <Button
               type="button"
@@ -82,7 +85,7 @@ export default function CourseTemplateStep({ courseId, template, onTemplateChang
               disabled={isLoading || busy}
               className="px-10 font-body font-semibold text-base gap-2"
             >
-              {isLoading ? <><Loader2 className="h-5 w-5 animate-spin" /> Speichere…</> : <>Kurs speichern <Check className="h-4 w-4" /></>}
+              {isLoading ? <><Loader2 className="h-5 w-5 animate-spin" /> {t.saving}</> : <>{t.save} <Check className="h-4 w-4" /></>}
             </Button>
           </div>
         </CardContent>

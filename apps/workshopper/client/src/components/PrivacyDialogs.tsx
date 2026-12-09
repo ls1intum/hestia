@@ -18,6 +18,8 @@ import {
   type InactivityNotice,
   type UploadConfirmation,
 } from "@/lib/api";
+import { getT } from "@/i18n";
+import { useI18n } from "@/hooks/use-language";
 
 /** The notice's paragraphs; **bold** is the only Markdown it uses. */
 function NoticeText({ text }: { text: string }) {
@@ -40,6 +42,8 @@ function NoticeText({ text }: { text: string }) {
  * confirmation is recorded and the upload is repeated. "Abbrechen" leaves everything as it was.
  */
 export function UploadConfirmationDialog() {
+  const { t: tr } = useI18n();
+  const t = tr.dashboard.privacy;
   const [notice, setNotice] = useState<UploadConfirmation | null>(null);
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -80,7 +84,7 @@ export function UploadConfirmationDialog() {
       finish(true);
     } catch {
       setBusy(false);
-      setError("Die Bestätigung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.");
+      setError(getT().dashboard.privacy.saveFailed);
     }
   };
 
@@ -88,9 +92,9 @@ export function UploadConfirmationDialog() {
     <AlertDialog open={notice !== null} onOpenChange={(open) => !open && !busy && finish(false)}>
       <AlertDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
         <AlertDialogHeader>
-          <AlertDialogTitle>Keine personenbezogenen Daten hochladen</AlertDialogTitle>
+          <AlertDialogTitle>{t.uploadTitle}</AlertDialogTitle>
           <AlertDialogDescription className="sr-only">
-            Bestätigung vor dem ersten Upload, dass er keine personenbezogenen Daten Dritter enthält.
+            {t.uploadDescription}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {notice && <NoticeText text={notice.text} />}
@@ -108,7 +112,7 @@ export function UploadConfirmationDialog() {
         )}
         {error && <p className="text-sm text-destructive">{error}</p>}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>Abbrechen</AlertDialogCancel>
+          <AlertDialogCancel disabled={busy}>{tr.common.cancel}</AlertDialogCancel>
           <AlertDialogAction
             disabled={busy || !checked}
             onClick={(e) => {
@@ -116,7 +120,7 @@ export function UploadConfirmationDialog() {
               void confirm();
             }}
           >
-            Bestätigen und hochladen
+            {t.confirmUpload}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -124,13 +128,15 @@ export function UploadConfirmationDialog() {
   );
 }
 
-const date = (iso: string) => new Date(iso).toLocaleDateString("de-DE");
+const date = (iso: string) => new Date(iso).toLocaleDateString(getT().dashboard.dateLocale);
 
 /**
  * After a login: if the account was warned for inactivity while the user was away, says so once.
  * The login itself has already reset the deletion period.
  */
 export function InactivityNoticeDialog() {
+  const { t: tr } = useI18n();
+  const t = tr.dashboard.privacy;
   const [notice, setNotice] = useState<InactivityNotice | null>(null);
 
   useEffect(() => {
@@ -148,17 +154,13 @@ export function InactivityNoticeDialog() {
     <AlertDialog open={notice !== null} onOpenChange={(open) => !open && close()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Willkommen zurück</AlertDialogTitle>
+          <AlertDialogTitle>{t.welcomeBack}</AlertDialogTitle>
           <AlertDialogDescription>
-            {notice &&
-              `Sie hatten sich seit dem ${date(notice.lastSeenAt)} nicht mehr angemeldet. ` +
-                `Am ${date(notice.warnedAt)} haben wir Ihr Konto zur Löschung vorgemerkt, weil Konten nach ` +
-                `${notice.deleteAfterDays} Tagen ohne Anmeldung mit ihren Inhalten gelöscht werden. ` +
-                "Mit dieser Anmeldung beginnt die Frist neu; Ihr Konto und Ihre Inhalte bleiben erhalten."}
+            {notice && t.inactivity(date(notice.lastSeenAt), date(notice.warnedAt), notice.deleteAfterDays)}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogAction onClick={close}>Verstanden</AlertDialogAction>
+          <AlertDialogAction onClick={close}>{t.understood}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

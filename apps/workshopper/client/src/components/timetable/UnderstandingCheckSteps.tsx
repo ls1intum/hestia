@@ -1,5 +1,6 @@
 import React from "react";
 import { MODE_COLORS } from "@/lib/constants";
+import { useI18n } from "@/hooks/use-language";
 
 interface UnderstandingCheckStepsProps {
   allSteps: string[];
@@ -26,8 +27,6 @@ function parseEvaluateStep(s: string) {
   };
 }
 
-const formatGoalLabel = (nums: number[]) =>
-  nums.length === 1 ? `Lernziel ${nums[0]}` : `Lernziele ${nums.slice(0, -1).join(", ")} & ${nums[nums.length - 1]}`;
 
 /**
  * The Check Understanding block in view mode (timetable and Final Review): one card per goal, or per
@@ -35,6 +34,8 @@ const formatGoalLabel = (nums: number[]) =>
  * EvaluateMappingPanel instead, where activities are changed.
  */
 export function UnderstandingCheckSteps({ allSteps, renderEditable, mappings, goalIds }: UnderstandingCheckStepsProps) {
+  const { t } = useI18n();
+  const tc = t.timetable.check;
   const groups = (mappings || [])
     .map(m => ({
       method: m.method,
@@ -55,14 +56,14 @@ export function UnderstandingCheckSteps({ allSteps, renderEditable, mappings, go
     return (
       <div className="pl-4 space-y-2">
         <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-2">
-          Verständnischeck
+          {tc.title}
         </p>
         {groups.map((g, gi) => (
           <div key={gi} className="rounded-lg text-sm overflow-hidden"
             style={{ border: '1px solid color-mix(in srgb, var(--hestia-text) 10%, transparent)', borderLeft: '2px solid var(--hestia-phase-evaluate)' }}>
             <div className="px-3 py-1.5 flex items-center gap-2" style={{ backgroundColor: 'color-mix(in srgb, var(--hestia-surface) 50%, transparent)' }}>
               <span className="font-mono text-xs font-bold shrink-0 uppercase tracking-widest opacity-70" style={{ color: 'var(--hestia-phase-evaluate)' }}>
-                {formatGoalLabel(g.nums)}
+                {tc.goalsLabel(g.nums)}
               </span>
               <span className="inline-flex items-center whitespace-nowrap rounded-full h-5 px-2.5 text-[0.75rem] font-semibold shrink-0"
                 style={{ backgroundColor: MODE_COLORS['evaluate'].badgeBg, color: MODE_COLORS['evaluate'].badgeText }}>
@@ -75,7 +76,7 @@ export function UnderstandingCheckSteps({ allSteps, renderEditable, mappings, go
                   {renderEditable(p.raw, p.question, "leading-relaxed w-full")}
                 </div>
               )) : (
-                <span className="text-muted-foreground not-italic text-xs">Für diese Aktivität gibt es noch keine Frage.</span>
+                <span className="text-muted-foreground not-italic text-xs">{tc.noQuestion}</span>
               )}
             </div>
           </div>
@@ -93,7 +94,7 @@ export function UnderstandingCheckSteps({ allSteps, renderEditable, mappings, go
   return (
     <div className="pl-4 space-y-2">
       <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-2">
-        Understanding Check
+        {tc.title}
       </p>
       {allSteps.map((s, i) => {
         const { lgNum, isCombined, activity, question } = parseEvaluateStep(s);
@@ -104,7 +105,7 @@ export function UnderstandingCheckSteps({ allSteps, renderEditable, mappings, go
             {(lgNum || isCombined) && (
               <div className="px-3 py-1.5 flex items-center gap-2" style={{ backgroundColor: 'color-mix(in srgb, var(--hestia-surface) 50%, transparent)' }}>
                 <span className="font-mono text-xs font-bold shrink-0 uppercase tracking-widest opacity-70" style={{ color: 'var(--hestia-phase-evaluate)' }}>
-                  {isCombined ? "Mehrere Lernziele" : `Lernziel ${lgNum}`}
+                  {isCombined ? tc.severalGoals : tc.goalLabel(lgNum ?? "")}
                 </span>
                 {activity && (
                   <span className="inline-flex items-center whitespace-nowrap rounded-full h-5 px-2.5 text-[0.75rem] font-semibold shrink-0"

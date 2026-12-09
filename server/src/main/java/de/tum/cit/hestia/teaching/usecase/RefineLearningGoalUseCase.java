@@ -32,6 +32,9 @@ public class RefineLearningGoalUseCase {
                     + "\n\nIf the learning goal text above is a broad 'Terminal Competency' that combines many concepts, use these sub-skills as a strong hint for how to split it into distinct, actionable Workshop goals. You can combine closely related sub-skills into a single goal, or elevate major sub-skills into their own goals.";
         }
 
-        return llmService.refineGoal(request, sessionType, background, subSkillsContext);
+        // The client's UI language ("de"/"en"), optional
+        Object language = ctx.get("language");
+        return llmService.refineGoal(request, sessionType, background, subSkillsContext,
+                language == null ? null : language.toString());
     }
 }

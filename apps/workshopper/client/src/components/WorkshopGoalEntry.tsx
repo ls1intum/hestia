@@ -18,6 +18,8 @@ import { CoreGoalPicker } from "./CoreGoalPicker";
 import { GoalBulkImport } from "./GoalBulkImport";
 import { fixGrammarOfOwnGoals, isCoreGoalId } from "@/lib/core-goals";
 import { createLimiter } from "@/lib/task-queue";
+import { useI18n } from "@/hooks/use-language";
+import { getT } from "@/i18n";
 
 // ── Types ─────────────────────────────────────────────────────────────
 interface GoalDraft {
@@ -59,15 +61,16 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const isTransient = (e: unknown) =>
   e instanceof TypeError || (e instanceof ApiError && (e.status === 429 || e.status >= 500));
 
-/** A short German reason for a failed check. */
+/** A short reason for a failed check, in the UI language. */
 function checkErrorText(e: unknown): string {
+  const f = getT().forms.goals;
   if (e instanceof ApiError) {
-    if (e.status === 429) return "Die KI ist gerade ausgelastet.";
-    if (e.status === 400) return errorMessage(e, "Das Lernziel konnte nicht geprüft werden.");
-    if (e.status >= 500) return "Die KI hat nicht rechtzeitig geantwortet.";
+    if (e.status === 429) return f.checkErrorBusy;
+    if (e.status === 400) return errorMessage(e, f.checkErrorFailed);
+    if (e.status >= 500) return f.checkErrorTimeout;
   }
-  if (e instanceof TypeError) return "Keine Verbindung zum Server.";
-  return "Das Lernziel konnte nicht geprüft werden.";
+  if (e instanceof TypeError) return f.checkErrorOffline;
+  return f.checkErrorFailed;
 }
 
 interface Props {
@@ -102,6 +105,8 @@ const goalsKey = (goals: { id: string; text: string }[]) =>
 
 // ── Main component ────────────────────────────────────────────────────
 export default function WorkshopGoalEntry({ initialInput, courseId = null, onBack, onContinue, isLoading, initialGoals, keptGoals, onKeepDraft, registerLeaveGuard }: Props) {
+  const { t } = useI18n();
+  const f = t.forms.goals;
   const goalsFromSession = (): GoalDraft[] => {
     if (initialGoals && initialGoals.length > 0) {
       return initialGoals.map((g) => ({
@@ -218,7 +223,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
     const g = goalsRef.current.find(x => x.id === id);
     if (!g || g.checking || g.queued) return;
     if (g.text.trim().length < MIN_CHECK_LENGTH) {
-      if (!silent) toast({ title: "Lernziel zu kurz", description: "Schreib etwas mehr, bevor du es prüfen lässt." });
+      if (!silent) toast({ title: getT().forms.goals.tooShortTitle, description: getT().forms.goals.tooShortDescription });
       return;
     }
     updateGoal(id, { queued: true, checkError: undefined });
@@ -282,7 +287,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
 
   const addGoal = () => {
     if (goals.length >= MAX_GOALS) {
-      toast({ title: "Zu viele Lernziele", description: `Eine Sitzung kann höchstens ${MAX_GOALS} Lernziele haben.` });
+      toast({ title: f.tooManyTitle, description: f.tooManyDescription(MAX_GOALS) });
       return;
     }
     const newId = `g${Date.now()}`;
@@ -306,7 +311,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
     const room = MAX_GOALS - filledCount;
     const added = fresh.slice(0, Math.max(0, room));
     if (added.length === 0) {
-      toast({ title: "Keine neuen Lernziele", description: fresh.length === 0 ? "Alle Lernziele stehen schon in der Liste." : `Eine Sitzung kann höchstens ${MAX_GOALS} Lernziele haben.` });
+      toast({ title: f.noNewTitle, description: fresh.length === 0 ? f.allListed : f.tooManyDescription(MAX_GOALS) });
       return;
     }
     const stamp = Date.now();
@@ -317,7 +322,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
     if (check) pendingChecks.current.push(...drafts.map(d => d.id));
     if (added.length < texts.length) {
       const skipped = texts.length - added.length;
-      toast({ title: `${added.length} Lernziele hinzugefügt`, description: `${skipped} übersprungen (doppelt oder über dem Limit von ${MAX_GOALS}).` });
+      toast({ title: f.addedTitle(added.length), description: f.skipped(skipped, MAX_GOALS) });
     }
   };
 
@@ -349,7 +354,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
     if (validGoals.length === 0) return;
     // Splitting goals or picking goals from the course can go past the limit
     if (validGoals.length > MAX_GOALS) {
-      toast({ title: "Zu viele Lernziele", description: `Eine Sitzung kann höchstens ${MAX_GOALS} Lernziele haben; bitte entferne ${validGoals.length - MAX_GOALS}.`, variant: "destructive" });
+      toast({ title: f.tooManyTitle, description: f.tooManyRemove(MAX_GOALS, validGoals.length - MAX_GOALS), variant: "destructive" });
       return;
     }
 
@@ -402,10 +407,10 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
       updateGoal(g.id, { review: undefined, reviewLinkId: undefined, reviewGoalVersion: undefined });
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        toast({ title: "Das Lernziel hat sich wieder geändert", description: "Öffne die Sitzung neu, um den aktuellen Wortlaut zu sehen, und prüf es dann erneut." });
+        toast({ title: f.changedAgainTitle, description: f.changedAgainDescription });
         return;
       }
-      toast({ title: "Bestätigen fehlgeschlagen", description: errorMessage(err, "Bitte versuch es noch einmal."), variant: "destructive" });
+      toast({ title: f.confirmFailed, description: errorMessage(err, f.tryAgain), variant: "destructive" });
     }
   };
 
@@ -415,10 +420,10 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
         <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-body">
           <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
           <span className="flex-1 text-amber-800 dark:text-amber-300">
-            <span className="font-semibold">Prüfen</span> – {g.review === "GOAL_REMOVED" ? "dieses Lernziel wurde entfernt" : "dieses Lernziel wurde geändert, nachdem die Sitzung geplant wurde"}
+            <span className="font-semibold">{f.review}</span> – {g.review === "GOAL_REMOVED" ? f.reviewRemoved : f.reviewChanged}
           </span>
           <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={() => confirmGoalReview(g)}>
-            Geprüft
+            {f.reviewed}
           </Button>
         </div>
       )}
@@ -427,7 +432,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
         <div className="flex-1 relative">
           <Textarea
             id={`textarea-${g.id}`}
-            placeholder="z.B. logistische Regression auf Klassifikationsprobleme anwenden…"
+            placeholder={f.goalPlaceholder}
             value={g.text}
             onChange={(e) => handleTextChange(g.id, e.target.value)}
             maxLength={MAX_GOAL_LENGTH}
@@ -443,7 +448,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
           />
           {(g.checking || g.queued) && (
             <div className="absolute bottom-2 right-2 flex items-center gap-1 text-xs text-muted-foreground bg-background/80 rounded px-1">
-              <Loader2 className={`h-3 w-3 ${g.checking ? "animate-spin" : ""}`} /> {g.checking ? "prüft…" : "wartet…"}
+              <Loader2 className={`h-3 w-3 ${g.checking ? "animate-spin" : ""}`} /> {g.checking ? f.checking : f.waiting}
             </div>
           )}
         </div>
@@ -455,10 +460,10 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
             onClick={() => queueCheck(g.id)}
             className="h-7 px-2.5 text-xs text-primary hover:text-primary hover:bg-primary/10 border-primary/20 gap-1.5"
             disabled={g.checking || g.queued || isLoading}
-            title="Mit KI prüfen"
+            title={f.checkWithAi}
           >
             <Sparkles className="h-3 w-3" />
-            Mit KI prüfen
+            {f.checkWithAi}
           </Button>
           <Button
             type="button"
@@ -469,7 +474,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
             disabled={isLoading}
           >
             <Trash2 className="h-3 w-3" />
-            Entfernen
+            {f.remove}
           </Button>
         </div>
       </div>
@@ -477,9 +482,9 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
       {g.checkError && !g.checking && !g.queued && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs flex items-center gap-2">
           <AlertCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
-          <p className="flex-1 text-destructive font-body">Prüfung fehlgeschlagen: {g.checkError}</p>
+          <p className="flex-1 text-destructive font-body">{f.checkFailed(g.checkError)}</p>
           <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-xs gap-1" onClick={() => queueCheck(g.id)} disabled={isLoading}>
-            <RotateCcw className="h-3 w-3" /> Erneut prüfen
+            <RotateCcw className="h-3 w-3" /> {f.checkAgain}
           </Button>
         </div>
       )}
@@ -488,7 +493,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
         <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/5 px-3 py-2.5 text-sm flex items-center gap-2">
           <Check className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
           <p className="text-xs text-emerald-700 dark:text-emerald-400 leading-relaxed">
-            Passt! Die KI hat an diesem Lernziel nichts gefunden.
+            {f.looksGood}
           </p>
         </div>
       )}
@@ -506,7 +511,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
                 ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
                 : "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
               }`}>
-              {s.type === "split" ? "Aufteilen" : "Präzisieren"}
+              {s.type === "split" ? f.split : f.refine}
             </span>
           </div>
           <div className="flex items-start gap-1.5">
@@ -518,7 +523,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
           </div>
           {s.values.map((v, vi) => (
             <p key={vi} className="text-xs font-medium text-foreground ml-5 italic">
-              {s.type === "split" ? `Ziel ${vi + 1}: ` : "→ "}
+              {s.type === "split" ? f.splitGoal(vi + 1) : "→ "}
               {v}
             </p>
           ))}
@@ -529,7 +534,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
               className="h-6 text-xs gap-1 border-green-500/30 text-green-700 hover:bg-green-500/10"
               onClick={() => acceptSuggestion(g.id, s)}
             >
-              <Check className="h-3 w-3" /> Übernehmen
+              <Check className="h-3 w-3" /> {f.accept}
             </Button>
             <Button
               size="sm"
@@ -537,7 +542,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
               className="h-6 text-xs gap-1 text-muted-foreground"
               onClick={() => dismissSuggestion(g.id, sIdx)}
             >
-              <X className="h-3 w-3" /> Verwerfen
+              <X className="h-3 w-3" /> {f.dismiss}
             </Button>
           </div>
         </div>
@@ -551,10 +556,10 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
         <CardHeader className="py-4">
           <CardTitle className="font-display text-3xl flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />
-            Lernziele eingeben
+            {f.title}
           </CardTitle>
           <CardDescription className="font-body text-sm">
-            Was sollen die Teilnehmenden nach dieser Sitzung können?
+            {f.description}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -562,17 +567,16 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
             <div className="p-3 rounded-lg border border-primary/30 bg-primary/5 text-sm font-body flex gap-3 items-start">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-primary" />
               <div className="flex-1">
-                Diese Lernziele enthalten Änderungen, die du als Entwurf behalten hast. Sie sind noch nicht
-                übernommen: „Weiter“ übernimmt sie und erstellt einen neuen Ablaufplan.
+                {f.keptDraft}
               </div>
               <Button variant="outline" size="sm" className="shrink-0" onClick={discardKeptDraft}>
-                Entwurf verwerfen
+                {f.discardDraft}
               </Button>
             </div>
           )}
 
           <div>
-            <h3 className="font-display font-semibold text-foreground text-lg mb-4">Option A: Aus den Lernzielen des Kurses wählen</h3>
+            <h3 className="font-display font-semibold text-foreground text-lg mb-4">{f.optionA}</h3>
             <CoreGoalPicker
               courseId={courseId}
               takenIds={coreDrafts.map(g => g.id)}
@@ -589,7 +593,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
 
           <div className="pt-4 border-t border-border/40">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <h3 className="font-display font-semibold text-foreground text-lg">Option B: Selbst eingeben</h3>
+              <h3 className="font-display font-semibold text-foreground text-lg">{f.optionB}</h3>
               {(uncheckedIds.length > 1 || checksRunning > 0) && (
                 <Button
                   type="button"
@@ -600,13 +604,13 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
                   className="h-7 gap-1.5 text-xs text-primary border-primary/20"
                 >
                   {checksRunning > 0
-                    ? <><Loader2 className="h-3 w-3 animate-spin" /> {checksRunning} in Prüfung</>
-                    : <><Sparkles className="h-3 w-3" /> Alle prüfen ({uncheckedIds.length})</>}
+                    ? <><Loader2 className="h-3 w-3 animate-spin" /> {f.checksRunning(checksRunning)}</>
+                    : <><Sparkles className="h-3 w-3" /> {f.checkAll(uncheckedIds.length)}</>}
                 </Button>
               )}
             </div>
             <h4 className="font-body text-md font-medium text-foreground mb-3">
-              Die Teilnehmenden können…
+              {f.participantsCan}
             </h4>
             <div className="space-y-4">
               {newDrafts.map(renderGoal)}
@@ -621,7 +625,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
               className="gap-2 w-full border-dashed"
               disabled={isLoading || goals.length >= MAX_GOALS}
             >
-              <Plus className="h-4 w-4" /> Weiteres Lernziel hinzufügen
+              <Plus className="h-4 w-4" /> {f.addGoal}
             </Button>
             <GoalBulkImport onAdd={handleBulkAdd} remaining={MAX_GOALS - filledCount} disabled={isLoading} />
           </div>
@@ -630,7 +634,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
             <div className="mt-4 p-3 rounded-lg border border-yellow-500/30 bg-yellow-500/10 text-yellow-700 text-sm font-medium flex gap-3 items-center">
               <Sparkles className="h-4 w-4 shrink-0 text-yellow-600" />
               <div>
-                Du hast {filledCount} Lernziele. Wir empfehlen höchstens 5 pro Sitzung, damit sie fokussiert bleibt.
+                {f.tooManyHint(filledCount)}
               </div>
             </div>
           )}
@@ -645,13 +649,13 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
             onClick={() => confirmLeave(onBack)}
             className="gap-2 font-body shrink-0 bg-transparent border-[1.5px] border-primary text-primary hover:bg-primary/5 transition-all duration-150"
           >
-            <ArrowLeft className="h-4 w-4" /> Zurück
+            <ArrowLeft className="h-4 w-4" /> {t.common.back}
           </Button>
           <Button onClick={handleContinue} disabled={!canContinue || isFixingGrammar} size="sm" className="px-6 gap-2 shadow-md hover:shadow-lg bg-primary text-primary-foreground font-semibold shrink-0 rounded-lg transition-all duration-150">
             {isFixingGrammar ? (
-              <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Wird übernommen…</>
+              <><Loader2 className="h-3.5 w-3.5 animate-spin" /> {f.applying}</>
             ) : (
-              <>Weiter <ArrowRight className="h-3.5 w-3.5" /></>
+              <>{t.common.next} <ArrowRight className="h-3.5 w-3.5" /></>
             )}
           </Button>
         </div>
@@ -659,14 +663,13 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
       <AlertDialog open={leaveDialog !== null} onOpenChange={(open) => { if (!open) setLeaveDialog(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Deine Änderungen an den Lernzielen sind nicht übernommen</AlertDialogTitle>
+            <AlertDialogTitle>{f.leaveTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              „Weiter“ übernimmt sie und erstellt einen neuen Ablaufplan. Du kannst sie als Entwurf für später
-              behalten (der aktuelle Ablaufplan bleibt, wie er ist) oder verwerfen.
+              {f.leaveDescription}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setLeaveDialog(null)}>Bleiben</AlertDialogCancel>
+            <AlertDialogCancel onClick={() => setLeaveDialog(null)}>{f.stay}</AlertDialogCancel>
             <Button
               variant="outline"
               className="text-destructive hover:text-destructive"
@@ -676,7 +679,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
                 proceed?.();
               }}
             >
-              Änderungen verwerfen
+              {f.discardChanges}
             </Button>
             <Button
               onClick={() => {
@@ -688,7 +691,7 @@ export default function WorkshopGoalEntry({ initialInput, courseId = null, onBac
                 proceed?.();
               }}
             >
-              Als Entwurf behalten
+              {f.keepDraft}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

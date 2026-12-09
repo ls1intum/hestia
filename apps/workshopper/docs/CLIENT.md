@@ -87,6 +87,10 @@ There is no external store. `useWizardState.ts` holds the wizard's state in Reac
 
 **Quick start (dashboard):** "Neuer Kurs", "Sitzung hinzufügen" and "Neue Sitzung" only ask for names (`QuickCreateDialog`). `quickCreateSession` saves the course (if new) and the session, then opens the session at Review when its course has settings, otherwise at Setup. Course settings stay editable from the course menu.
 
+## Languages
+
+The client is available in German (default) and English. All UI texts live in `src/i18n/`: `de.ts` is the source of the shape, `en.ts` is typed as `Dictionary` so a missing key fails the type check, and each part of the client keeps its texts in `sections/` (`common`, `app`, `dashboard`, `forms`, `timetable`), German and English side by side. Components read them with `useI18n()` (`hooks/use-language.tsx`); code outside components (labels in `lib/`, toasts in hooks) calls `getT()` at use time. The DE/EN switch sits next to the dark-mode toggle and stores the choice under the landing page's key `hestia-language`. Stored or parsed values (activity names, step ids, section titles and step prefixes the AI output is parsed by) stay as they are; only what is shown is translated. Generation requests send the UI language (`meta.language`, `context.language` for the goal check), so generated text follows it.
+
 ## UI Library
 * **Tailwind CSS:** layout and styling; the colour tokens are CSS variables (`--hestia-*`) in `index.css`.
 * **shadcn/ui:** accessible primitives (dialogs, dropdowns, tooltips, …) in `components/ui`.

@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useI18n } from "@/hooks/use-language";
 
 const DOT_WINDOW = 15;
 
@@ -15,6 +16,8 @@ export function SlideNavigation({ current, total, onChange }: {
   total: number;
   onChange: (index: number) => void;
 }) {
+  const { t } = useI18n();
+  const tn = t.timetable.navigation;
   let start = Math.max(0, current - Math.floor(DOT_WINDOW / 2));
   const end = Math.min(total, start + DOT_WINDOW);
   start = Math.max(0, end - DOT_WINDOW);
@@ -24,7 +27,7 @@ export function SlideNavigation({ current, total, onChange }: {
     <div className="h-12 shrink-0 flex items-center justify-between px-6 z-10"
       style={{ background: "var(--hestia-surface)", borderTop: "1px solid var(--hestia-border)" }}>
       <button onClick={() => onChange(Math.max(0, current - 1))} disabled={current === 0}
-        className={arrowClass} style={arrowStyle} {...hover(current > 0)}>
+        className={arrowClass} style={arrowStyle} {...hover(current > 0)} aria-label={tn.previous}>
         <ChevronLeft className="h-4 w-4" />
       </button>
 
@@ -33,6 +36,8 @@ export function SlideNavigation({ current, total, onChange }: {
           <button
             key={idx}
             onClick={() => onChange(idx)}
+            aria-label={tn.slide(idx + 1)}
+            aria-current={idx === current ? "true" : undefined}
             className="rounded-full transition-all shrink-0 focus:outline-none focus-visible:ring-2"
             style={{
               width: idx === current ? "1.5rem" : "6px",
@@ -50,7 +55,7 @@ export function SlideNavigation({ current, total, onChange }: {
           {current + 1} / {total}
         </span>
         <button onClick={() => onChange(Math.min(total - 1, current + 1))} disabled={current === total - 1}
-          className={arrowClass} style={arrowStyle} {...hover(current < total - 1)}>
+          className={arrowClass} style={arrowStyle} {...hover(current < total - 1)} aria-label={tn.next}>
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorMessage, handleAuthError } from "@/lib/api";
+import { useI18n } from "@/hooks/use-language";
 
 /** What the dialog creates: a new course with its first session, or a session in a course (none: the personal course). */
 export type QuickCreateTarget =
@@ -20,6 +21,8 @@ interface Props {
 
 /** Asks only for the names, then creates the course and/or session and goes straight into the wizard. */
 export function QuickCreateDialog({ target, onOpenChange, onCreate }: Props) {
+  const { t: tr } = useI18n();
+  const t = tr.dashboard.quickCreate;
   const [courseTitle, setCourseTitle] = useState("");
   const [sessionTitle, setSessionTitle] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,8 +35,8 @@ export function QuickCreateDialog({ target, onOpenChange, onCreate }: Props) {
     setError(null);
     setBusy(false);
     setCourseTitle("");
-    setSessionTitle(target.kind === "course" ? "Sitzung 1" : target.suggestedTitle ?? "");
-  }, [target]);
+    setSessionTitle(target.kind === "course" ? t.firstSessionTitle : target.suggestedTitle ?? "");
+  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canSubmit = !busy && sessionTitle.trim() !== "" && (!isCourse || courseTitle.trim() !== "");
 
@@ -45,7 +48,7 @@ export function QuickCreateDialog({ target, onOpenChange, onCreate }: Props) {
       await onCreate({ courseTitle: isCourse ? courseTitle.trim() : undefined, sessionTitle: sessionTitle.trim() });
       onOpenChange(false);
     } catch (e) {
-      if (!handleAuthError(e)) setError(errorMessage(e, "Das hat nicht geklappt. Bitte versuch es noch einmal."));
+      if (!handleAuthError(e)) setError(errorMessage(e, t.failed));
     } finally {
       setBusy(false);
     }
@@ -55,13 +58,13 @@ export function QuickCreateDialog({ target, onOpenChange, onCreate }: Props) {
     <Dialog open={target !== null} onOpenChange={(open) => !busy && onOpenChange(open)}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{isCourse ? "Neuer Kurs" : "Neue Sitzung"}</DialogTitle>
+          <DialogTitle>{isCourse ? t.newCourse : t.newSession}</DialogTitle>
           <DialogDescription>
             {isCourse
-              ? "Gib dem Kurs und seiner ersten Sitzung einen Namen. Kurseinstellungen kannst du später festlegen."
+              ? t.courseText
               : target?.kind === "session" && target.courseTitle
-                ? `Die Sitzung kommt in den Kurs „${target.courseTitle}“.`
-                : "Wie soll die Sitzung heißen?"}
+                ? t.inCourse(target.courseTitle)
+                : t.sessionText}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -73,10 +76,10 @@ export function QuickCreateDialog({ target, onOpenChange, onCreate }: Props) {
         >
           {isCourse && (
             <div className="space-y-1.5">
-              <Label htmlFor="quick-course-title">Kursname</Label>
+              <Label htmlFor="quick-course-title">{t.courseName}</Label>
               <Input
                 id="quick-course-title"
-                placeholder="z. B. Algorithmen und Datenstrukturen"
+                placeholder={t.coursePlaceholder}
                 value={courseTitle}
                 onChange={(e) => setCourseTitle(e.target.value)}
                 disabled={busy}
@@ -85,10 +88,10 @@ export function QuickCreateDialog({ target, onOpenChange, onCreate }: Props) {
             </div>
           )}
           <div className="space-y-1.5">
-            <Label htmlFor="quick-session-title">{isCourse ? "Erste Sitzung" : "Name der Sitzung"}</Label>
+            <Label htmlFor="quick-session-title">{isCourse ? t.firstSession : t.sessionName}</Label>
             <Input
               id="quick-session-title"
-              placeholder="z. B. Einführung in die Rekursion"
+              placeholder={t.sessionPlaceholder}
               value={sessionTitle}
               onChange={(e) => setSessionTitle(e.target.value)}
               disabled={busy}
@@ -100,10 +103,10 @@ export function QuickCreateDialog({ target, onOpenChange, onCreate }: Props) {
           <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
         </form>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Abbrechen</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>{tr.common.cancel}</Button>
           <Button onClick={() => void submit()} disabled={!canSubmit} className="gap-2">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            Los geht's
+            {t.go}
           </Button>
         </DialogFooter>
       </DialogContent>

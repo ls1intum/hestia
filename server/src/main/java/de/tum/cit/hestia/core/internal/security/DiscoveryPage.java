@@ -98,6 +98,8 @@ final class DiscoveryPage extends OncePerRequestFilter {
                   li a { display: block; padding: .5rem; border-bottom: 1px solid #e5e7eb; color: inherit; text-decoration: none; }
                   li a:hover { background: #f3f4f6; }
                   .hint { color: #6b7280; }
+                  footer { margin-top: 2rem; padding-top: .75rem; border-top: 1px solid #e5e7eb; font-size: .8rem; }
+                  footer a { color: #6b7280; margin-right: 1rem; }
                 </style>
                 </head>
                 <body>
@@ -110,6 +112,7 @@ final class DiscoveryPage extends OncePerRequestFilter {
                 </form>
                 %s<ul>
                 %s</ul>
+                <footer><a href="/#/impressum">Impressum / Imprint</a><a href="/#/datenschutz">Datenschutz / Privacy policy</a></footer>
                 </body>
                 </html>
                 """.formatted(FederatedRegistrations.HOME, e(homeLabel), e(query), empty, list);

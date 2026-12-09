@@ -11,6 +11,7 @@ import {
   errorMessage,
 } from "@/lib/api";
 import { toast } from "@/hooks/use-toast";
+import { getT, type Dictionary } from "@/i18n";
 import type {
   WorkshopInput,
   LearningGoalPlan,
@@ -41,16 +42,17 @@ import { generateDefaultSkeleton, SlideData, templateInfoFromDetail } from "@/li
 
 export type Step = "input-1" | "input-2" | "input-2b" | "course-template" | "course-summary" | "goals" | "timeline" | "prepare" | "final-review";
 
-const ALL_STEPS: { id: Step; label: string }[] = [
-  { id: "input-1", label: "Setup" },
-  { id: "input-2", label: "Activities" },
-  { id: "input-2b", label: "Materials" },
-  { id: "course-template", label: "Template" },
-  { id: "course-summary", label: "Review" },
-  { id: "goals", label: "Goals" },
-  { id: "timeline", label: "Timetable" },
-  { id: "prepare", label: "Vorbereitung" },
-  { id: "final-review", label: "Final Review" },
+/** The steps in order; `label` names the step's text in the dictionary (`app.steps`). */
+const ALL_STEPS: { id: Step; label: keyof Dictionary["app"]["steps"] }[] = [
+  { id: "input-1", label: "setup" },
+  { id: "input-2", label: "activities" },
+  { id: "input-2b", label: "materials" },
+  { id: "course-template", label: "template" },
+  { id: "course-summary", label: "review" },
+  { id: "goals", label: "goals" },
+  { id: "timeline", label: "timetable" },
+  { id: "prepare", label: "prepare" },
+  { id: "final-review", label: "finalReview" },
 ];
 
 /** Steps of creating or editing a course; sessions use the rest. */
@@ -114,12 +116,14 @@ export function useWizardState() {
   };
   const [entityType, setEntityType] = useState<"SESSION" | "COURSE">("SESSION");
 
+  // Labels are read on every render, so they follow the UI language
+  const stepLabels = getT().app.steps;
   const STEPS = ALL_STEPS.filter(s => {
     if (entityType === "COURSE") return COURSE_STEPS.includes(s.id);
     if (s.id === "course-template") return false;
     if (!currentCourseId && s.id === "course-summary") return false;
     return true;
-  });
+  }).map(s => ({ id: s.id, label: stepLabels[s.label] }));
   const STEP_ORDER = STEPS.map((s) => s.id);
 
   // All form state
@@ -167,8 +171,8 @@ export function useWizardState() {
     if (Date.now() - lastSaveFailureToast.current < 5000) return;
     lastSaveFailureToast.current = Date.now();
     toast({
-      title: "Your changes could not be saved",
-      description: errorMessage(e, "Check your connection and try again."),
+      title: getT().app.toasts.draftSaveFailed,
+      description: errorMessage(e, getT().app.toasts.checkConnection),
       variant: "destructive",
     });
   };
@@ -246,7 +250,7 @@ export function useWizardState() {
   const saveSettings = async (): Promise<boolean> => {
     const input = normalizeSettings(workshopInputRef.current);
     if ((input.duration ?? 0) < 10) {
-      toast({ title: "Duration too short", description: "A session needs at least 10 minutes.", variant: "destructive" });
+      toast({ title: getT().app.toasts.durationTooShort, description: getT().app.toasts.durationTooShortDesc, variant: "destructive" });
       return false;
     }
     setWorkshopInput(input);
@@ -384,7 +388,7 @@ export function useWizardState() {
       setStep("course-summary");
       setView("wizard");
     } catch (e) {
-      toast({ title: "Error", description: "Failed to load course settings", variant: "destructive" });
+      toast({ title: getT().app.toasts.error, description: getT().app.toasts.courseSettingsFailed, variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
@@ -563,8 +567,8 @@ export function useWizardState() {
         try { sessionStorage.removeItem(LOCATION_KEY); } catch { /* ignore */ }
       } else {
         toast({
-          title: "Could not load session",
-          description: e instanceof Error ? (e.stack || e.message) : "Unknown error",
+          title: getT().app.toasts.sessionLoadFailed,
+          description: e instanceof Error ? (e.stack || e.message) : getT().app.toasts.unknownError,
           variant: "destructive",
         });
       }
@@ -622,7 +626,7 @@ export function useWizardState() {
     try {
       const id = await persistDraft(buildDraft(workshopInput), "result", sessionIdRef.current, currentCourseId);
       if (!id) { setIsLoading(false); return; } // not saved: stay on this step
-      toast({ title: "Course saved", description: "Your course has been saved to the dashboard." });
+      toast({ title: getT().app.toasts.courseSaved, description: getT().app.toasts.courseSavedDesc });
       // C-3: short delay so the toast is visible before navigating away; keep the spinner until then
       setTimeout(() => handleReset(), 1500);
     } catch {
@@ -650,12 +654,12 @@ export function useWizardState() {
     let idMap: Record<string, string> = {};
     try {
       const courseId = await ensureSessionCourse();
-      if (!courseId) throw new Error("The session has not been saved yet.");
+      if (!courseId) throw new Error(getT().app.toasts.notSavedYet);
       const saved = await saveCourseGoals(courseId, goalInputs(enteredGoals));
       ({ plans: goalsWithPriority, idMap } = applySavedGoals(enteredGoals, saved));
     } catch (err) {
       if (!handleAuthError(err)) {
-        toast({ title: "Goals could not be saved", description: errorMessage(err, "Please try again."), variant: "destructive" });
+        toast({ title: getT().app.toasts.goalsSaveFailed, description: errorMessage(err, getT().app.toasts.tryAgain), variant: "destructive" });
       }
       isGeneratingRef.current = false;
       return;
@@ -680,7 +684,7 @@ export function useWizardState() {
       setKeptGoals(null);
       const initialDraft = { ...buildDraft(updatedInput, goalsWithPriority, skeleton), keptGoals: undefined };
       const currentId = await persistDraft(initialDraft, "timeline", sessionIdRef.current, currentCourseId);
-      if (!currentId) throw new Error("The session could not be saved, so no timetable was generated.");
+      if (!currentId) throw new Error(getT().app.toasts.notSavedNoTimetable);
       if (!sessionId) setSessionIdSynced(currentId);
 
       const skeletonWithId: SessionSkeleton = {
@@ -703,8 +707,8 @@ export function useWizardState() {
       setStep("timeline");
     } catch (err) {
       toast({
-        title: "Session generation failed",
-        description: err instanceof Error ? err.message : "Unknown error",
+        title: getT().app.toasts.generationFailed,
+        description: err instanceof Error ? err.message : getT().app.toasts.unknownError,
         variant: "destructive",
       });
     } finally {
@@ -782,8 +786,8 @@ export function useWizardState() {
       if (warnedTwinRef.current === sessionId) return;
       warnedTwinRef.current = sessionId;
       toast({
-        title: "Open in another tab",
-        description: "This session is also open in another tab. Changes in one tab can overwrite the other's, so please keep working in one of them.",
+        title: getT().app.toasts.otherTab,
+        description: getT().app.toasts.otherTabDesc,
         variant: "destructive",
       });
     };

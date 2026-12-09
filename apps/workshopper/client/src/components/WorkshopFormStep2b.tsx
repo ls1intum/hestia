@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { WorkshopInput } from "@/lib/workshop-generator";
+import { useI18n } from "@/hooks/use-language";
 import { Loader2, CheckSquare, ArrowLeft, ArrowRight } from "lucide-react";
 
 interface Props {
@@ -25,6 +26,8 @@ const MATERIALS = [
 ];
 
 export default function WorkshopFormStep2b({ initialInput, onGenerate, isLoading = false, onBack, onSelectionsChange }: Props) {
+  const { t } = useI18n();
+  const f = t.forms.step2b;
   const [selectedMaterials, setSelectedMaterials] = useState<string[]>(
     initialInput?.availableMaterials ?? ["Whiteboard / Blackboard", "Projector / Screen"]
   );
@@ -62,9 +65,9 @@ export default function WorkshopFormStep2b({ initialInput, onGenerate, isLoading
     <div className="space-y-2">
       <Card className="border-border/60 shadow-lg">
         <CardHeader>
-          <CardTitle className="font-display text-3xl">Ausstattung</CardTitle>
+          <CardTitle className="font-display text-3xl">{f.title}</CardTitle>
           <CardDescription>
-            Was steht dir in der Sitzung zur Verfügung?
+            {f.description}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -72,7 +75,7 @@ export default function WorkshopFormStep2b({ initialInput, onGenerate, isLoading
             {/* Materials Checklist */}
             <div className="space-y-2">
               <Label className="font-body font-medium">
-                Verfügbare Ausstattung{" "}
+                {f.available}
               </Label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {MATERIALS.map((mat) => (
@@ -87,7 +90,7 @@ export default function WorkshopFormStep2b({ initialInput, onGenerate, isLoading
                       }`}
                   >
                     <CheckSquare className={`h-4 w-4 shrink-0 ${selectedMaterials.includes(mat.name) ? "opacity-100" : "opacity-30"}`} />
-                    <span className="truncate">{mat.emoji} {mat.name}</span>
+                    <span className="truncate">{mat.emoji} {f.materials[mat.name] ?? mat.name}</span>
                   </button>
                 ))}
               </div>
@@ -96,7 +99,7 @@ export default function WorkshopFormStep2b({ initialInput, onGenerate, isLoading
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
                 <div className="relative">
                   <Input
-                    placeholder="Eigene Ausstattung hinzufügen…"
+                    placeholder={f.addCustomPlaceholder}
                     value={customMaterial}
                     onChange={(e) => setCustomMaterial(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustomMaterial(); } }}
@@ -109,7 +112,8 @@ export default function WorkshopFormStep2b({ initialInput, onGenerate, isLoading
                     onClick={addCustomMaterial}
                     disabled={isLoading || !customMaterial.trim()}
                     className="absolute left-full top-0 ml-1 h-8 w-8 shrink-0 p-0 text-xs font-semibold"
-                    title="Eigene Ausstattung hinzufügen"
+                    title={f.addCustom}
+                    aria-label={f.addCustom}
                   >
                     +
                   </Button>
@@ -121,7 +125,7 @@ export default function WorkshopFormStep2b({ initialInput, onGenerate, isLoading
             <div className="flex justify-between pt-2">
               {onBack ? (
                 <Button type="button" variant="outline" onClick={onBack} disabled={isLoading} className="gap-2 font-body">
-                  <ArrowLeft className="h-4 w-4" /> Zurück
+                  <ArrowLeft className="h-4 w-4" /> {t.common.back}
                 </Button>
               ) : <div />}
               <Button
@@ -131,9 +135,9 @@ export default function WorkshopFormStep2b({ initialInput, onGenerate, isLoading
                 disabled={isLoading}
               >
                 {isLoading ? (
-                  <><Loader2 className="h-5 w-5 animate-spin" /> Wird erstellt…</>
+                  <><Loader2 className="h-5 w-5 animate-spin" /> {f.creating}</>
                 ) : (
-                  <>Weiter <ArrowRight className="h-4 w-4" /></>
+                  <>{t.common.next} <ArrowRight className="h-4 w-4" /></>
                 )}
               </Button>
             </div>

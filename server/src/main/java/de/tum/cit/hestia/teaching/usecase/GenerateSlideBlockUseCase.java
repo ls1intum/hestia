@@ -143,7 +143,7 @@ public class GenerateSlideBlockUseCase {
             );
 
             log.info("LLM call: Welcome slide for '{}'", block.phaseLabel());
-            welcomeSlide = normalizeSlideMap(llm.generatePptxSlide("welcome", model));
+            welcomeSlide = normalizeSlideMap(llm.generatePptxSlide("welcome", model, language(meta)));
 
         } catch (Exception e) {
             log.warn("LLM failed for Welcome slide, using fallback: {}", e.getMessage());
@@ -266,7 +266,7 @@ public class GenerateSlideBlockUseCase {
                 );
 
                 log.info("LLM call: Activate slide for '{}'", label);
-                actSlide = normalizeSlideMap(llm.generatePptxSlide("activate", model));
+                actSlide = normalizeSlideMap(llm.generatePptxSlide("activate", model, language(meta)));
 
             } catch (Exception e) {
                 log.warn("LLM failed for Activate slide, using fallback: {}", e.getMessage());
@@ -339,7 +339,7 @@ public class GenerateSlideBlockUseCase {
                 "schemaSnippet", buildActivitySlidePrompt(block)
             );
 
-            llmSlides = normalizeSlides(llm.generatePptxSlides("learning-cycle", model));
+            llmSlides = normalizeSlides(llm.generatePptxSlides("learning-cycle", model, language(meta)));
 
         } catch (Exception e) {
             log.warn("LLM failed for learning cycle slides, using fallback: {}", e.getMessage());
@@ -445,7 +445,7 @@ public class GenerateSlideBlockUseCase {
                         "goalsList", goalsList.toString(),
                         "schemaSnippet", buildActivitySlidePrompt(cleanMethod)
                     );
-                    llmSlides = normalizeSlides(llm.generatePptxSlides("evaluate", model));
+                    llmSlides = normalizeSlides(llm.generatePptxSlides("evaluate", model, language(meta)));
                 } catch (Exception e) {
                     log.warn("LLM failed for Check Understanding slide, using fallback: {}", e.getMessage());
                     llmSlides = buildLearningCycleFallback(label);
@@ -539,7 +539,7 @@ public class GenerateSlideBlockUseCase {
                 "sectionSteps", sectionSteps.toString()
             );
 
-            llmSlides = normalizeSlides(llm.generatePptxSlides("wrapup", model));
+            llmSlides = normalizeSlides(llm.generatePptxSlides("wrapup", model, language(meta)));
 
         } catch (Exception e) {
             log.warn("LLM failed for Summary slides, using fallback: {}", e.getMessage());
@@ -810,5 +810,10 @@ public class GenerateSlideBlockUseCase {
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    /** The UI language of the request, if the client sent one. */
+    private static String language(WorkshopInputDto meta) {
+        return meta == null ? null : meta.language();
     }
 }

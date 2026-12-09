@@ -1,4 +1,5 @@
 import type { ActivityBlock, PrepItem, WorkshopSession } from "./workshop-generator";
+import { getT } from "@/i18n";
 
 /** One item of the session prep checklist. `custom` items are the lecturer's own (editable). */
 export interface SessionPrepItem {
@@ -20,18 +21,19 @@ const materialsOf = (block: ActivityBlock) =>
  * OpenSlides, each learning cycle's content, each block's materials), then the lecturer's own items.
  */
 export function sessionPrepItems(session: WorkshopSession, custom: PrepItem[]): SessionPrepItem[] {
+  const t = getT().app.prep;
   const items: SessionPrepItem[] = [
-    { taskId: "prep-openslides", text: "Ablauf in OpenSlides importieren", custom: false },
+    { taskId: "prep-openslides", text: t.openslides, custom: false },
   ];
   session.blocks.forEach((block, i) => {
     const key = block.blockId || `block-${i}`;
     const label = block.phaseLabel || block.phase;
     if (block.phase === "LEARNING_CYCLE") {
-      items.push({ taskId: `prep-content-${key}`, text: `Inhalt für „${label}“ vorbereiten`, custom: false });
+      items.push({ taskId: `prep-content-${key}`, text: t.content(label), custom: false });
     }
     const materials = materialsOf(block);
     if (materials.length > 0) {
-      items.push({ taskId: `prep-material-${key}`, text: `Material für „${label}“ bereitlegen: ${materials.join(", ")}`, custom: false });
+      items.push({ taskId: `prep-material-${key}`, text: t.material(label, materials.join(", ")), custom: false });
     }
   });
   return [

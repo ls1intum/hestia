@@ -1,6 +1,7 @@
 // ── Types shared across all Workshopper components ─────────────────
 
 import { PHASES } from "./phases";
+import { getT } from "@/i18n";
 
 export type SessionType =
   | "workshop"
@@ -243,8 +244,14 @@ export interface CourseGoal {
   status: string;
 }
 
-/** The label of the personal catch-all course; the server stores a title, the clients show this. */
+/**
+ * The German label of the personal catch-all course; the server stores a title, the clients show
+ * a label. Nothing matches it; on screen use `personalCourseLabel()`, which follows the UI language.
+ */
 export const PERSONAL_COURSE_LABEL = "Einzelkram";
+
+/** The label of the personal catch-all course in the UI language. */
+export const personalCourseLabel = (): string => getT().app.personalCourse;
 
 /** The slide template that applies to the session or course being edited. */
 export interface TemplateInfo {

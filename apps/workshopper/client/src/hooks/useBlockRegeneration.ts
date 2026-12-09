@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { toast } from "@/hooks/use-toast";
+import { getT } from "@/i18n";
 import { generateSession, errorMessage, handleAuthError } from "@/lib/api";
 import type { ActivityBlock, ActivitySection, LearningGoalPlan, SkeletonBlock, WorkshopInput, WorkshopSession } from "@/lib/workshop-generator";
 import type { DndActivityBlock, EvaluateMappings, TimetableEditing } from "./useTimetableEditing";
@@ -70,7 +71,7 @@ export function useBlockRegeneration({ editing, initialSession, goals, meta, onM
       }
       return true;
     } catch (e) {
-      if (!handleAuthError(e)) toast({ title: messages.failure, description: errorMessage(e, "Die KI-Anfrage ist fehlgeschlagen."), variant: "destructive" });
+      if (!handleAuthError(e)) toast({ title: messages.failure, description: errorMessage(e, getT().app.toasts.aiRequestFailed), variant: "destructive" });
       return false;
     } finally {
       setRegeneratingBlockId(null);
@@ -144,7 +145,7 @@ export function useBlockRegeneration({ editing, initialSession, goals, meta, onM
           blockId: b.blockId,
         };
       },
-      { success: { title: "Aktivität geändert", description: `Jetzt: ${newActivity}` }, failure: "Erzeugen fehlgeschlagen" },
+      { success: { title: getT().app.toasts.activityChanged, description: getT().app.toasts.activityChangedDesc(newActivity) }, failure: getT().app.toasts.generateFailed },
     );
   };
 
@@ -175,7 +176,7 @@ export function useBlockRegeneration({ editing, initialSession, goals, meta, onM
         methods: Array.from(new Set([...(b.methods || []), methodToAdd])),
       };
     },
-    { success: { title: "Aktivität hinzugefügt", description: `Neu: ${methodToAdd}` }, failure: "Hinzufügen fehlgeschlagen" },
+    { success: { title: getT().app.toasts.activityAdded, description: getT().app.toasts.activityAddedDesc(methodToAdd) }, failure: getT().app.toasts.addFailed },
   );
 
   /** Regenerates a Check Understanding block for new activity-to-goal mappings; resolves false if that failed. */
@@ -189,7 +190,7 @@ export function useBlockRegeneration({ editing, initialSession, goals, meta, onM
         meta: newMeta,
       }),
       (original, updated) => ({ ...updated, dndId: original.dndId, phaseLabel: original.phaseLabel || original.phase }),
-      { success: { title: "Zuordnung übernommen", description: "Der Verständnischeck wurde neu erstellt." }, failure: "Übernehmen fehlgeschlagen" },
+      { success: { title: getT().app.toasts.mappingApplied, description: getT().app.toasts.mappingAppliedDesc }, failure: getT().app.toasts.applyFailed },
     );
   };
 

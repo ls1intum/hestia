@@ -15,6 +15,7 @@ import type {
   AlignmentReview,
   InvitationDetails,
 } from "./workshop-generator";
+import { getT, getLanguage } from "@/i18n";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? import.meta.env.BASE_URL + "api";
 /** Core's API (alignment review list); mapped like `api`: Vite proxy in dev, nginx of the client in production. */
@@ -45,7 +46,7 @@ export function handleAuthError(err: unknown, autoRedirect = true): boolean {
       return true;
     }
     if (err.status === 403) {
-      toast({ title: "Access denied", description: "You do not have permission to modify this session.", variant: "destructive" });
+      toast({ title: getT().app.toasts.accessDenied, description: getT().app.toasts.accessDeniedDesc, variant: "destructive" });
       return true;
     }
   }
@@ -189,6 +190,14 @@ export const downloadName = {
   course: (title?: string) => `${safeFileName(title, "Course")}.zip`,
 };
 
+/**
+ * The settings with the UI language, so generated text follows it. Added only to the request:
+ * the settings stored in drafts stay without it.
+ */
+function withLanguage(meta: WorkshopInput): WorkshopInput & { language: string } {
+  return { ...meta, language: getLanguage() };
+}
+
 /** Generates the session timetable from the goals, settings and client-built skeleton */
 export function generateSession(
   goals: LearningGoalPlan[],
@@ -196,7 +205,7 @@ export function generateSession(
   skeleton: SessionSkeleton
 ): Promise<WorkshopSession> {
   const availableMaterials = meta.availableMaterials?.join("\n") || "";
-  return post<WorkshopSession>("/workshop/session", { goals, meta, availableMaterials, skeleton });
+  return post<WorkshopSession>("/workshop/session", { goals, meta: withLanguage(meta), availableMaterials, skeleton });
 }
 
 /** List all sessions (lightweight summaries for dashboard) */
@@ -282,7 +291,7 @@ export function reorderSessions(sessionIds: string[]): Promise<void> {
 
 /** Generates the slides of one timetable block */
 export function generateBlockSlides(block: ActivityBlock, meta: WorkshopInput, goals: LearningGoalPlan[]): Promise<SlideData[]> {
-  return post<SlideData[]>("/workshop/export/block-slides", { block, meta, goals });
+  return post<SlideData[]>("/workshop/export/block-slides", { block, meta: withLanguage(meta), goals });
 }
 
 /** Saves the slides of a session, keyed by block index */
@@ -292,7 +301,7 @@ export function saveSlides(sessionId: string, slides: Record<number, SlideData[]
 
 /** Checks one learning goal and returns suggestions to split or refine it */
 export function refineGoal(goal: string, context: Record<string, unknown>): Promise<GoalSuggestion[]> {
-  return post<GoalSuggestion[]>("/workshop/refine-goal", { goal, context });
+  return post<GoalSuggestion[]>("/workshop/refine-goal", { goal, context: { ...context, language: getLanguage() } });
 }
 
 /** Fixes the grammar of the goals; returns them in the same order */
@@ -342,7 +351,7 @@ export async function exportPptxWithTemplate(session: WorkshopSession, meta: Wor
 /** Loads a saved session for export, with the title the dashboard shows */
 async function loadForExport(id: string): Promise<{ session: WorkshopSession; meta?: WorkshopInput }> {
   const detail = await getSessionDetail(id);
-  if (!detail.session) throw new Error("No session generated yet");
+  if (!detail.session) throw new Error(getT().app.toasts.noSessionYet);
   if (detail.title) detail.session.title = detail.title;
   const meta = detail.draftStateJson ? JSON.parse(detail.draftStateJson).workshopInput : undefined;
   return { session: detail.session, meta };

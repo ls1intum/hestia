@@ -6,6 +6,7 @@ import { ApiError, confirmReview, listReviews, errorMessage } from "@/lib/api";
 import { reviewReasonLabel, reviewTargetName } from "@/lib/reviews";
 import type { AlignmentReview } from "@/lib/workshop-generator";
 import { useToast } from "@/hooks/use-toast";
+import { useI18n } from "@/hooks/use-language";
 
 interface Props {
   courseId: string | null;
@@ -18,6 +19,8 @@ interface Props {
 /** The links of a course that need a look because their learning goal changed or was removed. */
 export function ReviewListDialog({ courseId, courseTitle, onOpenChange, onChanged }: Props) {
   const { toast } = useToast();
+  const { t: tr } = useI18n();
+  const t = tr.dashboard.reviews;
   const [reviews, setReviews] = useState<AlignmentReview[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -26,7 +29,7 @@ export function ReviewListDialog({ courseId, courseTitle, onOpenChange, onChange
       .then(setReviews)
       .catch(err => {
         setReviews([]);
-        toast({ title: "Prüfliste konnte nicht geladen werden", description: errorMessage(err, "Bitte versuch es noch einmal."), variant: "destructive" });
+        toast({ title: t.loadFailed, description: errorMessage(err, tr.dashboard.tryAgain), variant: "destructive" });
       });
 
   useEffect(() => {
@@ -45,11 +48,11 @@ export function ReviewListDialog({ courseId, courseTitle, onOpenChange, onChange
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         // The goal changed again while the list was open: show its current wording first
-        toast({ title: "Das Lernziel wurde erneut geändert", description: "Die Liste wurde neu geladen. Prüf die neue Formulierung." });
+        toast({ title: t.changedAgain, description: t.reloaded });
         await load(courseId);
         return;
       }
-      toast({ title: "Bestätigen fehlgeschlagen", description: errorMessage(err, "Bitte versuch es noch einmal."), variant: "destructive" });
+      toast({ title: t.confirmFailed, description: errorMessage(err, tr.dashboard.tryAgain), variant: "destructive" });
     } finally {
       setBusy(null);
     }
@@ -59,15 +62,15 @@ export function ReviewListDialog({ courseId, courseTitle, onOpenChange, onChange
     <Dialog open={courseId !== null} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Zu prüfen{courseTitle ? ` - ${courseTitle}` : ""}</DialogTitle>
+          <DialogTitle>{t.title(courseTitle)}</DialogTitle>
           <DialogDescription>
-            Ein Lernziel wurde geändert oder entfernt, nachdem es verknüpft wurde. Prüf den verknüpften Eintrag und bestätige ihn.
+            {t.description}
           </DialogDescription>
         </DialogHeader>
         {reviews === null ? (
-          <div className="flex items-center gap-2 py-6 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Lade…</div>
+          <div className="flex items-center gap-2 py-6 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> {t.loading}</div>
         ) : reviews.length === 0 ? (
-          <p className="py-6 text-sm text-muted-foreground">Nichts zu prüfen.</p>
+          <p className="py-6 text-sm text-muted-foreground">{t.nothing}</p>
         ) : (
           <ul className="space-y-3">
             {reviews.map(r => (
@@ -79,12 +82,12 @@ export function ReviewListDialog({ courseId, courseTitle, onOpenChange, onChange
                   </div>
                   <Button size="sm" variant="outline" className="gap-1.5 shrink-0" disabled={busy === r.linkId} onClick={() => confirm(r)}>
                     {busy === r.linkId ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
-                    Geprüft
+                    {t.checked}
                   </Button>
                 </div>
                 <div className="text-sm font-body space-y-1">
                   {r.goalRemoved || r.reason === "GOAL_REMOVED" ? (
-                    <p className="text-muted-foreground"><span className="font-medium">Ziel war:</span> {r.seenText || r.currentText}</p>
+                    <p className="text-muted-foreground"><span className="font-medium">{t.goalWas}</span> {r.seenText || r.currentText}</p>
                   ) : (
                     <>
                       {r.seenText && r.seenText !== r.currentText && (

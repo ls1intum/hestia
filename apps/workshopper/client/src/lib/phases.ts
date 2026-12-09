@@ -1,6 +1,7 @@
 import type { ActivityBlock, LearningGoalPlan } from "./workshop-generator";
 import type { ActivityMode } from "./constants";
 import { defaultEvaluateMappings, QUICK_CHECK, isCheckFormat } from "./activity-taxonomy";
+import { getT, type Dictionary } from "@/i18n";
 
 /**
  * Everything the client knows about a block phase, in one place. To add a phase, add an entry
@@ -8,8 +9,8 @@ import { defaultEvaluateMappings, QUICK_CHECK, isCheckFormat } from "./activity-
  * the Add Block menu and the slide workstation all read this table.
  */
 export interface PhaseInfo {
-  /** Default title of a block of this phase */
-  label: string;
+  /** Default title of a block of this phase, in the UI language */
+  readonly label: string;
   emoji: string;
   /** Colour family of the block (MODE_COLORS in constants.ts) */
   mode: ActivityMode;
@@ -44,27 +45,38 @@ const oneSection = (phase: string, label: string, duration: number, title: strin
   sections: [{ title, duration, steps, methods: [], materials: [] }],
 });
 
+/** The displayed name of a phase in the current language (block titles of new blocks too). */
+const phaseLabel = (phase: keyof Dictionary["app"]["phases"]) => getT().app.phases[phase];
+const tpl = () => getT().app.templates;
+
+/**
+ * One table entry; `label` is read at use time so it follows the UI language. Section titles and
+ * the step prefixes ("Prompt:", "Activity:", "Goal 1 -") stay English: the timetable parses them.
+ */
+const entry = (phase: keyof Dictionary["app"]["phases"], info: Omit<PhaseInfo, "label">): PhaseInfo =>
+  Object.defineProperty({ ...info }, "label", { get: () => phaseLabel(phase), enumerable: true }) as PhaseInfo;
+
 export const PHASES: Record<string, PhaseInfo> = {
-  ARRIVE: {
-    label: "Arrive & Welcome", emoji: "👋", mode: "setup", compact: true, expandable: true, hasSlides: true,
-    template: () => oneSection("ARRIVE", "Arrive & Welcome", 5, "Welcome", ["5 min - Welcome participants and present the learning goals"]),
-  },
-  ACTIVATE: {
-    label: "Activate Knowledge", emoji: "💡", mode: "practice", compact: false, expandable: true, hasSlides: true,
-    template: () => oneSection("ACTIVATE", "Activate Knowledge", 5, "Activate", ["5 min - Prompt: "]),
-  },
-  LEARNING_CYCLE: {
-    label: "Learning Cycle", emoji: "🎯", mode: "practice", compact: false, expandable: true, hasSlides: true,
+  ARRIVE: entry("ARRIVE", {
+    emoji: "👋", mode: "setup", compact: true, expandable: true, hasSlides: true,
+    template: () => oneSection("ARRIVE", phaseLabel("ARRIVE"), 5, "Welcome", [`5 min - ${tpl().welcomeStep}`]),
+  }),
+  ACTIVATE: entry("ACTIVATE", {
+    emoji: "💡", mode: "practice", compact: false, expandable: true, hasSlides: true,
+    template: () => oneSection("ACTIVATE", phaseLabel("ACTIVATE"), 5, "Activate", ["5 min - Prompt: "]),
+  }),
+  LEARNING_CYCLE: entry("LEARNING_CYCLE", {
+    emoji: "🎯", mode: "practice", compact: false, expandable: true, hasSlides: true,
     template: () => ({
-      ...emptyBlock("LEARNING_CYCLE", "New Learning Cycle", 20),
+      ...emptyBlock("LEARNING_CYCLE", tpl().newLearningCycle, 20),
       sections: [
         { title: "You explain", duration: 10, steps: ["10 min - "], methods: [], materials: [] },
         { title: "Participants Practice", duration: 10, steps: ["10 min - Activity: "], methods: [], materials: [] },
       ],
     }),
-  },
-  EVALUATE: {
-    label: "Check Understanding", emoji: "✅", mode: "evaluate", compact: false, expandable: true, hasSlides: true,
+  }),
+  EVALUATE: entry("EVALUATE", {
+    emoji: "✅", mode: "evaluate", compact: false, expandable: true, hasSlides: true,
     template: (goals, selectedActivities) => {
       // One step per activity, each covering the goals whose Bloom's/SOLO level it fits best
       const mappings = defaultEvaluateMappings(goals, selectedActivities);
@@ -75,26 +87,26 @@ export const PHASES: Record<string, PhaseInfo> = {
           }))
         : [{ method: selectedActivities.find(isCheckFormat) || QUICK_CHECK, label: "Goal 1" }];
       const perStep = Math.max(1, Math.floor(10 / labelled.length));
-      const steps = labelled.map(l => `${perStep} min - ${l.label} - ${l.method}: Question to be added`);
-      return oneSection("EVALUATE", "Check Understanding", perStep * labelled.length, "Check Understanding", steps);
+      const steps = labelled.map(l => `${perStep} min - ${l.label} - ${l.method}: ${tpl().questionToAdd}`);
+      return oneSection("EVALUATE", phaseLabel("EVALUATE"), perStep * labelled.length, "Check Understanding", steps);
     },
-  },
-  SUMMARY: {
-    label: "Summary & Wrap-up", emoji: "🏁", mode: "summary", compact: false, expandable: true, hasSlides: true,
-    template: () => oneSection("SUMMARY", "Summary & Wrap-up", 5, "Wrap-up", ["3 min - Review key concepts", "2 min - Wrap-up"]),
-  },
-  BREAK: {
-    label: "Break", emoji: "☕", mode: "break", compact: true, expandable: false, hasSlides: true,
-    template: () => oneSection("BREAK", "Break", 10, "Break", ["10 min - Break"]),
-  },
-  BUFFER: {
-    label: "Buffer", emoji: "⏳", mode: "break", compact: true, expandable: false, hasSlides: false,
-    template: () => oneSection("BUFFER", "Buffer", 5, "Buffer", ["5 min - Buffer"]),
-  },
+  }),
+  SUMMARY: entry("SUMMARY", {
+    emoji: "🏁", mode: "summary", compact: false, expandable: true, hasSlides: true,
+    template: () => oneSection("SUMMARY", phaseLabel("SUMMARY"), 5, "Wrap-up", [`3 min - ${tpl().reviewKeyConcepts}`, `2 min - ${tpl().wrapUp}`]),
+  }),
+  BREAK: entry("BREAK", {
+    emoji: "☕", mode: "break", compact: true, expandable: false, hasSlides: true,
+    template: () => oneSection("BREAK", phaseLabel("BREAK"), 10, "Break", [`10 min - ${tpl().breakStep}`]),
+  }),
+  BUFFER: entry("BUFFER", {
+    emoji: "⏳", mode: "break", compact: true, expandable: false, hasSlides: false,
+    template: () => oneSection("BUFFER", phaseLabel("BUFFER"), 5, "Buffer", [`5 min - ${tpl().bufferStep}`]),
+  }),
   /** Added by hand with "Custom Block"; also the fallback for unknown phases */
-  CUSTOM: {
-    label: "Custom Block", emoji: "✏️", mode: "practice", compact: false, expandable: true, hasSlides: false,
-  },
+  CUSTOM: entry("CUSTOM", {
+    emoji: "✏️", mode: "practice", compact: false, expandable: true, hasSlides: false,
+  }),
 };
 
 /** The table entry of a phase; unknown phases are treated like custom blocks. */
@@ -103,9 +115,9 @@ export function phaseInfo(phase: string | undefined): PhaseInfo {
 }
 
 /** Phases offered in the timetable's Add Block menu, in table order. */
-export const ADDABLE_PHASES = Object.entries(PHASES)
+export const ADDABLE_PHASES: { phase: string; readonly label: string; emoji: string }[] = Object.entries(PHASES)
   .filter(([, info]) => info.template)
-  .map(([phase, info]) => ({ phase, label: info.label, emoji: info.emoji }));
+  .map(([phase, info]) => ({ phase, get label() { return info.label; }, emoji: info.emoji }));
 
 /** A new block of the given phase for the timetable; a custom block for any phase without a template. */
 export function createBlockFromTemplate(phase: string, goals: LearningGoalPlan[], selectedActivities: string[]): ActivityBlock {

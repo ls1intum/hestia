@@ -20,6 +20,7 @@ import { SlideEditorForm } from "./slides/SlideEditorForm";
 import { SlidePrepTasks } from "./slides/SlidePrepTasks";
 import { SlideNavigation } from "./slides/SlideNavigation";
 import { WorkshopSession, WorkshopInput, LearningGoalPlan, SlideData, TemplateInfo } from "@/lib/workshop-generator";
+import { useI18n } from "@/hooks/use-language";
 
 interface Props {
   session: WorkshopSession;
@@ -49,6 +50,8 @@ const sidebarHeading: React.CSSProperties = {
  * Slide 0 is the title slide; slides 1… are `deckSlides(...)`.
  */
 export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesCache, completedTasks, onCompletedTasksChange, isOpen, setIsOpen, templateInfo, setTemplateInfo, registerLeaveGuard }: Props) {
+  const { t } = useI18n();
+  const ts = t.timetable.workstation;
   const deck = useSlideDeck({ session, meta, goals, setSlidesCache, setTemplateInfo });
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
 
@@ -77,17 +80,17 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
   const handleSaveEdits = async (): Promise<boolean> => {
     setIsSavingEdits(true);
     try {
-      if (!session.id) throw new Error("Die Sitzung ist noch nicht gespeichert.");
+      if (!session.id) throw new Error(ts.notSavedYet);
       await saveSlides(session.id, editableRef.current);
       setSlidesCache(editableRef.current);
       // A download waiting on this save must see the saved slides before the next render
       savedRef.current = editableRef.current;
-      toast({ title: "Folien gespeichert", description: "Deine Änderungen sind gespeichert." });
+      toast({ title: ts.savedTitle, description: ts.savedDescription });
       isEditModeRef.current = false;
       setIsEditMode(false);
       return true;
     } catch (e) {
-      if (!handleAuthError(e)) toast({ title: "Speichern fehlgeschlagen", description: errorMessage(e, "Die Folien konnten nicht gespeichert werden."), variant: "destructive" });
+      if (!handleAuthError(e)) toast({ title: ts.saveFailedTitle, description: errorMessage(e, ts.saveFailedDescription), variant: "destructive" });
       return false;
     } finally {
       setIsSavingEdits(false);
@@ -131,7 +134,7 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
       isDirty: () => isGeneratingRef.current || hasUnsavedEdits(),
       confirmLeave: proceed => {
         if (isGeneratingRef.current) {
-          toast({ title: "Die Folien werden noch erzeugt", description: "Warte bitte, bis sie fertig sind, bevor du den Schritt verlässt." });
+          toast({ title: ts.stillGeneratingTitle, description: ts.stillGeneratingDescription });
           return;
         }
         confirmLeave(proceed);
@@ -143,7 +146,7 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
   // Ticked prep tasks are saved with the session (DraftState.completedTasks)
   const toggleSlideTask = (taskId: string) => {
     onCompletedTasksChange(completedTasks.includes(taskId)
-      ? completedTasks.filter(t => t !== taskId)
+      ? completedTasks.filter(id => id !== taskId)
       : [...completedTasks, taskId]);
   };
 
@@ -193,7 +196,7 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <h3 style={{ fontFamily: 'var(--hestia-font-body)', fontWeight: 600, color: 'var(--hestia-text)' }}>
-              Folien-Werkstatt (KI)
+              {ts.title}
             </h3>
             {hasSlides && (
               <span className="bg-emerald-100 text-emerald-700 border border-emerald-200" style={{
@@ -203,7 +206,7 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
                 borderRadius: 'var(--hestia-radius-full)',
                 padding: '2px 10px'
               }}>
-                ✓ FOLIEN ERZEUGT
+                {ts.generatedBadge}
               </span>
             )}
           </div>
@@ -213,7 +216,7 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
             <div className="hidden lg:flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-md bg-emerald-50 border border-emerald-200 mr-1 transition-opacity duration-500">
               <Check className="h-3 w-3 text-emerald-600" />
               <span className="text-emerald-700" style={{ fontSize: '0.75rem', fontFamily: 'var(--hestia-font-mono)', fontWeight: 500 }}>
-                {totalSlides} Folien
+                {ts.slideCount(totalSlides)}
               </span>
             </div>
           )}
@@ -249,7 +252,7 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
           >
             {deck.isGenerating ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>
-              {deck.isGenerating ? "Wird erzeugt …" : hasSlides ? "Neu erzeugen" : "Erzeugen"}
+              {deck.isGenerating ? ts.generating : hasSlides ? ts.regenerate : ts.generate}
             </span>
           </button>
 
@@ -270,7 +273,7 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
             >
               {deck.isDownloading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
               <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>
-                {deck.isDownloading ? "Wird exportiert …" : "Herunterladen"}
+                {deck.isDownloading ? ts.exporting : ts.download}
               </span>
             </button>
           )}
@@ -289,7 +292,7 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
             >
               <Code className="h-4 w-4" />
               <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>
-                {isEditMode ? "Ansehen" : "Bearbeiten"}
+                {isEditMode ? ts.view : ts.edit}
               </span>
             </button>
           )}
@@ -315,15 +318,15 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
           {/* LEFT SIDEBAR */}
           <div className="shrink-0 p-5 flex flex-col gap-6" style={{ width: '220px', borderRight: '1px solid var(--hestia-border)', background: 'var(--hestia-surface)' }}>
             <div className="space-y-3">
-              <h4 style={sidebarHeading}>PowerPoint-Vorlage</h4>
+              <h4 style={sidebarHeading}>{ts.template}</h4>
               <TemplateUploadBox
-                fileName={templateInfo ? (templateInfo.name ?? null) || (templateInfo.source === "COURSE" ? "Kursvorlage" : "Gespeicherte Vorlage") : null}
-                caption={templateInfo?.source === "COURSE" ? "Aus der Kursvorlage" : "Klicken zum Ersetzen"}
+                fileName={templateInfo ? (templateInfo.name ?? null) || (templateInfo.source === "COURSE" ? ts.courseTemplate : ts.savedTemplate) : null}
+                caption={templateInfo?.source === "COURSE" ? ts.fromCourseTemplate : ts.clickToReplace}
                 isBusy={deck.isUploading}
                 onUpload={deck.uploadTemplate}
                 onRemove={deck.removeTemplate}
-                removeTitle={templateInfo?.source === "COURSE" ? "Für diese Sitzung das Standarddesign nutzen" : "Vorlage entfernen"}
-                note={templateInfo?.source === "COURSE" ? "Das Entfernen gilt nur für diese Sitzung." : undefined}
+                removeTitle={templateInfo?.source === "COURSE" ? ts.useDefaultDesign : ts.removeTemplate}
+                note={templateInfo?.source === "COURSE" ? ts.removeOnlyThisSession : undefined}
               />
             </div>
 
@@ -331,7 +334,7 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
               <>
                 <div style={{ height: '1px', background: 'var(--hestia-border)', margin: '12px 0' }} />
                 <div className="space-y-3">
-                  <h4 style={sidebarHeading}>Zu erledigen</h4>
+                  <h4 style={sidebarHeading}>{ts.toDo}</h4>
                   <SlidePrepTasks
                     slide={savedDeck[currentSlideIndex - 1]?.slide}
                     slideIndex={currentSlideIndex}
@@ -352,16 +355,16 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
                   <Presentation className="h-8 w-8" style={{ color: 'var(--hestia-text-muted)' }} />
                 </div>
                 <div>
-                  <p style={{ fontFamily: 'var(--hestia-font-display)', fontSize: '1.25rem', fontWeight: 600, color: 'var(--hestia-text)' }}>Noch keine Folien</p>
+                  <p style={{ fontFamily: 'var(--hestia-font-display)', fontSize: '1.25rem', fontWeight: 600, color: 'var(--hestia-text)' }}>{ts.noSlides}</p>
                   <p style={{ fontFamily: 'var(--hestia-font-body)', fontSize: '0.875rem', color: 'var(--hestia-text-muted)', marginTop: '4px' }}>
-                    Klicke auf <strong>Erzeugen</strong>, um die Folien zu bauen.
+                    {ts.noSlidesHintBefore}<strong>{ts.generate}</strong>{ts.noSlidesHintAfter}
                   </p>
                 </div>
               </div>
             ) : isEditMode ? (
               <div className="flex flex-col flex-1" style={{ background: 'var(--hestia-surface)' }}>
                 <div className="flex items-center justify-between px-4 h-12 shrink-0" style={{ borderBottom: '1px solid var(--hestia-border)' }}>
-                  <span style={{ fontFamily: 'var(--hestia-font-body)', fontSize: '0.875rem', fontWeight: 600, color: 'var(--hestia-text)' }}>Folien bearbeiten</span>
+                  <span style={{ fontFamily: 'var(--hestia-font-body)', fontSize: '0.875rem', fontWeight: 600, color: 'var(--hestia-text)' }}>{ts.editSlides}</span>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={leaveEditMode}
@@ -371,7 +374,7 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
                       onMouseEnter={(e) => e.currentTarget.style.background = 'var(--hestia-primary-muted)'}
                       onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                     >
-                      <X className="h-4 w-4" /> Abbrechen
+                      <X className="h-4 w-4" /> {t.common.cancel}
                     </button>
                     <button
                       onClick={() => { handleSaveEdits(); }}
@@ -382,7 +385,7 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
                       onMouseLeave={(e) => e.currentTarget.style.background = 'var(--hestia-primary)'}
                     >
                       {isSavingEdits ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                      Speichern
+                      {t.common.save}
                     </button>
                   </div>
                 </div>
@@ -390,20 +393,20 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
                 {currentSlideIndex === 0 ? (
                   <div className="flex-1 p-6 flex flex-col items-center justify-center text-center">
                     <div style={{ fontFamily: 'var(--hestia-font-mono)', fontSize: '0.75rem', color: 'var(--hestia-primary)', textTransform: 'uppercase', marginBottom: '8px' }}>
-                      {meta?.sessionType || "Vorlesungsfolien"}
+                      {meta?.sessionType || ts.lectureSlides}
                     </div>
                     <h3 style={{ fontFamily: 'var(--hestia-font-display)', fontSize: '2rem', fontWeight: 'bold', color: 'var(--hestia-text)' }}>
-                      {session.title || "Sitzung"}
+                      {session.title || ts.sessionFallback}
                     </h3>
                     <p style={{ fontFamily: 'var(--hestia-font-body)', fontSize: '0.875rem', color: 'var(--hestia-text-muted)', marginTop: '24px', maxWidth: '300px' }}>
-                      Die Titelfolie entsteht aus den Einstellungen der Sitzung und lässt sich hier nicht bearbeiten.
+                      {ts.titleSlideNote}
                     </p>
                   </div>
                 ) : current ? (
                   <SlideEditorForm slide={current.slide} onChange={patch => updateSlide(current, patch)} />
                 ) : (
                   <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--hestia-text-muted)', fontFamily: 'var(--hestia-font-body)', fontSize: '0.875rem' }}>
-                    Die Folie konnte nicht geladen werden.
+                    {ts.slideNotLoaded}
                   </div>
                 )}
               </div>
@@ -421,7 +424,7 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
                     {current?.slide.notes && (
                       <div className="mt-4 w-full p-5 rounded-lg border shrink-0 text-left" style={{ background: 'var(--hestia-bg)', borderColor: 'var(--hestia-border)' }}>
                         <h4 style={{ fontFamily: 'var(--hestia-font-mono)', fontSize: '0.75rem', fontWeight: 600, color: 'var(--hestia-primary)', textTransform: 'uppercase', marginBottom: '8px', letterSpacing: '0.05em' }}>
-                          Sprechernotizen
+                          {ts.speakerNotes}
                         </h4>
                         <p style={{ fontFamily: 'var(--hestia-font-body)', fontSize: '0.875rem', color: 'var(--hestia-text)', whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>
                           {renderBoldPlaceholders(current.slide.notes)}
@@ -440,13 +443,13 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
       <AlertDialog open={leaveDialog !== null} onOpenChange={(open) => { if (!open && !isSavingEdits) setLeaveDialog(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Deine Folienänderungen sind nicht gespeichert</AlertDialogTitle>
+            <AlertDialogTitle>{ts.unsavedTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              Speichere sie, bevor du weitermachst, oder verwirf sie.
+              {ts.unsavedDescription}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isSavingEdits} onClick={() => setLeaveDialog(null)}>Bleiben</AlertDialogCancel>
+            <AlertDialogCancel disabled={isSavingEdits} onClick={() => setLeaveDialog(null)}>{t.timetable.generated.stay}</AlertDialogCancel>
             <Button
               variant="outline"
               disabled={isSavingEdits}
@@ -458,7 +461,7 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
                 proceed?.();
               }}
             >
-              Verwerfen
+              {ts.discard}
             </Button>
             <Button
               disabled={isSavingEdits}
@@ -470,7 +473,7 @@ export function SlideWorkstation({ session, meta, goals, slidesCache, setSlidesC
                 proceed?.();
               }}
             >
-              {isSavingEdits ? <><RefreshCw className="h-4 w-4 mr-2 animate-spin" /> Wird gespeichert …</> : "Speichern und weiter"}
+              {isSavingEdits ? <><RefreshCw className="h-4 w-4 mr-2 animate-spin" /> {ts.saving}</> : ts.saveAndContinue}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

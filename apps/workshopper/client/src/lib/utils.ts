@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
+import { getT } from "@/i18n"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -15,13 +16,14 @@ export function getSessionStatus(session: any) {
   const isReadyForPrep = session.status === "complete" && session.currentStep !== "finished";
   const isDraft = session.status !== "complete";
 
-  let statusLabel = "In progress";
-  if (isFinished) statusLabel = "Completed";
-  else if (isReadyForPrep) statusLabel = "Ready for preparation";
+  const t = getT().app.status;
+  let statusLabel = t.inProgress;
+  if (isFinished) statusLabel = t.completed;
+  else if (isReadyForPrep) statusLabel = t.readyForPrep;
 
-  let statusShort = "Draft";
-  if (isFinished) statusShort = "Done";
-  else if (isReadyForPrep) statusShort = "Ready";
+  let statusShort = t.draft;
+  if (isFinished) statusShort = t.done;
+  else if (isReadyForPrep) statusShort = t.ready;
 
   let statusClass = "bg-amber-500/15 text-amber-600 dark:text-amber-400";
   if (isFinished) statusClass = "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400";

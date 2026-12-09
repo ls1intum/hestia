@@ -5,6 +5,7 @@ import type { LeaveGuard } from "@/hooks/useWizardState";
 import { toast } from "@/hooks/use-toast";
 import type { ActivityBlock, LearningGoalPlan, WorkshopInput, WorkshopSession } from "@/lib/workshop-generator";
 import { createBlockFromTemplate, phaseInfo } from "@/lib/phases";
+import { getT } from "@/i18n";
 import * as edits from "@/lib/block-edits";
 
 /** A timetable block with a stable id for drag and drop. */
@@ -171,7 +172,7 @@ export function useTimetableEditing({ initialSession, goals, meta, onSaveSession
       isDirty: () => isBusy() || pendingMappingsChanged(),
       confirmLeave: proceed => {
         if (isBusy()) {
-          toast({ title: "Die KI arbeitet noch an einem Block", description: "Warte bitte, bis sie fertig ist, bevor du den Schritt verlässt." });
+          toast({ title: getT().app.toasts.aiStillWorking, description: getT().app.toasts.aiStillWorkingDesc });
           return;
         }
         confirmLeave(proceed);

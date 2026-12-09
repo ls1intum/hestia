@@ -64,9 +64,30 @@ public class LlmService {
         }
     }
 
+    /**
+     * The line that makes generated text follow the client's UI language ("de" or "en"); empty for
+     * any other value, so a request without a language keeps the prompt as it was.
+     */
+    static String languageInstruction(String language) {
+        if ("de".equalsIgnoreCase(language)) {
+            return "LANGUAGE: Write all text you generate in German (address participants with the informal \"du\").";
+        }
+        if ("en".equalsIgnoreCase(language)) {
+            return "LANGUAGE: Write all text you generate in English.";
+        }
+        return "";
+    }
+
     private <T> T callWithStructuredOutput(String purpose, String systemTemplateName, String userTemplateName, Map<String, Object> model, BeanOutputConverter<T> converter, boolean useSecondary) {
+        return callWithStructuredOutput(purpose, systemTemplateName, userTemplateName, model, converter, useSecondary, "");
+    }
+
+    private <T> T callWithStructuredOutput(String purpose, String systemTemplateName, String userTemplateName, Map<String, Object> model, BeanOutputConverter<T> converter, boolean useSecondary, String languageLine) {
         String systemText = new PromptTemplate(readTemplate(systemTemplateName)).render(model);
         String userText = new PromptTemplate(readTemplate(userTemplateName)).render(model);
+        if (languageLine != null && !languageLine.isBlank()) {
+            userText = userText + "\n\n" + languageLine;
+        }
         
         if (converter != null) {
             userText = userText + "\n\n" + converter.getFormat();
@@ -95,13 +116,26 @@ public class LlmService {
 
     
     public List<GoalSuggestionDto> refineGoal(RefineGoalRequestDto request, String sessionType, String studentBackground, String subSkillsContext) {
+        return refineGoal(request, sessionType, studentBackground, subSkillsContext, null);
+    }
+
+    /**
+     * With a UI language, only the explanation ("message") follows it: the suggested goal texts stay
+     * in the language of the goal, since they replace the lecturer's own wording.
+     */
+    public List<GoalSuggestionDto> refineGoal(RefineGoalRequestDto request, String sessionType, String studentBackground, String subSkillsContext, String language) {
+        String languageLine = switch (language == null ? "" : language.toLowerCase()) {
+            case "de" -> "LANGUAGE OVERRIDE: Write \"message\" in German; keep \"values\" in the language of the learning goal text.";
+            case "en" -> "LANGUAGE OVERRIDE: Write \"message\" in English; keep \"values\" in the language of the learning goal text.";
+            default -> "";
+        };
         BeanOutputConverter<List<GoalSuggestionDto>> converter = new BeanOutputConverter<>(new ParameterizedTypeReference<List<GoalSuggestionDto>>() {});
         return callWithStructuredOutput("refine-goal", "refine-learning-goal-system", "refine-learning-goal-user",
                 Map.of("sessionType", sessionType,
                        "studentBackground", studentBackground != null ? studentBackground : "",
                        "goal", request.goal(),
                        "subSkillsContext", subSkillsContext != null ? subSkillsContext : ""),
-                converter, false);
+                converter, false, languageLine);
     }
     
     
@@ -126,7 +160,7 @@ public class LlmService {
                        "studentBackground", meta.studentBackground() != null ? meta.studentBackground() : "",
                        "learningGoals", goalsStr != null ? goalsStr : "",
                        "skeleton", skeletonStr != null ? skeletonStr : ""),
-                null, false);
+                null, false, languageInstruction(meta.language()));
     }
     
     public ActivityBlockDto hydrateActivityBlock(WorkshopInputDto meta, String sessionTypeLabel, String selectedActivitiesStr, String learningGoalsStr, String skeletonBlocksStr, String targetBlockStr, String evaluateRules, String availableMaterials, String lecturerMaterial) {
@@ -145,7 +179,7 @@ public class LlmService {
                        Map.entry("evaluateRules", evaluateRules != null ? evaluateRules : ""),
                        Map.entry("lecturerMaterial", lecturerMaterial != null && !lecturerMaterial.isBlank() ? lecturerMaterial : "NONE")
                 ),
-                converter, false);
+                converter, false, languageInstruction(meta.language()));
     }
 
     /** The order in which to teach the goals (1-based goal numbers), prerequisites first. */
@@ -158,13 +192,23 @@ public class LlmService {
     }
 
     public List<Map<String, Object>> generatePptxSlides(String type, Map<String, Object> model) {
+        return generatePptxSlides(type, model, null);
+    }
+
+    /** The slides of one block; {@code language} ("de"/"en", optional) is the UI language. */
+    public List<Map<String, Object>> generatePptxSlides(String type, Map<String, Object> model, String language) {
         BeanOutputConverter<List<Map<String, Object>>> converter = new BeanOutputConverter<>(new ParameterizedTypeReference<List<Map<String, Object>>>() {});
-        return callWithStructuredOutput("slide-block", "generate-slide-block-" + type + "-system", "generate-slide-block-" + type + "-user", model, converter, true);
+        return callWithStructuredOutput("slide-block", "generate-slide-block-" + type + "-system", "generate-slide-block-" + type + "-user", model, converter, true, languageInstruction(language));
     }
 
     public Map<String, Object> generatePptxSlide(String type, Map<String, Object> model) {
+        return generatePptxSlide(type, model, null);
+    }
+
+    /** One slide of a block; {@code language} ("de"/"en", optional) is the UI language. */
+    public Map<String, Object> generatePptxSlide(String type, Map<String, Object> model, String language) {
         BeanOutputConverter<Map<String, Object>> converter = new BeanOutputConverter<>(new ParameterizedTypeReference<Map<String, Object>>() {});
-        return callWithStructuredOutput("slide-block", "generate-slide-block-" + type + "-system", "generate-slide-block-" + type + "-user", model, converter, true);
+        return callWithStructuredOutput("slide-block", "generate-slide-block-" + type + "-system", "generate-slide-block-" + type + "-user", model, converter, true, languageInstruction(language));
     }
 
     /** Extracts the planning facts (title, date, times, participants, …) from a pasted invitation. */

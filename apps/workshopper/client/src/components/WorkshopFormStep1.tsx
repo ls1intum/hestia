@@ -9,6 +9,7 @@ import { WorkshopInput, SessionType, InvitationDetails, MAX_MATERIAL_CHARS } fro
 import { rangeMinutes, addMinutes } from "@/lib/time-range";
 import { InvitationImport } from "./InvitationImport";
 import { SessionMaterialField } from "./SessionMaterialField";
+import { useI18n } from "@/hooks/use-language";
 
 interface Props {
   onNext: (input: Partial<WorkshopInput>) => void;
@@ -27,6 +28,8 @@ type DurationMode = "minutes" | "range";
 const clampDuration = (n: number) => Math.max(0, Math.min(MAX_DURATION, n));
 
 export default function WorkshopFormStep1({ onNext, isLoading = false, initialInput, entityType = "SESSION", onBack, onChange }: Props) {
+  const { t } = useI18n();
+  const f = t.forms.step1;
   const isSession = entityType === "SESSION";
   const [title, setTitle] = useState(initialInput?.title ?? "");
   const [duration, setDuration] = useState<number | "">(initialInput?.duration ?? 90);
@@ -94,33 +97,33 @@ export default function WorkshopFormStep1({ onNext, isLoading = false, initialIn
   /** Fills in what the invitation states; fields it doesn't mention keep their value. */
   const applyInvitation = (d: InvitationDetails): string[] => {
     const filled: string[] = [];
-    if (d.title) { setTitle(d.title.slice(0, 200)); filled.push("Titel"); }
-    if (d.sessionType) { setSessionType(d.sessionType); filled.push("Art"); }
+    if (d.title) { setTitle(d.title.slice(0, 200)); filled.push(f.filled.title); }
+    if (d.sessionType) { setSessionType(d.sessionType); filled.push(f.filled.type); }
     if (d.startTime && (d.endTime || d.duration)) {
       const end = d.endTime ?? addMinutes(d.startTime, d.duration ?? 0);
       if (end) {
         setStartTime(d.startTime);
         setEndTime(end);
         setDurationMode("range");
-        filled.push("Uhrzeit");
+        filled.push(f.filled.time);
       } else if (d.duration) {
         setDuration(clampDuration(d.duration));
         setDurationMode("minutes");
-        filled.push("Dauer");
+        filled.push(f.filled.duration);
       }
     } else if (d.duration) {
       setDuration(clampDuration(d.duration));
       setDurationMode("minutes");
-      filled.push("Dauer");
+      filled.push(f.filled.duration);
     } else if (d.startTime) {
       setStartTime(d.startTime);
     }
-    if (d.participants) { setParticipants(Math.min(500, d.participants)); filled.push("Teilnehmende"); }
-    if (d.studentBackground) { setStudentBackground(d.studentBackground.slice(0, 200)); filled.push("Zielgruppe"); }
-    if (isSession && d.date) { setDate(d.date); filled.push("Datum"); }
-    if (isSession && d.location) { setLocation(d.location.slice(0, 200)); filled.push("Ort"); }
+    if (d.participants) { setParticipants(Math.min(500, d.participants)); filled.push(f.filled.participants); }
+    if (d.studentBackground) { setStudentBackground(d.studentBackground.slice(0, 200)); filled.push(f.filled.background); }
+    if (isSession && d.date) { setDate(d.date); filled.push(f.filled.date); }
+    if (isSession && d.location) { setLocation(d.location.slice(0, 200)); filled.push(f.filled.location); }
     // Details of the topic help the generation; added as own material unless there is some already
-    if (isSession && d.notes && !material.trim()) { setMaterial(d.notes.slice(0, MAX_MATERIAL_CHARS)); filled.push("Material (Details aus der Einladung)"); }
+    if (isSession && d.notes && !material.trim()) { setMaterial(d.notes.slice(0, MAX_MATERIAL_CHARS)); filled.push(f.filled.material); }
     return filled;
   };
 
@@ -135,10 +138,10 @@ export default function WorkshopFormStep1({ onNext, isLoading = false, initialIn
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1.5">
             <CardTitle className="font-display text-3xl">
-              {entityType === "COURSE" ? "Kurs einrichten" : "Sitzung einrichten"}
+              {entityType === "COURSE" ? f.titleCourse : f.titleSession}
             </CardTitle>
             <CardDescription>
-              Die Eckdaten für {entityType === "COURSE" ? "deinen Kurs" : "deine Sitzung"}.
+              {entityType === "COURSE" ? f.descriptionCourse : f.descriptionSession}
             </CardDescription>
           </div>
           {isSession && <InvitationImport onApply={applyInvitation} disabled={isLoading} />}
@@ -149,12 +152,12 @@ export default function WorkshopFormStep1({ onNext, isLoading = false, initialIn
           {/* Title — required for courses, optional for sessions */}
           <div className="space-y-2">
             <Label htmlFor="title" className="font-body font-medium">
-              {entityType === "COURSE" ? "Kurstitel" : "Titel der Sitzung"}
-              {isSession && <span className="text-muted-foreground font-normal"> (optional)</span>}
+              {entityType === "COURSE" ? f.courseTitle : f.sessionTitle}
+              {isSession && <span className="text-muted-foreground font-normal"> {f.optional}</span>}
             </Label>
             <Input
               id="title"
-              placeholder={entityType === "COURSE" ? "z.B. Einführung in Machine Learning" : "z.B. Woche 3 – Regressionsanalyse"}
+              placeholder={entityType === "COURSE" ? f.courseTitlePlaceholder : f.sessionTitlePlaceholder}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               disabled={isLoading}
@@ -165,23 +168,20 @@ export default function WorkshopFormStep1({ onNext, isLoading = false, initialIn
 
           {/* Session Type */}
           <div className="space-y-2">
-            <Label htmlFor="sessionType" className="font-body font-medium">Art der Sitzung</Label>
+            <Label htmlFor="sessionType" className="font-body font-medium">{f.sessionType}</Label>
             <Select value={sessionType} onValueChange={(v) => setSessionType(v as SessionType)} disabled={isLoading}>
               <SelectTrigger id="sessionType">
-                <SelectValue placeholder="Art wählen" />
+                <SelectValue placeholder={f.sessionTypePlaceholder} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="lecture">Vorlesung</SelectItem>
-                <SelectItem value="workshop">Workshop</SelectItem>
-                <SelectItem value="exercise">Übung</SelectItem>
-                <SelectItem value="seminar">Seminar</SelectItem>
-                <SelectItem value="practical">Praktikum</SelectItem>
-                <SelectItem value="other">Andere…</SelectItem>
+                {(["lecture", "workshop", "exercise", "seminar", "practical", "other"] as const).map((type) => (
+                  <SelectItem key={type} value={type}>{f.sessionTypes[type]}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
             {sessionType === "other" && (
               <Input
-                placeholder="Welche Art?"
+                placeholder={f.sessionTypeOtherPlaceholder}
                 value={sessionTypeOther}
                 onChange={(e) => setSessionTypeOther(e.target.value)}
                 maxLength={100}
@@ -196,15 +196,15 @@ export default function WorkshopFormStep1({ onNext, isLoading = false, initialIn
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="date" className="font-body font-medium">
-                  Datum <span className="text-muted-foreground font-normal">(optional)</span>
+                  {f.date} <span className="text-muted-foreground font-normal">{f.optional}</span>
                 </Label>
                 <Input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={isLoading} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="location" className="font-body font-medium">
-                  Ort <span className="text-muted-foreground font-normal">(optional)</span>
+                  {f.location} <span className="text-muted-foreground font-normal">{f.optional}</span>
                 </Label>
-                <Input id="location" placeholder="z.B. Raum 0.001 oder Zoom" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={200} disabled={isLoading} />
+                <Input id="location" placeholder={f.locationPlaceholder} value={location} onChange={(e) => setLocation(e.target.value)} maxLength={200} disabled={isLoading} />
               </div>
             </div>
           )}
@@ -213,10 +213,10 @@ export default function WorkshopFormStep1({ onNext, isLoading = false, initialIn
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label htmlFor={durationMode === "range" ? "startTime" : "duration"} className="font-body font-medium">
-                {durationMode === "range" ? "Uhrzeit" : "Dauer (Minuten)"}
+                {durationMode === "range" ? f.time : f.durationMinutes}
               </Label>
-              <div className="inline-flex rounded-md border border-border/60 p-0.5 text-xs" role="group" aria-label="Dauer angeben als">
-                {([["minutes", "Dauer"], ["range", "Von – bis"]] as const).map(([mode, label]) => (
+              <div className="inline-flex rounded-md border border-border/60 p-0.5 text-xs" role="group" aria-label={f.durationModeGroup}>
+                {([["minutes", f.modeMinutes], ["range", f.modeRange]] as const).map(([mode, label]) => (
                   <button
                     key={mode}
                     type="button"
@@ -249,24 +249,24 @@ export default function WorkshopFormStep1({ onNext, isLoading = false, initialIn
               />
             ) : (
               <div className="flex items-center gap-2">
-                <Input id="startTime" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required disabled={isLoading} aria-label="Beginn" />
+                <Input id="startTime" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required disabled={isLoading} aria-label={f.start} />
                 <span className="text-muted-foreground">–</span>
-                <Input id="endTime" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required disabled={isLoading} aria-label="Ende" />
+                <Input id="endTime" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required disabled={isLoading} aria-label={f.end} />
                 <span className="text-sm text-muted-foreground font-body whitespace-nowrap min-w-[5.5rem] text-right">
-                  {rangeDuration !== null ? `= ${rangeDuration} Min.` : ""}
+                  {rangeDuration !== null ? f.rangeMinutes(rangeDuration) : ""}
                 </span>
               </div>
             )}
-            {rangeInvalid && <p className="text-xs text-destructive font-body">Das Ende muss nach dem Beginn liegen.</p>}
-            {rangeIncomplete && <p className="text-xs text-muted-foreground font-body">Gib Beginn und Ende an, die Dauer wird daraus berechnet.</p>}
+            {rangeInvalid && <p className="text-xs text-destructive font-body">{f.rangeInvalid}</p>}
+            {rangeIncomplete && <p className="text-xs text-muted-foreground font-body">{f.rangeIncomplete}</p>}
             {effectiveDuration > MAX_DURATION && (
-              <p className="text-xs text-destructive font-body">Höchstens {MAX_DURATION} Minuten (8 Stunden); geplant werden {MAX_DURATION} Minuten.</p>
+              <p className="text-xs text-destructive font-body">{f.tooLong(MAX_DURATION)}</p>
             )}
           </div>
 
           {/* Participants */}
           <div className="space-y-2">
-            <Label htmlFor="participants" className="font-body font-medium">Teilnehmende</Label>
+            <Label htmlFor="participants" className="font-body font-medium">{f.participants}</Label>
             <Input
               id="participants"
               type="number"
@@ -288,11 +288,11 @@ export default function WorkshopFormStep1({ onNext, isLoading = false, initialIn
           {/* Student Background */}
           <div className="space-y-2">
             <Label htmlFor="background" className="font-body font-medium">
-              Zielgruppe / Vorwissen <span className="text-muted-foreground font-normal">(optional)</span>
+              {f.background} <span className="text-muted-foreground font-normal">{f.optional}</span>
             </Label>
             <Input
               id="background"
-              placeholder="z.B. Bachelor 3. Semester, Master, gemischt, Berufstätige…"
+              placeholder={f.backgroundPlaceholder}
               value={studentBackground}
               onChange={(e) => setStudentBackground(e.target.value)}
               maxLength={200}
@@ -305,18 +305,18 @@ export default function WorkshopFormStep1({ onNext, isLoading = false, initialIn
 
           {/* I-1: show hint when duration is too short */}
           {effectiveDuration > 0 && effectiveDuration < 10 && (
-            <p className="text-xs text-destructive font-body">Mindestens 10 Minuten.</p>
+            <p className="text-xs text-destructive font-body">{f.tooShort}</p>
           )}
 
           <div className="flex justify-between pt-2">
             {/* N-4: back button when in course-session editing mode */}
             {onBack ? (
               <Button type="button" variant="outline" onClick={onBack} disabled={isLoading} className="gap-2 font-body">
-                <ArrowLeft className="h-4 w-4" /> Zurück
+                <ArrowLeft className="h-4 w-4" /> {t.common.back}
               </Button>
             ) : <div />}
             <Button type="submit" size="lg" className="px-10 font-body font-semibold text-base gap-2" disabled={!canSubmit}>
-              Weiter <ArrowRight className="h-4 w-4" />
+              {t.common.next} <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
         </form>

@@ -13,11 +13,14 @@ import CourseSummary from "@/components/CourseSummary";
 import CourseTemplateStep from "@/components/CourseTemplateStep";
 import WorkshopFinalReview from "@/components/WorkshopFinalReview";
 import { MoveSessionDialog } from "@/components/MoveSessionDialog";
-import { PERSONAL_COURSE_LABEL } from "@/lib/workshop-generator";
+import { personalCourseLabel } from "@/lib/workshop-generator";
 import { Toaster } from "@/components/ui/toaster";
 import { PrivacyDialogs } from "@/components/PrivacyDialogs";
 import { FeedbackButton, type FeedbackClasses } from "@/components/FeedbackButton";
 import { Button } from "@/components/ui/button";
+import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { LegalFooter } from "@/components/LegalFooter";
+import { useI18n } from "@/hooks/use-language";
 import hestiaLogoLight from "@/assets/logos/wordmark-light.svg";
 import hestiaLogoDark from "@/assets/logos/wordmark-dark.svg";
 import { finishSession, saveSlides, errorMessage, handleAuthError } from "@/lib/api";
@@ -42,6 +45,8 @@ const FEEDBACK_CLASSES: FeedbackClasses = {
 const FORM_STEPS: Step[] = ["input-1", "input-2", "input-2b"];
 
 export default function App() {
+  // Consuming the language here renders the whole tree again when it changes
+  const { t } = useI18n();
   const wizard = useWizardState();
   /** The step to open once the user confirms leaving an edited timetable. */
   const [timelineBackTarget, setTimelineBackTarget] = useState<Step>("goals");
@@ -85,8 +90,9 @@ export default function App() {
   if (view === "dashboard") {
     return (
       <>
-        <div className="absolute top-4 right-4 z-10">
-          <Button variant="ghost" size="icon" onClick={toggleDark} aria-label="Dunkelmodus umschalten">
+        <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+          <LanguageSwitch />
+          <Button variant="ghost" size="icon" onClick={toggleDark} aria-label={t.common.toggleDark}>
             {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
         </div>
@@ -94,17 +100,18 @@ export default function App() {
           onQuickCreate={quickCreateSession}
           onResumeSession={resumeSession}
         />
+        <LegalFooter />
         {isLoading && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 backdrop-blur-sm">
             <div className="flex flex-col items-center gap-3 text-center">
               <Loader2 className="h-10 w-10 animate-spin text-primary" />
-              <p className="font-body font-medium text-foreground">Sitzung wird geöffnet…</p>
+              <p className="font-body font-medium text-foreground">{t.app.loading.openingSession}</p>
             </div>
           </div>
         )}
         <Toaster />
         <PrivacyDialogs />
-        <FeedbackButton tool="WORKSHOPPER" page={`${import.meta.env.BASE_URL}dashboard`} classes={FEEDBACK_CLASSES} />
+        <FeedbackButton tool="WORKSHOPPER" page={`${import.meta.env.BASE_URL}dashboard`} classes={FEEDBACK_CLASSES} texts={t.dashboard.feedback} />
       </>
     );
   }
@@ -115,7 +122,7 @@ export default function App() {
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-border/50 bg-background/80 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
-          <button onClick={() => confirmLeave(() => { flushDraft(); setView("dashboard"); })} className="flex items-center gap-3 hover:opacity-80 transition-opacity shrink-0" title="Zurück zu meinen Kursen und Sitzungen">
+          <button onClick={() => confirmLeave(() => { flushDraft(); setView("dashboard"); })} className="flex items-center gap-3 hover:opacity-80 transition-opacity shrink-0" title={t.app.header.backToDashboard}>
             <ArrowLeft className="h-5 w-5 text-muted-foreground" />
             <img src={hestiaLogoLight} alt="HESTIA" className="h-6 w-auto dark:hidden" />
             <img src={hestiaLogoDark} alt="HESTIA" className="h-6 w-auto hidden dark:block" />
@@ -166,12 +173,13 @@ export default function App() {
           </div>
 
           {entityType === "SESSION" && sessionId && sessionCourse && (
-            <Button variant="outline" size="sm" onClick={() => setMoveDialogOpen(true)} className="shrink-0" title="Sitzung in einen anderen Kurs verschieben">
-              {sessionCourse.personal ? PERSONAL_COURSE_LABEL : "Kurs"}: verschieben…
+            <Button variant="outline" size="sm" onClick={() => setMoveDialogOpen(true)} className="shrink-0" title={t.app.header.moveTitle}>
+              {t.app.header.move(sessionCourse.personal ? personalCourseLabel() : t.app.header.course)}
             </Button>
           )}
 
-          <Button variant="ghost" size="icon" onClick={toggleDark} aria-label="Dunkelmodus umschalten" className="shrink-0">
+          <LanguageSwitch />
+          <Button variant="ghost" size="icon" onClick={toggleDark} aria-label={t.common.toggleDark} className="shrink-0">
             {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </Button>
         </div>
@@ -296,7 +304,7 @@ export default function App() {
               if (slides) {
                 setSlidesCache(slides);
                 if (sessionId) saveSlides(sessionId, slides).catch(e => {
-                  if (!handleAuthError(e)) toast({ title: "Slides could not be re-ordered", description: errorMessage(e, "Please regenerate them in Preparation."), variant: "destructive" });
+                  if (!handleAuthError(e)) toast({ title: t.app.toasts.slidesReorderFailed, description: errorMessage(e, t.app.toasts.slidesReorderFailedDesc), variant: "destructive" });
                 });
               }
               setSession(updatedSession);
@@ -308,8 +316,8 @@ export default function App() {
         {step === "prepare" && session && (
           <div className="space-y-6">
             <div>
-              <h2 className="font-display font-semibold text-2xl">Vorbereitung</h2>
-              <p className="text-muted-foreground font-body text-sm mt-1">Bring deinen Ablauf nach OpenSlides und hak ab, was vor der Sitzung zu tun ist.</p>
+              <h2 className="font-display font-semibold text-2xl">{t.app.prepare.heading}</h2>
+              <p className="text-muted-foreground font-body text-sm mt-1">{t.app.prepare.intro}</p>
             </div>
             <OpenSlidesExport session={session} meta={workshopInput} goals={refinedGoals} />
             <SessionPrepList
@@ -331,7 +339,7 @@ export default function App() {
                 onClick={() => setShowSlideWorkstation(true)}
                 className="text-sm font-body text-muted-foreground underline underline-offset-2 hover:text-foreground"
               >
-                Folien stattdessen mit der KI erzeugen (PowerPoint) …
+                {t.app.prepare.slidesInstead}
               </button>
             ) : (
             <SlideWorkstation
@@ -363,7 +371,7 @@ export default function App() {
             )}
             <div className="mt-8 flex justify-between items-center bg-surface p-4 rounded-xl border shadow-sm">
               <Button variant="outline" onClick={() => confirmLeave(() => setStep("timeline"))} className="gap-2 font-body shrink-0 bg-transparent border-[1.5px] border-primary text-primary hover:bg-primary/5 transition-all duration-150">
-                <ArrowLeft className="h-4 w-4" /> Ablauf
+                <ArrowLeft className="h-4 w-4" /> {t.app.prepare.back}
               </Button>
               <Button
                 onClick={() => confirmLeave(() => {
@@ -374,7 +382,7 @@ export default function App() {
                 })}
                 className="gap-2 shadow-md hover:shadow-lg bg-primary text-primary-foreground font-semibold shrink-0 rounded-lg transition-all duration-150"
               >
-                Prüfen & exportieren <ArrowRight className="h-4 w-4" />
+                {t.app.prepare.next} <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           </div>
@@ -390,7 +398,7 @@ export default function App() {
             onDone={async () => {
               // C-2: surface an error instead of silently doing nothing
               if (!sessionId) {
-                toast({ title: "Cannot finish session", description: "Session ID is missing — please go back and re-save.", variant: "destructive" });
+                toast({ title: t.app.toasts.cannotFinish, description: t.app.toasts.cannotFinishDesc, variant: "destructive" });
                 return;
               }
               setIsLoading(true);
@@ -398,11 +406,11 @@ export default function App() {
                 const saved = await persistDraft(buildDraft(workshopInput, refinedGoals, currentSkeleton ?? undefined, session, completedTasks), "finished", sessionId, currentCourseId);
                 if (!saved) return; // the reason was shown
                 await finishSession(sessionId);
-                toast({ title: "Session completed!" });
+                toast({ title: t.app.toasts.sessionCompleted });
                 setIsFinished(true);
                 setView("dashboard");
               } catch (e) {
-                if (!handleAuthError(e)) toast({ title: "Save failed", description: errorMessage(e, "Please try again."), variant: "destructive" });
+                if (!handleAuthError(e)) toast({ title: t.app.toasts.saveFailed, description: errorMessage(e, t.app.toasts.tryAgain), variant: "destructive" });
               } finally {
                 setIsLoading(false);
               }
@@ -410,12 +418,13 @@ export default function App() {
           />
         )}
       </main>
+      <LegalFooter />
 
       {isLoading && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-3 text-center">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
-            <p className="font-body font-medium text-foreground">Loading…</p>
+            <p className="font-body font-medium text-foreground">{t.app.loading.generic}</p>
           </div>
         </div>
       )}
@@ -424,12 +433,12 @@ export default function App() {
       {settingsLeaveDialog && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 backdrop-blur-sm p-4">
           <div className="bg-card border border-border rounded-2xl shadow-2xl p-6 max-w-sm w-full space-y-4">
-            <h3 className="font-display font-semibold text-lg text-foreground">Your settings are not saved</h3>
+            <h3 className="font-display font-semibold text-lg text-foreground">{t.app.settingsLeave.title}</h3>
             <p className="text-sm text-muted-foreground font-body">
-              You changed the {entityType === "COURSE" ? "course" : "session"} settings. Save them before you continue, or discard the changes.
+              {t.app.settingsLeave.body(entityType === "COURSE")}
             </p>
             <div className="flex justify-end gap-2 pt-2 flex-wrap">
-              <Button variant="outline" disabled={isSavingSettings} onClick={() => setSettingsLeaveDialog(null)}>Stay</Button>
+              <Button variant="outline" disabled={isSavingSettings} onClick={() => setSettingsLeaveDialog(null)}>{t.app.settingsLeave.stay}</Button>
               <Button
                 variant="outline"
                 disabled={isSavingSettings}
@@ -441,7 +450,7 @@ export default function App() {
                   proceed();
                 }}
               >
-                Discard changes
+                {t.app.settingsLeave.discard}
               </Button>
               <Button
                 disabled={isSavingSettings}
@@ -459,7 +468,7 @@ export default function App() {
                   proceed();
                 }}
               >
-                {isSavingSettings ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving…</> : "Save and continue"}
+                {isSavingSettings ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> {t.app.settingsLeave.saving}</> : t.app.settingsLeave.saveAndContinue}
               </Button>
             </div>
           </div>
@@ -470,13 +479,12 @@ export default function App() {
       {showTimelineBackConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 backdrop-blur-sm p-4">
           <div className="bg-card border border-border rounded-2xl shadow-2xl p-6 max-w-sm w-full space-y-4">
-            <h3 className="font-display font-semibold text-lg text-foreground">Leave the edited timetable?</h3>
+            <h3 className="font-display font-semibold text-lg text-foreground">{t.app.timelineBack.title}</h3>
             <p className="text-sm text-muted-foreground font-body">
-              Your timetable edits are saved and stay when you come back. But continuing from the Goals step
-              generates a new timetable, which replaces your edits.
+              {t.app.timelineBack.body}
             </p>
             <div className="flex justify-end gap-3 pt-2">
-              <Button variant="outline" onClick={() => setShowTimelineBackConfirm(false)}>Stay here</Button>
+              <Button variant="outline" onClick={() => setShowTimelineBackConfirm(false)}>{t.app.timelineBack.stay}</Button>
               <Button
                 variant="destructive"
                 onClick={() => {
@@ -484,7 +492,7 @@ export default function App() {
                   setStep(timelineBackTarget);
                 }}
               >
-                Go back anyway
+                {t.app.timelineBack.leave}
               </Button>
             </div>
           </div>

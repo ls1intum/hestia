@@ -1,3 +1,5 @@
+import { getT, type Dictionary } from "@/i18n";
+
 export type ActivityMode = "setup" | "lecture" | "practice" | "evaluate" | "summary" | "break";
 
 export const MODE_COLORS: Record<ActivityMode, { border: string; dot: string; bgTint: string; badgeBg: string; badgeText: string }> = {
@@ -50,19 +52,19 @@ export const getStepMode = (text: string, parentMode: ActivityMode): ActivityMod
   if (t.includes("concept map") || /^(?:\d+\s*(?:min|m)[\s—:-]*)?task[:\s]/.test(t)) return "practice";
   if (t.includes("lecture") || t.includes("presentation") || t.includes("explain") || t.includes("concept")) return "lecture";
   if (t.includes("evaluate") || t.includes("understanding check") || t.includes("assessment") || t.includes("assess")) return "evaluate";
-  if (t.includes("summary") || t.includes("wrap up") || t.includes("conclusion")) return "summary";
+  if (t.includes("summary") || t.includes("wrap up") || t.includes("conclusion") || t.includes("abschluss")) return "summary";
   if (t.includes("prompt") || t.includes("question") || t.includes("q&a") || t.includes("quiz") || t.includes("discuss") || t.includes("share") || t.includes("brainstorm") || t.includes("feedback") || t.includes("activity") || t.includes("exercise") || t.includes("practice") || t.includes("role play") || t.includes("simulate")) return "practice";
-  if (t.includes("welcome") || t.includes("intro")) return "setup";
+  if (t.includes("welcome") || t.includes("intro") || t.includes("begrüß")) return "setup";
   if (t.includes("break") || t.includes("pause")) return "break";
   return parentMode;
 };
 
 export const getSectionMode = (label: string, defaultMode: ActivityMode): ActivityMode => {
   const l = label.toLowerCase();
-  if (l.includes("explain") || l.includes("lecture") || l.includes("instructor")) return "lecture";
+  if (l.includes("explain") || l.includes("lecture") || l.includes("instructor") || l.includes("erklär")) return "lecture";
   if (l.includes("evaluate") || l.includes("check") || l.includes("assessment")) return "evaluate";
-  if (l.includes("summary") || l.includes("wrap") || l.includes("conclusion")) return "summary";
-  if (l.includes("practice") || l.includes("activity") || l.includes("participant") || l.includes("discuss") || l.includes("share") || l.includes("quiz")) return "practice";
+  if (l.includes("summary") || l.includes("wrap") || l.includes("conclusion") || l.includes("zusammenfass") || l.includes("abschluss")) return "summary";
+  if (l.includes("practice") || l.includes("activity") || l.includes("participant") || l.includes("discuss") || l.includes("share") || l.includes("quiz") || l.includes("üb") || l.includes("teilnehm")) return "practice";
   return defaultMode;
 };
 
@@ -77,9 +79,9 @@ export const getStepEmoji = (text: string) => {
   if (t.includes("design sprint") || t.includes("prototype")) return "🚀";
   if (t.includes("discuss") || t.includes("share")) return "💬";
   if (t.includes("brainstorm") || t.includes("ideate")) return "💡";
-  if (t.includes("review") || t.includes("feedback") || t.includes("evaluate")) return "✅";
-  if (t.includes("welcome") || t.includes("intro")) return "👋";
-  if (t.includes("wrap") || t.includes("summary") || t.includes("conclusion")) return "🏁";
+  if (t.includes("review") || t.includes("feedback") || t.includes("evaluate") || t.includes("wiederhol")) return "✅";
+  if (t.includes("welcome") || t.includes("intro") || t.includes("begrüß")) return "👋";
+  if (t.includes("wrap") || t.includes("summary") || t.includes("conclusion") || t.includes("abschluss")) return "🏁";
   if (t.includes("break") || t.includes("pause")) return "☕";
   if (t.includes("read") || t.includes("case study")) return "📖";
   if (t.includes("video") || t.includes("watch")) return "🎥";
@@ -90,78 +92,97 @@ export const getStepEmoji = (text: string) => {
 
 export interface ActivityInfo {
   emoji: string;
+  /** The activity's name; stored in drafts and sent to the server, so it is never translated. */
   name: string;
-  desc: string;
+  /** The description in the UI language */
+  readonly desc: string;
 }
 
 export interface ActivityGroup {
-  label: string;
+  /** Stable key of the group (English) */
+  key: string;
+  /** The group's name in the UI language */
+  readonly label: string;
   groupEmoji: string;
   activities: ActivityInfo[];
 }
 
+type ActivityDescKey = keyof Dictionary["app"]["activityDesc"];
+
+/** A catalogue entry whose description follows the UI language. */
+const activity = (emoji: string, name: string, key: ActivityDescKey): ActivityInfo => ({
+  emoji,
+  name,
+  get desc() { return getT().app.activityDesc[key]; },
+});
+
 export const ACTIVITY_GROUPS: ActivityGroup[] = [
   {
-    label: "Individual",
+    key: "Individual",
+    get label() { return getT().app.activityGroups[this.key] ?? this.key; },
     groupEmoji: "👤",
     activities: [
-      { emoji: "✅", name: "Quiz / Polls", desc: "Short, structured questions used to check understanding, gather opinions, or gauge the room in real time. Quick to run and useful for engagement or knowledge checks." },
-      { emoji: "🛠️", name: "Hands-on Practice", desc: "A guided, practical exercise where participants directly apply a skill or tool themselves rather than just observing. Reinforces learning through doing and immediate feedback." },
-      { emoji: "🗺️", name: "Concept Mapping", desc: "Each participant (or pair) draws a concept map of the topic: the key concepts as nodes, connected by arrows labelled with their relation, then compares or explains the map. Best for Understand and Analyze goals and relational (SOLO) thinking, where the point is how ideas connect." },
-      { emoji: "⚡", name: "Quick Check", desc: "A short formative check without equipment: each participant answers one short question on their own, explains the answer to a neighbour in a minute, or does a quick self-test; then the answer is revealed. Checks understanding, it is not practice." },
-      { emoji: "📝", name: "Worked Problem", desc: "A problem with a known correct path, useful when you want to assess apply before moving to open-ended practice." },
+      activity("✅", "Quiz / Polls", "quiz"),
+      activity("🛠️", "Hands-on Practice", "handsOn"),
+      activity("🗺️", "Concept Mapping", "conceptMap"),
+      activity("⚡", "Quick Check", "quickCheck"),
+      activity("📝", "Worked Problem", "workedProblem"),
     ],
   },
   {
-    label: "Pair",
+    key: "Pair",
+    get label() { return getT().app.activityGroups[this.key] ?? this.key; },
     groupEmoji: "👥",
     activities: [
-      { emoji: "🧠", name: "Think-Pair-Share", desc: "A three-step structure: individuals first reflect alone, then discuss with a partner, then share with the wider group. Balances independent thinking with collaborative discussion." },
-      { emoji: "🤝", name: "Peer Review", desc: "Participants evaluate and give constructive feedback on each other's work. Builds critical thinking and exposes people to different approaches and standards." },
+      activity("🧠", "Think-Pair-Share", "thinkPairShare"),
+      activity("🤝", "Peer Review", "peerReview"),
     ],
   },
   {
-    label: "Small Group",
+    key: "Small Group",
+    get label() { return getT().app.activityGroups[this.key] ?? this.key; },
     groupEmoji: "👥👥",
     activities: [
-      { emoji: "🎭", name: "Role Play", desc: "Participants act out defined roles or scenarios to practice skills, explore perspectives, or simulate real-life interactions in a low-stakes environment. Great for building empathy and interpersonal skills." },
-      { emoji: "🕵️‍♂️", name: "Case Study", desc: "An in-depth analysis of a real or realistic scenario, where participants examine context, decisions, and outcomes to extract practical lessons. Ideal for applying theory to real-world situations." },
-      { emoji: "💡", name: "Brainstorming", desc: "A free-flowing idea-generation session where quantity and creativity are prioritized over immediate judgment. Useful for problem-solving and innovation." },
-      { emoji: "🚀", name: "Design Sprint / Prototype Challenge", desc: "Group builds a small artifact (a plan, a mockup, a solution outline) in a time-boxed session. Cleanest option for testing the create level." },
+      activity("🎭", "Role Play", "rolePlay"),
+      activity("🕵️‍♂️", "Case Study", "caseStudy"),
+      activity("💡", "Brainstorming", "brainstorming"),
+      activity("🚀", "Design Sprint / Prototype Challenge", "designSprint"),
     ],
   },
   {
-    label: "Whole Class",
+    key: "Whole Class",
+    get label() { return getT().app.activityGroups[this.key] ?? this.key; },
     groupEmoji: "🏛️",
     activities: [
-      { emoji: "🗣️", name: "Group Discussion", desc: "An open conversation among participants to explore a topic collaboratively, share perspectives, and build on each other's ideas. Best for surfacing diverse viewpoints and encouraging active listening." },
-      { emoji: "🙋‍♀️", name: "Q&A Session", desc: "A dedicated segment where participants can ask questions and receive direct answers from a facilitator or expert. Clarifies doubts and encourages open dialogue." },
-      { emoji: "⚖️", name: "Debate", desc: "Two sides argue a position with evidence. Strong for evaluating and weighing competing options rather than critiquing one artifact." },
+      activity("🗣️", "Group Discussion", "groupDiscussion"),
+      activity("🙋‍♀️", "Q&A Session", "qa"),
+      activity("⚖️", "Debate", "debate"),
     ],
   },
 ];
 
 export const getMechanicDescription = (mechanic: string) => {
   const m = String(mechanic).toLowerCase();
-  if (m.includes("concept map")) return "Each participant (or pair) draws a concept map of the topic: the key concepts as nodes, connected by arrows labelled with their relation, then compares or explains the map. Best for Understand and Analyze goals and relational (SOLO) thinking, where the point is how ideas connect.";
-  if (m.includes("quick check")) return "A short formative check without equipment: each participant answers one short question on their own, explains the answer to a neighbour in a minute, or does a quick self-test; then the answer is revealed. Checks understanding, it is not practice.";
-  if (m.includes("think-pair-share") || m.includes("think pair share")) return "A three-step structure: individuals first reflect alone, then discuss with a partner, then share with the wider group. Balances independent thinking with collaborative discussion.";
-  if (m.includes("brainstorm")) return "A free-flowing idea-generation session where quantity and creativity are prioritized over immediate judgment. Useful for problem-solving and innovation.";
-  if (m.includes("role play") || m.includes("role-play")) return "Participants act out defined roles or scenarios to practice skills, explore perspectives, or simulate real-life interactions in a low-stakes environment. Great for building empathy and interpersonal skills.";
-  if (m.includes("case study")) return "An in-depth analysis of a real or realistic scenario, where participants examine context, decisions, and outcomes to extract practical lessons. Ideal for applying theory to real-world situations.";
-  if (m.includes("group discussion") || m.includes("discussion")) return "An open conversation among participants to explore a topic collaboratively, share perspectives, and build on each other's ideas. Best for surfacing diverse viewpoints and encouraging active listening.";
-  if (m.includes("hands-on practice") || m.includes("practice")) return "A guided, practical exercise where participants directly apply a skill or tool themselves rather than just observing. Reinforces learning through doing and immediate feedback.";
-  if (m.includes("quiz") || m.includes("poll")) return "Short, structured questions used to check understanding, gather opinions, or gauge the room in real time. Quick to run and useful for engagement or knowledge checks.";
-  if (m.includes("peer review") || m.includes("peer feedback")) return "Participants evaluate and give constructive feedback on each other's work. Builds critical thinking and exposes people to different approaches and standards.";
-  if (m.includes("q&a") || m.includes("questions") || m.includes("q & a")) return "A dedicated segment where participants can ask questions and receive direct answers from a facilitator or expert. Clarifies doubts and encourages open dialogue.";
-  if (m.includes("world cafe")) return "A structured conversational process where participants rotate between small table groups to discuss different aspects of a central theme.";
-  if (m.includes("jigsaw")) return "Participants become experts in one aspect of a topic in a specialized group, then re-form into new groups to teach their peers what they learned.";
-  if (m.includes("fishbowl")) return "A small group discusses a topic in a central circle while the rest of the participants observe from an outer circle, occasionally swapping places.";
-  if (m.includes("gallery walk")) return "Participants walk around the room to view, discuss, and add comments to charts or posters created by different groups.";
-  if (m.includes("icebreaker")) return "A short, interactive activity designed to help participants get to know each other and feel comfortable in the group.";
-  if (m.includes("snowball")) return "Individuals pair up to discuss an idea, then join another pair to form a group of four, continuing to double in size to synthesize ideas.";
-  if (m.includes("worked problem")) return "A problem with a known correct path, useful when you want to assess apply before moving to open-ended practice.";
-  if (m.includes("debate")) return "Two sides argue a position with evidence. Strong for evaluating and weighing competing options rather than critiquing one artifact.";
-  if (m.includes("design sprint") || m.includes("prototype challenge")) return "Group builds a small artifact (a plan, a mockup, a solution outline) in a time-boxed session. Cleanest option for testing the create level.";
-  return "A structured pedagogical activity designed to engage participants, encourage interaction, and facilitate active learning of the workshop material.";
+  const d = getT().app.activityDesc;
+  if (m.includes("concept map")) return d.conceptMap;
+  if (m.includes("quick check")) return d.quickCheck;
+  if (m.includes("think-pair-share") || m.includes("think pair share")) return d.thinkPairShare;
+  if (m.includes("brainstorm")) return d.brainstorming;
+  if (m.includes("role play") || m.includes("role-play")) return d.rolePlay;
+  if (m.includes("case study")) return d.caseStudy;
+  if (m.includes("group discussion") || m.includes("discussion")) return d.groupDiscussion;
+  if (m.includes("hands-on practice") || m.includes("practice")) return d.handsOn;
+  if (m.includes("quiz") || m.includes("poll")) return d.quiz;
+  if (m.includes("peer review") || m.includes("peer feedback")) return d.peerReview;
+  if (m.includes("q&a") || m.includes("questions") || m.includes("q & a")) return d.qa;
+  if (m.includes("world cafe")) return d.worldCafe;
+  if (m.includes("jigsaw")) return d.jigsaw;
+  if (m.includes("fishbowl")) return d.fishbowl;
+  if (m.includes("gallery walk")) return d.galleryWalk;
+  if (m.includes("icebreaker")) return d.icebreaker;
+  if (m.includes("snowball")) return d.snowball;
+  if (m.includes("worked problem")) return d.workedProblem;
+  if (m.includes("debate")) return d.debate;
+  if (m.includes("design sprint") || m.includes("prototype challenge")) return d.designSprint;
+  return d.fallback;
 };

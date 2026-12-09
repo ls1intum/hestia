@@ -2,6 +2,7 @@ import type { ActivityBlock, LearningGoalPlan, WorkshopInput, WorkshopSession } 
 import { blockContent, blockMethods, stripStepTime } from "./block-content";
 import { blockLearningGoal } from "./block-goal";
 import { phaseInfo } from "./phases";
+import { getT } from "@/i18n";
 
 /** One block of the session in the export, in timetable order. */
 export interface ExportBlock {
@@ -38,12 +39,8 @@ export interface SessionExport {
 /** "0:05" style clock time from the session start. */
 export const clock = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 
-/** German names of the block phases, for the export. */
-const PHASE_NAMES: Record<string, string> = {
-  ARRIVE: "Ankommen", ACTIVATE: "Vorwissen aktivieren", LEARNING_CYCLE: "Lernzyklus", BREAK: "Pause",
-  EVALUATE: "Verständnis prüfen", SUMMARY: "Zusammenfassung", BUFFER: "Puffer", CUSTOM: "Eigener Block",
-};
-export const phaseName = (phase: string) => PHASE_NAMES[phase] || phaseInfo(phase).label;
+/** The name of a block phase in the UI language, for the export. */
+export const phaseName = (phase: string) => phaseInfo(phase).label;
 
 const isParticipantSection = (title: string) => /practice|activity|application|participants|teilnehm|üben/i.test(title);
 
@@ -107,7 +104,7 @@ export function buildSessionExport(session: WorkshopSession, meta: Partial<Works
   return {
     format: "hestia-workshopper-session",
     version: 1,
-    title: session.title || meta.title || "Sitzung",
+    title: session.title || meta.title || getT().app.export.sessionFallback,
     exportedAt: now.toISOString(),
     plannedDuration: meta.duration || cursor,
     totalDuration: cursor,
@@ -124,13 +121,14 @@ const htmlList = (heading: string, items: string[]) =>
 
 /** The text of an agenda item (OpenSlides shows topic texts as HTML). */
 function agendaText(b: ExportBlock): string {
+  const t = getT().app.export;
   return [
     `<p>${b.start}–${b.end} · ${b.duration} min · ${escapeHtml(b.phaseLabel)}</p>`,
-    b.learningGoal ? `<p><strong>Lernziel:</strong> ${escapeHtml(b.learningGoal)}</p>` : "",
-    b.activities.length ? `<p><strong>Aktivität:</strong> ${escapeHtml(b.activities.join(", "))}</p>` : "",
-    htmlList("Du:", b.lecturerSteps),
-    htmlList("Teilnehmende:", b.participantSteps),
-    htmlList("Material:", b.materials),
+    b.learningGoal ? `<p><strong>${t.goal}</strong> ${escapeHtml(b.learningGoal)}</p>` : "",
+    b.activities.length ? `<p><strong>${t.activity}</strong> ${escapeHtml(b.activities.join(", "))}</p>` : "",
+    htmlList(t.lecturer, b.lecturerSteps),
+    htmlList(t.participants, b.participantSteps),
+    htmlList(t.material, b.materials),
   ].join("");
 }
 
@@ -155,6 +153,7 @@ export function toOpenSlidesCsv(data: SessionExport): string {
 
 /** A file name from the session title: "Workshopper-OpenSlides-<title>.<ext>". */
 export function exportFileName(title: string | undefined, ext: "json" | "csv"): string {
-  const safe = (title || "Sitzung").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "Sitzung";
+  const fallback = getT().app.export.sessionFallback;
+  const safe = (title || fallback).replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || fallback;
   return `Workshopper-OpenSlides-${safe}.${ext}`;
 }

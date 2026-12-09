@@ -13,6 +13,7 @@ import {
 import { ACTIVITY_GROUPS } from "@/lib/constants";
 import { LearningGoalPlan } from "@/lib/workshop-generator";
 import { defaultEvaluateMappings } from "@/lib/activity-taxonomy";
+import { useI18n } from "@/hooks/use-language";
 
 interface EvaluateMappingPanelProps {
   initialMappings?: { method: string; lgIds: string[] }[];
@@ -39,6 +40,8 @@ export function EvaluateMappingPanel({
   onToggleEditMode,
   onChange
 }: EvaluateMappingPanelProps) {
+  const { t } = useI18n();
+  const tm = t.timetable.mapping;
   const validGoals = goals;
   const defaultMethod = selectedActivities[0] || "Quiz / Polls";
   
@@ -66,18 +69,17 @@ export function EvaluateMappingPanel({
     <div className="mt-4 p-4 rounded-xl border-2 border-primary/20 bg-primary/5 shadow-inner">
       <div className="flex items-center gap-2 mb-4 text-primary font-bold">
         <div className="h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-mono">LG</div>
-        Lernziele den Checks zuordnen
+        {tm.title}
       </div>
       <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
-        Zieh die Lernziele in die Kästen. Jeder Kasten ist eine Aktivität, mit der du prüfst, ob die Ziele erreicht sind.
-        Mit <strong>Zuordnung übernehmen</strong> erstellt die KI den Verständnischeck neu (bis zu einer Minute).
+        {tm.introBefore}<strong>{tm.apply}</strong>{tm.introAfter}
       </p>
 
       <div className="flex gap-4 items-start relative">
         <div className="w-1/3 flex flex-col gap-2 shrink-0">
-          <div className="text-xs font-mono font-bold text-muted-foreground uppercase tracking-widest mb-1">Nicht zugeordnet</div>
+          <div className="text-xs font-mono font-bold text-muted-foreground uppercase tracking-widest mb-1">{tm.unassigned}</div>
           {unassignedLgs.length === 0 ? (
-            <div className="text-xs text-muted-foreground/60 italic p-3 border border-dashed rounded-lg text-center">Alle Lernziele zugeordnet.</div>
+            <div className="text-xs text-muted-foreground/60 italic p-3 border border-dashed rounded-lg text-center">{tm.allAssigned}</div>
           ) : (
             unassignedLgs.map((g) => (
               <div
@@ -100,20 +102,20 @@ export function EvaluateMappingPanel({
 
         <div className="flex-1 flex flex-col gap-3">
           <div className="flex items-center justify-between mb-1">
-            <div className="text-xs font-mono font-bold text-muted-foreground uppercase tracking-widest">Checks</div>
+            <div className="text-xs font-mono font-bold text-muted-foreground uppercase tracking-widest">{tm.checks}</div>
             <Button 
               variant="outline" 
               size="sm" 
               className="h-7 text-xs px-2.5 font-bold"
               onClick={() => setBoxes(prev => [...prev, { id: `box-${Date.now()}`, method: defaultMethod, lgIds: [] }])}
             >
-              <Plus className="h-3 w-3 mr-1" /> Kasten hinzufügen
+              <Plus className="h-3 w-3 mr-1" /> {tm.addBox}
             </Button>
           </div>
           
           {isOverLimit && (
             <div className="text-xs text-amber-600 bg-amber-500/10 p-2 rounded border border-amber-500/20 leading-tight">
-              Achtung: {boxes.length} Aktivitäten sind für {blockDuration} Minuten vielleicht zu viel.
+              {tm.overLimit(boxes.length, blockDuration)}
             </div>
           )}
 
@@ -178,6 +180,7 @@ export function EvaluateMappingPanel({
                     size="icon" 
                     className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                     onClick={() => setBoxes(prev => prev.filter(b => b.id !== box.id))}
+                    aria-label={tm.removeBox}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -185,7 +188,7 @@ export function EvaluateMappingPanel({
               </div>
               <div className="p-3 min-h-[60px] flex flex-col gap-2">
                 {box.lgIds.length === 0 ? (
-                  <div className="text-xs text-muted-foreground/40 italic text-center my-auto pointer-events-none">Lernziele hierher ziehen</div>
+                  <div className="text-xs text-muted-foreground/40 italic text-center my-auto pointer-events-none">{tm.dropHere}</div>
                 ) : (
                   box.lgIds.map(lgId => {
                     const g = validGoals.find(vg => vg.id === lgId);
@@ -199,6 +202,7 @@ export function EvaluateMappingPanel({
                           size="icon" 
                           className="h-5 w-5 shrink-0 text-muted-foreground/40 hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
                           onClick={() => setBoxes(prev => prev.map(b => b.id === box.id ? { ...b, lgIds: b.lgIds.filter(id => id !== lgId) } : b))}
+                          aria-label={tm.removeGoal}
                         >
                           <X className="h-3 w-3" />
                         </Button>
@@ -214,12 +218,12 @@ export function EvaluateMappingPanel({
       
       <div className="flex items-center justify-end gap-3 pt-4 border-t mt-4">
         <p className="text-xs text-muted-foreground leading-snug text-right">
-          Ohne Übernehmen bleibt der bisherige Verständnischeck.
+          {tm.keepHint}
         </p>
         <Button
           onClick={() => {
             if (boxes.every(b => b.lgIds.length === 0)) {
-              if (!window.confirm("Du hast keine Lernziele zugeordnet. Trotzdem übernehmen?")) return;
+              if (!window.confirm(tm.confirmEmpty)) return;
             }
             onConfirmEvaluateMappings(boxes.map(b => ({ method: b.method, lgIds: b.lgIds })));
             if (isEditMode && onToggleEditMode) onToggleEditMode();
@@ -228,7 +232,7 @@ export function EvaluateMappingPanel({
           className="bg-primary text-primary-foreground font-semibold px-6"
           size="sm"
         >
-          {isRegenerating ? <><Loader2 className="h-3 w-3 mr-2 animate-spin" /> Wird erstellt …</> : <><Check className="h-3.5 w-3.5 mr-1.5" /> Zuordnung übernehmen</>}
+          {isRegenerating ? <><Loader2 className="h-3 w-3 mr-2 animate-spin" /> {tm.creating}</> : <><Check className="h-3.5 w-3.5 mr-1.5" /> {tm.apply}</>}
         </Button>
       </div>
     </div>

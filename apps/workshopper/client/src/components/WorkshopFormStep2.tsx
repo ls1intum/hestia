@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { WorkshopInput } from "@/lib/workshop-generator";
 import { ACTIVITY_GROUPS } from "@/lib/constants";
+import { useI18n } from "@/hooks/use-language";
 import { CheckSquare, Info, X, ArrowLeft, ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
 
 interface Props {
@@ -20,11 +21,13 @@ interface Props {
 const ALL_KNOWN_ACTIVITIES = ACTIVITY_GROUPS.flatMap(g => g.activities.map(a => a.name));
 
 export default function WorkshopFormStep2({ initialInput, onNext, isLoading = false, onBack, onSelectionsChange }: Props) {
+  const { t } = useI18n();
+  const f = t.forms.step2;
   const [selectedActivities, setSelectedActivities] = useState<string[]>(initialInput?.selectedActivities ?? []);
   const [customActivity, setCustomActivity] = useState("");
   // All groups expanded by default; track which are expanded
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
-    ACTIVITY_GROUPS.reduce((acc, group) => ({ ...acc, [group.label]: true }), {})
+    ACTIVITY_GROUPS.reduce((acc, group) => ({ ...acc, [group.key]: true }), {})
   );
 
   const handleNext = () => {
@@ -62,9 +65,9 @@ export default function WorkshopFormStep2({ initialInput, onNext, isLoading = fa
     <div className="space-y-2">
       <Card className="border-border/60 shadow-lg">
         <CardHeader>
-          <CardTitle className="font-display text-3xl">Aktivitäten</CardTitle>
+          <CardTitle className="font-display text-3xl">{f.title}</CardTitle>
           <CardDescription>
-            Wähle die Aktivitäten, die in der Sitzung vorkommen sollen.
+            {f.description}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -73,14 +76,14 @@ export default function WorkshopFormStep2({ initialInput, onNext, isLoading = fa
             <TooltipProvider delayDuration={250}>
               <div className="space-y-2">
                 {ACTIVITY_GROUPS.map(group => {
-                  const isExpanded = !!expandedGroups[group.label];
+                  const isExpanded = !!expandedGroups[group.key];
                   const selectedCount = group.activities.filter(a => selectedActivities.includes(a.name)).length;
                   return (
-                    <div key={group.label}>
+                    <div key={group.key}>
                       {/* Clickable group header */}
                       <button
                         type="button"
-                        onClick={() => toggleGroup(group.label)}
+                        onClick={() => toggleGroup(group.key)}
                         className="flex items-center gap-2 w-full text-left mb-1 group"
                       >
                         <span className="text-base">{group.groupEmoji}</span>
@@ -147,7 +150,7 @@ export default function WorkshopFormStep2({ initialInput, onNext, isLoading = fa
                     <div className="flex items-center gap-2 mb-2">
                       <span className="text-base">✨</span>
                       <span className="text-xs font-mono font-semibold uppercase tracking-widest text-muted-foreground">
-                        Eigene
+                        {f.own}
                       </span>
                       <div className="flex-1 h-px bg-border/50" />
                     </div>
@@ -169,6 +172,7 @@ export default function WorkshopFormStep2({ initialInput, onNext, isLoading = fa
                             size="icon"
                             className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
                             onClick={() => toggleActivity(act)}
+                            aria-label={f.remove}
                           >
                             <X className="h-4 w-4" />
                           </Button>
@@ -184,7 +188,7 @@ export default function WorkshopFormStep2({ initialInput, onNext, isLoading = fa
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pl-6">
                     <div className="flex items-center gap-1">
                       <Input
-                        placeholder="Eigene Aktivität hinzufügen…"
+                        placeholder={f.addCustomPlaceholder}
                         value={customActivity}
                         onChange={(e) => setCustomActivity(e.target.value)}
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustomActivity(); } }}
@@ -197,7 +201,8 @@ export default function WorkshopFormStep2({ initialInput, onNext, isLoading = fa
                         onClick={addCustomActivity}
                         disabled={isLoading || !customActivity.trim()}
                         className="h-8 w-8 shrink-0 p-0 text-xs font-semibold"
-                        title="Eigene Aktivität hinzufügen"
+                        title={f.addCustom}
+                        aria-label={f.addCustom}
                       >
                         +
                       </Button>
@@ -211,7 +216,7 @@ export default function WorkshopFormStep2({ initialInput, onNext, isLoading = fa
             <div className="flex justify-between pt-2">
               {onBack ? (
                 <Button type="button" variant="outline" onClick={onBack} disabled={isLoading} className="gap-2 font-body">
-                  <ArrowLeft className="h-4 w-4" /> Zurück
+                  <ArrowLeft className="h-4 w-4" /> {t.common.back}
                 </Button>
               ) : <div />}
               <Button
@@ -221,7 +226,7 @@ export default function WorkshopFormStep2({ initialInput, onNext, isLoading = fa
                 onClick={handleNext}
                 disabled={isLoading}
               >
-                Weiter <ArrowRight className="h-4 w-4" />
+                {t.common.next} <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           </div>

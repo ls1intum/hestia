@@ -1,5 +1,7 @@
 import { Check } from "lucide-react";
 import type { ActivityBlock, SlideData } from "@/lib/workshop-generator";
+import { useI18n } from "@/hooks/use-language";
+import type { Dictionary } from "@/i18n";
 
 interface PrepTask {
   id: string;
@@ -7,7 +9,7 @@ interface PrepTask {
 }
 
 /** What the lecturer has to prepare for a slide: activity slides need their material, lecture slides their own content. */
-function prepTasks(slide: SlideData, block: ActivityBlock | undefined): PrepTask[] {
+function prepTasks(slide: SlideData, block: ActivityBlock | undefined, tp: Dictionary["timetable"]["prepTasks"]): PrepTask[] {
   if (slide.group === "summary" || block?.phase === "SUMMARY") {
     return [];
   }
@@ -16,13 +18,13 @@ function prepTasks(slide: SlideData, block: ActivityBlock | undefined): PrepTask
   const isActivity = slide.layout?.startsWith("activity_") || slide.layout === "live_poll" || slide.layout === "debrief";
 
   if (isActivity) {
-    const tasks = [{ id: "review-instructions", text: "Anleitung und Arbeitsauftrag prüfen" }];
+    const tasks = [{ id: "review-instructions", text: tp.reviewInstructions }];
     const hasMaterials = [...(block?.materials || []), ...(block?.sections || []).flatMap(s => s.materials || [])]
       .some(m => m && !String(m).toLowerCase().includes("slide"));
-    if (hasMaterials) tasks.push({ id: "prepare-material", text: "Material vorbereiten" });
+    if (hasMaterials) tasks.push({ id: "prepare-material", text: tp.prepareMaterial });
     return tasks;
   }
-  return isLecture ? [{ id: "replace-slide", text: "Folie durch deine eigene Vortragsfolie ersetzen" }] : [];
+  return isLecture ? [{ id: "replace-slide", text: tp.replaceSlide }] : [];
 }
 
 /**
@@ -37,9 +39,10 @@ export function SlidePrepTasks({ slide, slideIndex, block, completedTasks, onTog
   completedTasks: string[];
   onToggle: (taskId: string) => void;
 }) {
-  const tasks = slide ? prepTasks(slide, block) : [];
+  const { t } = useI18n();
+  const tasks = slide ? prepTasks(slide, block, t.timetable.prepTasks) : [];
   if (tasks.length === 0) {
-    return <p style={{ fontSize: "0.875rem", color: "var(--hestia-text-muted)" }}>Für diese Folie gibt es nichts vorzubereiten.</p>;
+    return <p style={{ fontSize: "0.875rem", color: "var(--hestia-text-muted)" }}>{t.timetable.prepTasks.nothing}</p>;
   }
 
   return (

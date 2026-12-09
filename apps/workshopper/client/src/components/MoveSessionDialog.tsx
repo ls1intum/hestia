@@ -2,15 +2,13 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { listCourses, errorMessage, handleAuthError } from "@/lib/api";
-import { PERSONAL_COURSE_LABEL, type SessionSummary } from "@/lib/workshop-generator";
+import type { SessionSummary } from "@/lib/workshop-generator";
+import { getT } from "@/i18n";
+import { useI18n } from "@/hooks/use-language";
 
-/** How a course is called on screen: the personal catch-all course is "Einzelkram". */
+/** How a course is called on screen: the personal catch-all course is "Einzelkram" (in German). */
 export const courseLabel = (c: Pick<SessionSummary, "title" | "personal">) =>
-  c.personal ? PERSONAL_COURSE_LABEL : c.title || "Unbenannter Kurs";
-
-export const MOVE_CONFIRM_TEXT =
-  "Beim Verschieben verliert die Sitzung ihre Verknüpfungen zu den Lernzielen ihres bisherigen Kurses. " +
-  "Die Lernziele selbst bleiben in diesem Kurs.";
+  c.personal ? getT().dashboard.personalCourse : c.title || getT().dashboard.untitledCourse;
 
 interface Props {
   open: boolean;
@@ -25,6 +23,8 @@ interface Props {
 
 /** Asks for the target course and confirms that the session's links to the old course's goals are removed. */
 export function MoveSessionDialog({ open, onOpenChange, currentCourseId, initialCourseId, onMove }: Props) {
+  const { t: tr } = useI18n();
+  const t = tr.dashboard.move;
   const [courses, setCourses] = useState<SessionSummary[] | null>(null);
   const [target, setTarget] = useState<string>("");
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,7 @@ export function MoveSessionDialog({ open, onOpenChange, currentCourseId, initial
     setTarget(initialCourseId ?? "");
     listCourses()
       .then(all => setCourses(all.filter(c => c.role !== "VIEWER" && c.id !== currentCourseId)))
-      .catch(e => { if (!handleAuthError(e)) setError(errorMessage(e, "Die Kurse konnten nicht geladen werden.")); });
+      .catch(e => { if (!handleAuthError(e)) setError(errorMessage(e, getT().dashboard.move.loadFailed)); });
   }, [open, currentCourseId, initialCourseId]);
 
   const chosen = courses?.find(c => c.id === target);
@@ -49,7 +49,7 @@ export function MoveSessionDialog({ open, onOpenChange, currentCourseId, initial
       await onMove({ id: chosen.id, personal: !!chosen.personal, title: courseLabel(chosen) });
       onOpenChange(false);
     } catch (e) {
-      if (!handleAuthError(e)) setError(errorMessage(e, "Die Sitzung konnte nicht verschoben werden."));
+      if (!handleAuthError(e)) setError(errorMessage(e, t.moveFailed));
     } finally {
       setBusy(false);
     }
@@ -59,11 +59,11 @@ export function MoveSessionDialog({ open, onOpenChange, currentCourseId, initial
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>In anderen Kurs verschieben</DialogTitle>
-          <DialogDescription>{MOVE_CONFIRM_TEXT}</DialogDescription>
+          <DialogTitle>{t.title}</DialogTitle>
+          <DialogDescription>{t.confirmText}</DialogDescription>
         </DialogHeader>
         <div className="py-2 space-y-2">
-          <label htmlFor="move-target" className="text-sm font-body font-medium">Zielkurs</label>
+          <label htmlFor="move-target" className="text-sm font-body font-medium">{t.target}</label>
           <select
             id="move-target"
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-body"
@@ -71,14 +71,14 @@ export function MoveSessionDialog({ open, onOpenChange, currentCourseId, initial
             onChange={(e) => setTarget(e.target.value)}
             disabled={!courses || busy}
           >
-            <option value="">Kurs wählen…</option>
+            <option value="">{t.choose}</option>
             {(courses ?? []).map(c => <option key={c.id} value={c.id}>{courseLabel(c)}</option>)}
           </select>
           {error && <p className="text-sm text-destructive font-body">{error}</p>}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Abbrechen</Button>
-          <Button onClick={move} disabled={!chosen || busy}>Verschieben</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>{tr.common.cancel}</Button>
+          <Button onClick={move} disabled={!chosen || busy}>{t.move}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

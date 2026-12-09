@@ -27,6 +27,7 @@ import { useBlockRegeneration } from "@/hooks/useBlockRegeneration";
 import { SortableBlockRow } from "./timetable/SortableBlockRow";
 import { ADDABLE_PHASES, PHASES } from "@/lib/phases";
 import { blockLearningGoal } from "@/lib/block-goal";
+import { useI18n } from "@/hooks/use-language";
 
 interface Props {
   session: WorkshopSession;
@@ -45,6 +46,8 @@ interface Props {
  * useTimetableEditing; changes that need the LLM in useBlockRegeneration.
  */
 export default function WorkshopGeneratedTimetable({ session: initialSession, goals, meta, onBack, onNext, onSaveSession, onMetaChanged, registerLeaveGuard }: Props) {
+  const { t } = useI18n();
+  const tt = t.timetable.generated;
   const onNextRef = useRef(onNext);
   onNextRef.current = onNext;
   const onSaveSessionRef = useRef(onSaveSession);
@@ -105,10 +108,10 @@ export default function WorkshopGeneratedTimetable({ session: initialSession, go
           <div className="flex items-start justify-between gap-4">
             <div className="flex-1 min-w-0">
               <h2 className="font-display font-bold text-3xl text-foreground mt-0.5">
-                <span className="py-1">{sessionTitle || "Sitzung"}</span>
+                <span className="py-1">{sessionTitle || tt.sessionFallback}</span>
               </h2>
               <CardDescription className="mt-1">
-                Doppelklick auf einen Text bearbeitet ihn, Enter oder ein Klick daneben speichert, Esc bricht ab. Blöcke kannst du verschieben, löschen und hinzufügen.
+                {tt.hint}
               </CardDescription>
             </div>
           </div>
@@ -162,13 +165,13 @@ export default function WorkshopGeneratedTimetable({ session: initialSession, go
                     variant="outline"
                     className="w-full border-dashed border-2 py-6 text-muted-foreground hover:text-foreground hover:border-primary/50"
                   >
-                    <Plus className="mr-2 h-4 w-4" /> Block hinzufügen <ChevronDown className="ml-2 h-4 w-4 opacity-60" />
+                    <Plus className="mr-2 h-4 w-4" /> {tt.addBlock} <ChevronDown className="ml-2 h-4 w-4 opacity-60" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-56">
-                  {ADDABLE_PHASES.map(t => (
-                    <DropdownMenuItem key={t.phase} onClick={() => addBlock(t.phase)}>
-                      <span className="mr-2">{t.emoji}</span>{t.label}
+                  {ADDABLE_PHASES.map(p => (
+                    <DropdownMenuItem key={p.phase} onClick={() => addBlock(p.phase)}>
+                      <span className="mr-2">{p.emoji}</span>{p.label}
                     </DropdownMenuItem>
                   ))}
                   <DropdownMenuSeparator />
@@ -189,13 +192,13 @@ export default function WorkshopGeneratedTimetable({ session: initialSession, go
             onClick={handleBack}
             className="gap-2 font-body shrink-0 bg-transparent border-[1.5px] border-primary text-primary hover:bg-primary/5 transition-all duration-150"
           >
-            <ArrowLeft className="h-4 w-4" /> Zurück
+            <ArrowLeft className="h-4 w-4" /> {t.common.back}
           </Button>
 
           <div className="flex-1 flex items-center justify-center gap-4 text-sm font-medium">
             <div className="flex items-center gap-1.5 text-muted-foreground">
               <Clock className={`h-4 w-4 ${totalDuration > targetDuration ? "text-destructive" : "text-primary"}`} />
-              <span className="hidden sm:inline">Verplant</span>
+              <span className="hidden sm:inline">{tt.planned}</span>
             </div>
             {totalDuration > targetDuration ? (
               <span className="flex items-center gap-1.5 bg-destructive/15 text-foreground border border-destructive/50 px-2.5 py-0.5 rounded-md font-bold shadow-sm">
@@ -218,10 +221,10 @@ export default function WorkshopGeneratedTimetable({ session: initialSession, go
             size="sm"
             onClick={handleNext}
             disabled={regeneratingBlockId !== null}
-            title={overrun > 0 ? `${overrun} min mehr verplant, als die Sitzung dauert` : undefined}
+            title={overrun > 0 ? tt.overrunTooltip(overrun) : undefined}
             className="gap-2 shadow-md hover:shadow-lg bg-primary text-primary-foreground font-semibold shrink-0 rounded-lg transition-all duration-150"
           >
-            {regeneratingBlockId !== null ? "KI arbeitet …" : "Weiter"} <ArrowRight className="h-4 w-4" />
+            {regeneratingBlockId !== null ? tt.aiWorking : t.common.next} <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
       </Card>
@@ -229,15 +232,16 @@ export default function WorkshopGeneratedTimetable({ session: initialSession, go
       {/* Undo delete banner */}
       {lastDeletedBlock && (
         <div className="fixed bottom-24 right-4 z-50 flex items-center gap-3 bg-foreground text-background text-sm font-body px-4 py-3 rounded-xl shadow-xl border border-border/10">
-          <span className="opacity-80">Block gelöscht</span>
+          <span className="opacity-80">{tt.blockDeleted}</span>
           <button
             onClick={undoDelete}
             className="font-semibold underline underline-offset-2 hover:opacity-80 transition-opacity whitespace-nowrap"
           >
-            Rückgängig
+            {tt.undo}
           </button>
           <button
             onClick={() => setLastDeletedBlock(null)}
+            aria-label={t.common.close}
             className="opacity-50 hover:opacity-100 transition-opacity ml-1"
           >
             <X className="h-3.5 w-3.5" />
@@ -249,19 +253,18 @@ export default function WorkshopGeneratedTimetable({ session: initialSession, go
       <AlertDialog open={leaveDialog !== null} onOpenChange={(open) => { if (!open && !isSavingDraft) setLeaveDialog(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Zuordnung im Verständnischeck noch nicht übernommen</AlertDialogTitle>
+            <AlertDialogTitle>{tt.leaveTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              Die Zuordnung der Lernziele zu den Checks ist noch nicht übernommen. Übernimmst du sie, erstellt die KI
-              den Verständnischeck neu (bis zu einer Minute). Ohne Übernehmen bleibt der bisherige Check.
+              {tt.leaveDescription}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isSavingDraft} onClick={() => setLeaveDialog(null)}>Bleiben</AlertDialogCancel>
+            <AlertDialogCancel disabled={isSavingDraft} onClick={() => setLeaveDialog(null)}>{tt.stay}</AlertDialogCancel>
             <Button variant="outline" disabled={isSavingDraft} onClick={discardAndProceed}>
-              Ohne Übernehmen weiter
+              {tt.continueWithoutApplying}
             </Button>
             <Button disabled={isSavingDraft} onClick={saveAndProceed}>
-              {isSavingDraft ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Wird erstellt …</> : "Übernehmen und weiter"}
+              {isSavingDraft ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> {tt.creating}</> : tt.applyAndContinue}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -271,16 +274,15 @@ export default function WorkshopGeneratedTimetable({ session: initialSession, go
       <AlertDialog open={overrunDialog} onOpenChange={setOverrunDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{overrun} min zu viel verplant</AlertDialogTitle>
+            <AlertDialogTitle>{tt.overrunTitle(overrun)}</AlertDialogTitle>
             <AlertDialogDescription>
-              Die Blöcke dauern zusammen {totalDuration} min, die Sitzung hat {targetDuration} min.
-              Du kannst trotzdem weitermachen und später kürzen, oder jetzt Blöcke kürzen oder löschen.
+              {tt.overrunDescription(totalDuration, targetDuration)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Zurück zum Ablauf</AlertDialogCancel>
+            <AlertDialogCancel>{tt.backToTimetable}</AlertDialogCancel>
             <Button onClick={() => { setOverrunDialog(false); goNext(); }}>
-              Trotzdem weiter
+              {tt.continueAnyway}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

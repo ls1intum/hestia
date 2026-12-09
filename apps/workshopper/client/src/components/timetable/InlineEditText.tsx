@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { useI18n } from "@/hooks/use-language";
 
 /**
  * A block title that turns into an input on click or double-click (or always, while the block is in
@@ -14,6 +15,7 @@ export function InlineEditText({
   onSave: (v: string) => void;
   className?: string;
 }) {
+  const { t } = useI18n();
   const inputClassName = "text-sm px-2 py-0.5";
   const [draft, setDraft] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -62,7 +64,7 @@ export function InlineEditText({
           }}
           onClick={e => e.stopPropagation()}
           onPointerDown={e => e.stopPropagation()}
-          title="Enter speichert, Esc bricht ab"
+          title={t.timetable.inline.enterSavesEscCancels}
           className={`font-body font-semibold bg-background border border-primary/60 rounded-md focus:outline-none focus:ring-1 focus:ring-primary ${inputClassName} ${className}`}
           style={{ minWidth: 40 }}
         />
@@ -81,9 +83,9 @@ export function InlineEditText({
         e.stopPropagation();
         onStartEdit();
       }}
-      title="Klicken zum Bearbeiten"
+      title={t.timetable.inline.clickToEdit}
     >
-      {value || "Titel eingeben …"}
+      {value || t.timetable.inline.enterTitle}
     </span>
   );
 }

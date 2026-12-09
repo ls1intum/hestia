@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { parseInvitation, handleAuthError, errorMessage } from "@/lib/api";
 import type { InvitationDetails } from "@/lib/workshop-generator";
 import { toast } from "@/hooks/use-toast";
+import { useI18n } from "@/hooks/use-language";
 
 /** Longest invitation the server reads (it cuts longer text). */
 const MAX_INVITATION_CHARS = 20_000;
@@ -17,6 +18,8 @@ interface Props {
 
 /** "Einladung einfügen": the lecturer pastes an invitation e-mail and the AI fills in the form. */
 export function InvitationImport({ onApply, disabled }: Props) {
+  const { t: tr } = useI18n();
+  const t = tr.dashboard.invitation;
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
@@ -28,15 +31,15 @@ export function InvitationImport({ onApply, disabled }: Props) {
       const details = await parseInvitation(text.slice(0, MAX_INVITATION_CHARS));
       const filled = onApply(details);
       if (filled.length === 0) {
-        toast({ title: "Nichts gefunden", description: "Die Einladung enthält keine Angaben, die das Formular braucht." });
+        toast({ title: t.nothingFound, description: t.nothingFoundText });
         return;
       }
-      toast({ title: "Einladung übernommen", description: `Ausgefüllt: ${filled.join(", ")}. Bitte prüfe die Werte.` });
+      toast({ title: t.applied, description: t.filled(filled.join(", ")) });
       setOpen(false);
       setText("");
     } catch (err) {
       if (!handleAuthError(err)) {
-        toast({ title: "Einladung konnte nicht gelesen werden", description: errorMessage(err, "Bitte versuch es noch einmal."), variant: "destructive" });
+        toast({ title: t.readFailed, description: errorMessage(err, tr.dashboard.tryAgain), variant: "destructive" });
       }
     } finally {
       setLoading(false);
@@ -46,7 +49,7 @@ export function InvitationImport({ onApply, disabled }: Props) {
   if (!open) {
     return (
       <Button type="button" variant="outline" size="sm" className="gap-2" onClick={() => setOpen(true)} disabled={disabled}>
-        <Mail className="h-4 w-4" /> Einladung einfügen
+        <Mail className="h-4 w-4" /> {t.title}
       </Button>
     );
   }
@@ -54,18 +57,18 @@ export function InvitationImport({ onApply, disabled }: Props) {
   return (
     <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium font-body">Einladung einfügen</p>
-        <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => setOpen(false)} disabled={loading} title="Schließen">
+        <p className="text-sm font-medium font-body">{t.title}</p>
+        <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => setOpen(false)} disabled={loading} title={tr.common.close}>
           <X className="h-4 w-4" />
         </Button>
       </div>
       <p className="text-xs text-muted-foreground font-body">
-        Füg die Einladungs-Mail ein. Die KI übernimmt Titel, Termin, Uhrzeit, Teilnehmende und Zielgruppe; was fehlt, bleibt, wie es ist.
+        {t.hint}
       </p>
       <Textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="Hier die Einladung einfügen…"
+        placeholder={t.placeholder}
         rows={6}
         maxLength={MAX_INVITATION_CHARS}
         disabled={loading}
@@ -73,7 +76,7 @@ export function InvitationImport({ onApply, disabled }: Props) {
       />
       <div className="flex justify-end">
         <Button type="button" size="sm" className="gap-2" onClick={read} disabled={loading || !text.trim()}>
-          {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Lese Einladung…</> : "Felder ausfüllen"}
+          {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> {t.reading}</> : t.fill}
         </Button>
       </div>
     </div>

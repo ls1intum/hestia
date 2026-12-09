@@ -2,6 +2,7 @@ import React from "react";
 import type { BlockContent, ShownStep } from "@/lib/block-content";
 import type { ActivitySection } from "@/lib/workshop-generator";
 import { MinutesInput } from "./MinutesInput";
+import { useI18n } from "@/hooks/use-language";
 
 const itemStyle: React.CSSProperties = {
   backgroundColor: "var(--hestia-surface)",
@@ -33,7 +34,9 @@ export function BlockDetails({ content, methods, isEditMode = false, renderText,
   /** Shown at the top of a learning cycle ("Lernziel 2: …"); the timetable shows it in the block row instead */
   learningGoal?: { text: string; index: number } | null;
 }) {
-  const activityHeading = `Teilnehmende tun${methods.length > 0 ? ` · ${methods[0]}` : ""}`;
+  const { t } = useI18n();
+  const tb = t.timetable.details;
+  const activityHeading = `${tb.participantsDo}${methods.length > 0 ? ` · ${methods[0]}` : ""}`;
   const activityBox = (item: ShownStep, accent: string) => (item.text || isEditMode) && (
     <div>
       <Heading>{activityHeading}</Heading>
@@ -57,10 +60,10 @@ export function BlockDetails({ content, methods, isEditMode = false, renderText,
     case "goals":
       return (
         <div className={`${className} space-y-1.5`}>
-          <Heading>Lernziele</Heading>
+          <Heading>{tb.goals}</Heading>
           {list(content.goals, i => (
             <span className="font-mono text-xs font-bold shrink-0 mt-0.5 whitespace-nowrap" style={{ color: "var(--hestia-primary)" }}>
-              Lernziel {i + 1}
+              {tb.goal(i + 1)}
             </span>
           ))}
         </div>
@@ -69,7 +72,7 @@ export function BlockDetails({ content, methods, isEditMode = false, renderText,
     case "prompt":
       return (
         <div className={`${className} space-y-1.5`}>
-          <Heading>Teilnehmende tun</Heading>
+          <Heading>{tb.participantsDo}</Heading>
           <div className="px-3 py-2 rounded-lg text-sm italic leading-relaxed" style={promptStyle("var(--hestia-phase-evaluate)")}>
             {renderText(content.prompt, "w-full")}
           </div>
@@ -85,7 +88,7 @@ export function BlockDetails({ content, methods, isEditMode = false, renderText,
           {learningGoal && (
             <p className="text-sm leading-relaxed">
               <span className="font-semibold" style={{ color: "var(--hestia-primary)" }}>
-                Lernziel{learningGoal.index > 0 ? ` ${learningGoal.index}` : ""}:
+                {learningGoal.index > 0 ? tb.goal(learningGoal.index) : tb.goalNoNumber}:
               </span>{" "}
               {learningGoal.text}
             </p>
@@ -93,14 +96,14 @@ export function BlockDetails({ content, methods, isEditMode = false, renderText,
           {content.content.length > 0 && (
             <div>
               <Heading>
-                Du erklärst
+                {tb.youExplain}
                 {isEditMode && onSaveSectionDuration && explainDuration != null ? (
                   <span className="ml-2 inline-flex items-center gap-0.5">
                     <MinutesInput
                       value={explainDuration}
                       onSave={(v: string) => onSaveSectionDuration(0, v)}
                       className="w-[34px] px-1 text-right text-xs font-mono"
-                      title="Dauer des Erklärteils (Minuten)"
+                      title={tb.explainDuration}
                     />
                     <span className="text-[0.7rem] font-mono opacity-60">m</span>
                   </span>
@@ -121,7 +124,7 @@ export function BlockDetails({ content, methods, isEditMode = false, renderText,
                       value={activityDuration}
                       onSave={(v: string) => onSaveSectionDuration(activitySectionIdx, v)}
                       className="w-[34px] px-1 text-right text-xs font-mono"
-                      title="Dauer der Aktivität (Minuten)"
+                      title={tb.activityDuration}
                     />
                     <span className="text-[0.7rem] font-mono opacity-60">m</span>
                   </span>
@@ -143,7 +146,7 @@ export function BlockDetails({ content, methods, isEditMode = false, renderText,
         <div className={`${className} space-y-3`}>
           {content.takeaways.length > 0 && (
             <div>
-              <Heading>Kernaussagen</Heading>
+              <Heading>{tb.takeaways}</Heading>
               {list(content.takeaways, () => <span className="shrink-0 mt-0.5" style={{ color: "var(--hestia-primary)" }}>✦</span>)}
             </div>
           )}

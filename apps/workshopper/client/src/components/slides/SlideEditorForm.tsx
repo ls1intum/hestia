@@ -1,6 +1,7 @@
 import React from "react";
 import type { SlideData } from "@/lib/workshop-generator";
 import { coerceToString } from "./SlidePreview";
+import { useI18n } from "@/hooks/use-language";
 
 const fieldStyle: React.CSSProperties = {
   background: "var(--hestia-surface)",
@@ -59,50 +60,52 @@ export function SlideEditorForm({ slide, onChange }: {
   slide: SlideData | undefined;
   onChange: (patch: Partial<SlideData>) => void;
 }) {
+  const { t } = useI18n();
+  const tf = t.timetable.slideEditor;
   const layout = slide?.layout || "default";
   const isActivity = layout.startsWith("activity_");
 
   return (
     <div className="flex-1 p-8 overflow-y-auto space-y-6">
-      <Field label="Titel" value={slide?.title || ""} onChange={title => onChange({ title })} />
-      <Field label="Untertitel" value={slide?.subtitle || ""} onChange={subtitle => onChange({ subtitle })} />
+      <Field label={tf.title} value={slide?.title || ""} onChange={title => onChange({ title })} />
+      <Field label={tf.subtitle} value={slide?.subtitle || ""} onChange={subtitle => onChange({ subtitle })} />
 
       {isActivity && (
         <>
-          <Field label="Arbeitsauftrag" height="h-24" value={slide?.activityPrompt || ""}
+          <Field label={tf.activityPrompt} height="h-24" value={slide?.activityPrompt || ""}
             onChange={activityPrompt => onChange({ activityPrompt })} />
-          <Field label="Anleitung (eine Zeile pro Schritt)" height="h-24" value={lines(slide?.activityInstructions)}
+          <Field label={tf.instructions} height="h-24" value={lines(slide?.activityInstructions)}
             onChange={v => onChange({ activityInstructions: toLines(v) })} />
-          <Field label="Erwartetes Ergebnis" value={slide?.activityOutputExpectation || ""}
+          <Field label={tf.expectedOutput} value={slide?.activityOutputExpectation || ""}
             onChange={activityOutputExpectation => onChange({ activityOutputExpectation })} />
         </>
       )}
 
       {layout === "live_poll" && (
         <>
-          <Field label="Umfragefrage" height="h-20" value={slide?.pollQuestion || ""}
+          <Field label={tf.pollQuestion} height="h-20" value={slide?.pollQuestion || ""}
             onChange={pollQuestion => onChange({ pollQuestion })} />
-          <Field label="Antwortoptionen (eine pro Zeile)" height="h-24" value={lines(slide?.pollOptions)}
+          <Field label={tf.pollOptions} height="h-24" value={lines(slide?.pollOptions)}
             onChange={v => onChange({ pollOptions: toLines(v) })} />
         </>
       )}
 
       {layout === "debrief" && (
         <>
-          <Field label="Musterantwort" height="h-24" className="mt-4" value={slide?.suggestedAnswer || ""}
+          <Field label={tf.suggestedAnswer} height="h-24" className="mt-4" value={slide?.suggestedAnswer || ""}
             onChange={suggestedAnswer => onChange({ suggestedAnswer })} />
-          <Field label="Typische Fehlvorstellungen (eine pro Zeile)" height="h-24" className="mt-4" value={lines(slide?.commonMisconceptions)}
+          <Field label={tf.misconceptions} height="h-24" className="mt-4" value={lines(slide?.commonMisconceptions)}
             onChange={v => onChange({ commonMisconceptions: toLines(v) })} />
         </>
       )}
 
       {!isActivity && layout !== "live_poll" && layout !== "debrief" && (
-        <Field label="Inhalt (Stichpunkte)" height="h-32" value={lines(slide?.bullets)}
+        <Field label={tf.bullets} height="h-32" value={lines(slide?.bullets)}
           onChange={v => onChange({ bullets: toLines(v) })} />
       )}
 
       <div className="mt-4 pt-4" style={{ borderTop: "1px dashed var(--hestia-border)" }}>
-        <Field label="Sprechernotizen" height="h-24" labelColor="var(--hestia-primary)" value={coerceToString(slide?.notes)}
+        <Field label={tf.notes} height="h-24" labelColor="var(--hestia-primary)" value={coerceToString(slide?.notes)}
           onChange={notes => onChange({ notes })} />
       </div>
     </div>

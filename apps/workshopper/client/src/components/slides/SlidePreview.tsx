@@ -1,5 +1,6 @@
 import React from "react";
 import type { SlideData } from "@/lib/workshop-generator";
+import { useI18n } from "@/hooks/use-language";
 
 /*
  * HTML previews of the generated slides, drawn to look like the default PowerPoint design.
@@ -78,17 +79,19 @@ const bodyFont = "'Inter', 'system-ui', sans-serif";
 
 /** The title slide (first slide of the deck). */
 export function TitleSlidePreview({ title }: { title?: string }) {
+  const { t } = useI18n();
+  const tp = t.timetable.slidePreview;
   return (
     <div style={{ background: CREAM, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '0 48px', position: 'relative', overflow: 'hidden' }}>
       {/* left accent stripe */}
       <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 8, background: BROWN }} />
       {/* eyebrow */}
       <div style={{ fontFamily: bodyFont, fontSize: '1.1rem', fontWeight: 600, color: BROWN, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 12, paddingLeft: 8 }}>
-        WORKSHOP SESSION
+        {tp.workshopSession.toUpperCase()}
       </div>
       {/* title */}
       <h1 style={{ fontFamily: titleFont, fontSize: '3rem', fontWeight: 700, color: DARK, lineHeight: 1.2, marginBottom: 20, paddingLeft: 8 }}>
-        {title || 'Workshop Session'}
+        {title || tp.workshopSession}
       </h1>
       <div style={{ height: 3, width: 48, background: GREEN, marginLeft: 8 }} />
     </div>
@@ -97,6 +100,8 @@ export function TitleSlidePreview({ title }: { title?: string }) {
 
 /** One generated slide, laid out by its `layout` and `group`. */
 export function SlidePreview({ slide: slideData }: { slide: SlideData }) {
+  const { t } = useI18n();
+  const tp = t.timetable.slidePreview;
   // ── Determine accent colour from layout / activity type ─────────────────
   const layout = slideData.layout || '';
   const titleLow = (slideData.title || '').toLowerCase();
@@ -109,7 +114,7 @@ export function SlidePreview({ slide: slideData }: { slide: SlideData }) {
 
   // ── Shared slide shell ──────────────────────────────────────────────────
   const shell = (children: React.ReactNode, extraBg?: string) => {
-    let displayTitle = slideData.title || 'Slide';
+    let displayTitle = slideData.title || tp.slide;
     let activityType: string | null = (slideData as any).activityName || null;
     let isActivityLayout = false;
 
@@ -133,28 +138,28 @@ export function SlidePreview({ slide: slideData }: { slide: SlideData }) {
     const topicVal = rawTopic.replace(/\s*-\s*LG\s*\d+/i, '').trim();
 
     if (layout === 'debrief' || activityType === 'DEBRIEF' || activityType === 'REFLECT') {
-      activityType = '🔄 DEBRIEF';
+      activityType = `🔄 ${tp.debrief.toUpperCase()}`;
     }
 
-    let headerText = slideData.subtitle || 'Phase';
+    let headerText = slideData.subtitle || tp.phase;
     if (group === 'welcome') {
-      headerText = '👋 WELCOME';
+      headerText = `👋 ${tp.welcome}`;
     } else if (group === 'agenda') {
-      headerText = '🗂️ AGENDA';
+      headerText = `🗂️ ${tp.agenda}`;
     } else if (group === 'activate_prior_knowledge') {
-      headerText = isActivityLayout ? 'ACTIVATE' : '📖 LECTURE';
+      headerText = isActivityLayout ? tp.activate : `📖 ${tp.lecture}`;
     } else if (group === 'main_lecture') {
       if (layout === 'debrief') {
-        headerText = topicVal || 'DEBRIEF';
+        headerText = topicVal || tp.debrief;
       } else if (isActivityLayout) {
-        headerText = topicVal || 'ACTIVITY';
+        headerText = topicVal || tp.activity;
       } else {
-        headerText = '📖 LECTURE';
+        headerText = `📖 ${tp.lecture}`;
       }
     } else if (group === 'check_understanding') {
-      headerText = 'CHECK UNDERSTANDING';
+      headerText = tp.checkUnderstanding;
     } else if (group === 'summary') {
-      headerText = '📝 SUMMARY';
+      headerText = `📝 ${tp.summary}`;
     }
 
     return (
@@ -171,7 +176,7 @@ export function SlidePreview({ slide: slideData }: { slide: SlideData }) {
           </div>
           {!isActivityLayout && (
             <h2 style={{ fontFamily: titleFont, fontSize: '1.6rem', fontWeight: 700, color: DARK, lineHeight: 1.2, margin: 0 }}>
-              {layout === 'lecture_placeholder' && !displayTitle.includes('[Placeholder]') ? `[Placeholder] ${displayTitle}` : displayTitle}
+              {layout === 'lecture_placeholder' && !displayTitle.includes('[Placeholder]') && !displayTitle.includes(`[${tp.placeholder}]`) ? `[${tp.placeholder}] ${displayTitle}` : displayTitle}
             </h2>
           )}
         </div>
@@ -208,7 +213,7 @@ export function SlidePreview({ slide: slideData }: { slide: SlideData }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, height: '100%' }}>
         <div style={{ background: CREAM2, borderRadius: 4, padding: '10px 14px', borderLeft: `3px solid ${accent}` }}>
           <p style={{ fontFamily: bodyFont, fontSize: '1.2rem', color: DARK, lineHeight: 1.4, margin: 0 }}>
-            {slideData.activityPrompt || 'Activity prompt'}
+            {slideData.activityPrompt || tp.activityPrompt}
           </p>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4, flex: 1 }}>
@@ -232,13 +237,13 @@ export function SlidePreview({ slide: slideData }: { slide: SlideData }) {
         {/* Main Area (Prompt) */}
         <div style={{ flex: 2, display: 'flex', alignItems: 'center', background: CREAM2, borderRadius: 4, padding: '16px 24px', borderLeft: `3px solid ${accent}` }}>
           <p style={{ fontFamily: bodyFont, fontSize: '1.4rem', color: DARK, lineHeight: 1.5, margin: 0, fontWeight: 500 }}>
-            {slideData.activityPrompt || 'Discussion prompt'}
+            {slideData.activityPrompt || tp.discussionPrompt}
           </p>
         </div>
         {/* Sidebar (Logistics) */}
         <div style={{ flex: 1, background: CREAM2, borderRadius: 4, padding: '16px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ fontFamily: bodyFont, fontSize: '0.9rem', fontWeight: 700, color: accent, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span>🛠️</span> LOGISTICS
+            <span>🛠️</span> {tp.logistics}
           </div>
           <ul style={{ margin: 0, paddingLeft: 18, listStyle: 'disc' }}>
             {(slideData.activityInstructions || []).map((inst, i) => {
@@ -271,7 +276,7 @@ export function SlidePreview({ slide: slideData }: { slide: SlideData }) {
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 12 }}>
         <div style={{ fontSize: '3rem' }}>🙋</div>
         <p style={{ fontFamily: titleFont, fontSize: '1.6rem', fontWeight: 700, color: DARK, textAlign: 'center', margin: 0 }}>
-          {slideData.activityPrompt || 'What questions do you have?'}
+          {slideData.activityPrompt || tp.questions}
         </p>
         <p style={{ fontFamily: bodyFont, fontSize: '0.85rem', color: MUTED, textAlign: 'center', margin: 0 }}>
           {slideData.notes || ''}
@@ -286,7 +291,7 @@ export function SlidePreview({ slide: slideData }: { slide: SlideData }) {
     return shell(
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%' }}>
         <p style={{ fontFamily: titleFont, fontSize: '1.35rem', fontWeight: 700, color: DARK, lineHeight: 1.3, margin: 0, borderLeft: `3px solid ${ORANGE}`, paddingLeft: 10 }}>
-          {slideData.pollQuestion || 'Poll question'}
+          {slideData.pollQuestion || tp.pollQuestion}
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5, flex: 1 }}>
           {(slideData.pollOptions || []).map((opt, i) => (
@@ -305,10 +310,10 @@ export function SlidePreview({ slide: slideData }: { slide: SlideData }) {
     return shell(
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 10 }}>
         <div style={{ fontSize: '2.8rem' }}>📖</div>
-        <p style={{ fontFamily: bodyFont, fontSize: '0.85rem', fontWeight: 600, color: PURPLE, textTransform: 'uppercase', letterSpacing: '0.08em', margin: 0 }}>INSTRUCTOR LECTURE CONTENT</p>
+        <p style={{ fontFamily: bodyFont, fontSize: '0.85rem', fontWeight: 600, color: PURPLE, textTransform: 'uppercase', letterSpacing: '0.08em', margin: 0 }}>{tp.instructorContent}</p>
         <div style={{ background: CREAM2, borderRadius: 6, padding: '10px 18px', textAlign: 'center', borderLeft: `3px solid ${PURPLE}`, maxWidth: '80%' }}>
           <p style={{ fontFamily: bodyFont, fontSize: '0.9rem', color: MUTED, margin: 0, lineHeight: 1.4 }}>
-            {slideData.bullets?.[0] ?? 'Add your own slides for this section'}
+            {slideData.bullets?.[0] ?? tp.addOwnSlides}
           </p>
         </div>
       </div>
@@ -327,7 +332,7 @@ export function SlidePreview({ slide: slideData }: { slide: SlideData }) {
           {/* Suggested answer */}
           {slideData.suggestedAnswer && (
             <div style={{ background: CREAM2, borderRadius: 4, padding: '8px 12px', borderLeft: `3px solid ${PURPLE}` }}>
-              <div style={{ fontFamily: bodyFont, fontSize: '0.75rem', fontWeight: 700, color: PURPLE, textTransform: 'uppercase', marginBottom: 4 }}>SUGGESTED ANSWER</div>
+              <div style={{ fontFamily: bodyFont, fontSize: '0.75rem', fontWeight: 700, color: PURPLE, textTransform: 'uppercase', marginBottom: 4 }}>{tp.suggestedAnswer}</div>
               <p style={{ fontFamily: bodyFont, fontSize: '0.9rem', color: DARK, margin: 0, lineHeight: 1.4 }}>
                 {slideData.suggestedAnswer}
               </p>
@@ -336,7 +341,7 @@ export function SlidePreview({ slide: slideData }: { slide: SlideData }) {
           {/* Misconceptions */}
           {misconceptions.length > 0 && (
             <div style={{ background: CREAM2, borderRadius: 4, padding: '6px 12px' }}>
-              <div style={{ fontFamily: bodyFont, fontSize: '0.75rem', fontWeight: 700, color: PURPLE, textTransform: 'uppercase', marginBottom: 4 }}>COMMON MISCONCEPTIONS</div>
+              <div style={{ fontFamily: bodyFont, fontSize: '0.75rem', fontWeight: 700, color: PURPLE, textTransform: 'uppercase', marginBottom: 4 }}>{tp.misconceptions}</div>
               <ul style={{ margin: 0, paddingLeft: 14, listStyle: 'disc' }}>
                 {misconceptions.map((mc: string, i: number) => (
                   <li key={i} style={{ fontFamily: bodyFont, fontSize: '0.85rem', color: DARK, marginBottom: 2 }}>{renderBoldPlaceholders(mc)}</li>
@@ -347,7 +352,7 @@ export function SlidePreview({ slide: slideData }: { slide: SlideData }) {
           {/* Key takeaway */}
           {slideData.keyTakeaway && (
             <div style={{ background: CREAM2, borderRadius: 4, padding: '6px 12px', borderLeft: `3px solid ${PURPLE}` }}>
-              <div style={{ fontFamily: bodyFont, fontSize: '0.75rem', fontWeight: 700, color: PURPLE, textTransform: 'uppercase', marginBottom: 3 }}>KEY TAKEAWAY</div>
+              <div style={{ fontFamily: bodyFont, fontSize: '0.75rem', fontWeight: 700, color: PURPLE, textTransform: 'uppercase', marginBottom: 3 }}>{tp.keyTakeaway}</div>
               <p style={{ fontFamily: bodyFont, fontSize: '0.9rem', color: DARK, margin: 0, fontStyle: 'italic', lineHeight: 1.4 }}>
                 {slideData.keyTakeaway}
               </p>
@@ -363,9 +368,9 @@ export function SlidePreview({ slide: slideData }: { slide: SlideData }) {
     return (
       <div style={{ background: CREAM, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
         <div style={{ fontSize: '3.5rem' }}>☕</div>
-        <h2 style={{ fontFamily: titleFont, fontSize: '2rem', fontWeight: 700, color: DARK, margin: 0 }}>Break</h2>
+        <h2 style={{ fontFamily: titleFont, fontSize: '2rem', fontWeight: 700, color: DARK, margin: 0 }}>{tp.break}</h2>
         <p style={{ fontFamily: bodyFont, fontSize: '1.05rem', color: MUTED, margin: 0 }}>
-          {slideData.bullets?.[0] || '10 minutes — see you soon!'}
+          {slideData.bullets?.[0] || tp.breakNote}
         </p>
       </div>
     );

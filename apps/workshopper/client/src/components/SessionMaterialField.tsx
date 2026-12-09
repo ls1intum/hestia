@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { MAX_MATERIAL_CHARS } from "@/lib/workshop-generator";
 import { readMaterialPdf, handleAuthError, errorMessage } from "@/lib/api";
 import { toast } from "@/hooks/use-toast";
+import { useI18n } from "@/hooks/use-language";
 
 interface Props {
   value: string;
@@ -29,6 +30,9 @@ function append(current: string, added: string): { text: string; cut: boolean } 
 export function SessionMaterialField({ value, onChange, disabled }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
+  const { t: tr } = useI18n();
+  const t = tr.dashboard.material;
+  const num = (n: number) => n.toLocaleString(tr.dashboard.dateLocale);
 
   const addFile = async (file: File) => {
     setReading(true);
@@ -39,21 +43,21 @@ export function SessionMaterialField({ value, onChange, disabled }: Props) {
       } else if (PDF_FILE.test(file.name) || file.type === "application/pdf") {
         text = await readMaterialPdf(file);
       } else {
-        toast({ title: "Dateityp nicht unterstützt", description: "Lade eine .txt-, .md- oder .pdf-Datei hoch.", variant: "destructive" });
+        toast({ title: t.unsupported, description: t.unsupportedText, variant: "destructive" });
         return;
       }
       if (!text.trim()) {
-        toast({ title: "Kein Text gefunden", description: `${file.name} enthält keinen lesbaren Text.`, variant: "destructive" });
+        toast({ title: t.noText, description: t.noTextIn(file.name), variant: "destructive" });
         return;
       }
       const { text: next, cut } = append(value, text);
       onChange(next);
       if (cut) {
-        toast({ title: "Material gekürzt", description: `Es werden höchstens ${MAX_MATERIAL_CHARS.toLocaleString("de-DE")} Zeichen verwendet.` });
+        toast({ title: t.cut, description: t.cutText(num(MAX_MATERIAL_CHARS)) });
       }
     } catch (err) {
       if (!handleAuthError(err)) {
-        toast({ title: "Datei konnte nicht gelesen werden", description: errorMessage(err, "Bitte versuch es noch einmal."), variant: "destructive" });
+        toast({ title: t.readFailed, description: errorMessage(err, tr.dashboard.tryAgain), variant: "destructive" });
       }
     } finally {
       setReading(false);
@@ -65,17 +69,17 @@ export function SessionMaterialField({ value, onChange, disabled }: Props) {
     <div className="space-y-2">
       <div className="flex items-end justify-between gap-2">
         <Label htmlFor="material" className="font-body font-medium">
-          Eigenes Material <span className="text-muted-foreground font-normal">(optional)</span>
+          {t.label} <span className="text-muted-foreground font-normal">{t.optional}</span>
         </Label>
         <div className="flex items-center gap-1">
           {value && (
             <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground" onClick={() => onChange("")} disabled={disabled || reading}>
-              <X className="h-3 w-3" /> Leeren
+              <X className="h-3 w-3" /> {t.clear}
             </Button>
           )}
           <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => fileInput.current?.click()} disabled={disabled || reading}>
             {reading ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileUp className="h-3 w-3" />}
-            Datei hochladen
+            {t.upload}
           </Button>
           <input
             ref={fileInput}
@@ -87,13 +91,13 @@ export function SessionMaterialField({ value, onChange, disabled }: Props) {
         </div>
       </div>
       <p className="text-xs text-muted-foreground font-body">
-        Text, um den sich die Sitzung drehen soll, z.B. eine Taxonomie oder ein Workflow. Einfügen oder als .txt, .md oder .pdf hochladen.
+        {t.hint}
       </p>
       <Textarea
         id="material"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Material hier einfügen…"
+        placeholder={t.placeholder}
         rows={4}
         maxLength={MAX_MATERIAL_CHARS}
         disabled={disabled || reading}
@@ -101,7 +105,7 @@ export function SessionMaterialField({ value, onChange, disabled }: Props) {
       />
       {value.length > 0 && (
         <p className="text-xs text-muted-foreground font-body text-right">
-          {value.length.toLocaleString("de-DE")} / {MAX_MATERIAL_CHARS.toLocaleString("de-DE")} Zeichen
+          {t.chars(num(value.length), num(MAX_MATERIAL_CHARS))}
         </p>
       )}
     </div>
