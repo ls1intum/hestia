@@ -23,7 +23,7 @@ describe("ChildPreview", () => {
     );
 
     const tiers = screen.getAllByRole("img").map((dot) => dot.getAttribute("aria-label"));
-    expect(tiers).toEqual(["Skill", "Sub-skill"]);
+    expect(tiers).toEqual(["Fertigkeit", "Teilfertigkeit"]);
     expect(screen.getByText("Sort arrays")).toBeTruthy();
   });
 
@@ -32,7 +32,7 @@ describe("ChildPreview", () => {
     render(<ChildPreview role="topic" items={items} fullWording={false} />);
 
     expect(screen.queryByText("Skill 4")).toBeNull();
-    expect(screen.getByText("+2 more")).toBeTruthy();
+    expect(screen.getByText("+2 weitere")).toBeTruthy();
   });
 
   it("counts a skill's children by tier", () => {
@@ -44,7 +44,7 @@ describe("ChildPreview", () => {
       />,
     );
 
-    expect(screen.getByText("2 sub-skills")).toBeTruthy();
-    expect(screen.getByText("1 knowledge")).toBeTruthy();
+    expect(screen.getByText("2 Teilfertigkeiten")).toBeTruthy();
+    expect(screen.getByText("1 Wissen")).toBeTruthy();
   });
 });

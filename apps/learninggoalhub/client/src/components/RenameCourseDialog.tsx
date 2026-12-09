@@ -5,6 +5,7 @@ import type { CourseSummary } from "../api/client.ts";
 import Button from "./Button.tsx";
 import { useFocusTrap } from "../lib/useFocusTrap.ts";
 import { requestError } from "../lib/requestError.ts";
+import { useI18n } from "../hooks/use-language.tsx";
 
 /** Renames a course. The course PATCH leaves every field the body omits alone. */
 export default function RenameCourseDialog({
@@ -15,6 +16,7 @@ export default function RenameCourseDialog({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const { t } = useI18n();
   const [name, setName] = useState(course.name ?? "");
 
   const rename = useMutation({
@@ -23,7 +25,7 @@ export default function RenameCourseDialog({
         params: { path: { id: course.id as string } },
         body: { name: nextName },
       });
-      if (error) throw requestError("Could not rename the course.", { error, response });
+      if (error) throw requestError(t.courses.renameDialog.renameFailed, { error, response });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["courses"] });
@@ -65,13 +67,13 @@ export default function RenameCourseDialog({
         className="w-full max-w-sm rounded-xl border border-hestia-border bg-hestia-surface p-6 shadow-lg"
       >
         <h3 id="rename-course-title" className="text-lg text-hestia-text">
-          Rename course
+          {t.courses.course.renameCourse}
         </h3>
         <label
           htmlFor="rename-course-name"
           className="mt-4 block text-xs font-semibold uppercase tracking-wider text-hestia-text-muted"
         >
-          Course title
+          {t.courses.renameDialog.courseTitle}
         </label>
         <input
           id="rename-course-name"
@@ -88,10 +90,10 @@ export default function RenameCourseDialog({
         )}
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="neutral" onClick={onClose} disabled={rename.isPending}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button type="submit" disabled={!canSave}>
-            {rename.isPending ? "Saving…" : "Save"}
+            {rename.isPending ? t.courses.course.saving : t.common.save}
           </Button>
         </div>
       </form>

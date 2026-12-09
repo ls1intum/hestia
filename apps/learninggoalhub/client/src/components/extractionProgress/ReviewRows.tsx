@@ -1,4 +1,5 @@
-import { TREE_ROLE_META, type TreeNode } from "../../lib/goals.ts";
+import { TREE_ROLE_META, tierNoun, type TreeNode } from "../../lib/goals.ts";
+import { useI18n } from "../../hooks/use-language.tsx";
 import Button from "../Button.tsx";
 import { RenameField, RowAction } from "../GoalInlineEditing.tsx";
 import { CheckIcon } from "./PhaseTick.tsx";
@@ -53,10 +54,11 @@ export function TopicHeader({
   /** Gets the new name, or null when nothing changed or the edit was dropped. */
   onRename: (text: string | null) => void;
 }) {
-  const groupedSkillWord = groupedSkillCount === 1 ? "1 skill" : `${groupedSkillCount} skills`;
+  const { t } = useI18n();
+  const tr = t.extraction.rows;
   const countLabel = groupedSkillCount === 0 && subSkillCount > 0
-    ? subSkillCount === 1 ? "1 sub-skill" : `${subSkillCount} sub-skills`
-    : groupedSkillWord;
+    ? `${subSkillCount} ${tierNoun("subSkill", subSkillCount)}`
+    : `${groupedSkillCount} ${tierNoun("skill", groupedSkillCount)}`;
 
   const name = (
     <>
@@ -92,10 +94,10 @@ export function TopicHeader({
               {topic.goal.text}
               {topic.goal.originalText != null && (
                 <span
-                  title={`Generated as: ${topic.goal.originalText}`}
+                  title={tr.generatedAs(topic.goal.originalText)}
                   className="ml-2 inline-flex h-[22px] items-center whitespace-nowrap rounded-md border border-hestia-border px-2 align-middle text-xs font-medium text-hestia-text-muted"
                 >
-                  Edited
+                  {tr.edited}
                 </span>
               )}
             </span>
@@ -120,13 +122,13 @@ export function TopicHeader({
       {confirming ? (
         <div className="flex shrink-0 items-center gap-1">
           <span className="mr-1 text-xs text-hestia-text-muted">
-            {topic.children.length === 0 ? "Remove this topic?" : "Remove it and everything beneath it?"}
+            {topic.children.length === 0 ? tr.removeTopic : tr.removeTopicAndBeneath}
           </span>
           <Button variant="neutral" size="sm" disabled={dismissing} onClick={onCancelDismiss}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button variant="danger" size="sm" disabled={dismissing} onClick={onConfirmDismiss}>
-            {dismissing ? "Removing…" : "Remove"}
+            {dismissing ? tr.removing : tr.remove}
           </Button>
         </div>
       ) : (
@@ -134,7 +136,7 @@ export function TopicHeader({
           {!renaming && (
             <span className="opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
               <RowAction
-                label="Rename this topic"
+                label={tr.renameTopic}
                 onClick={onStartRename}
                 className="hover:bg-hestia-primary-muted hover:text-hestia-text"
               >
@@ -147,7 +149,7 @@ export function TopicHeader({
             // of them, and Done is the one filled action here, as on the course page.
             <Button variant="neutral" size="sm" disabled={acceptingAll} onClick={onAcceptAll}>
               <CheckIcon />
-              {acceptingAll ? "Accepting…" : "Accept all"}
+              {acceptingAll ? tr.accepting : tr.acceptAll}
             </Button>
           ) : (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-hestia-primary">
@@ -158,16 +160,16 @@ export function TopicHeader({
                   clipRule="evenodd"
                 />
               </svg>
-              All accepted
+              {tr.allAccepted}
             </span>
           ))}
           <Button
             variant="neutral"
             size="sm"
-            title="Remove this topic and everything beneath it from the course"
+            title={tr.dismissTopicTitle}
             onClick={onDismiss}
           >
-            Dismiss
+            {tr.dismiss}
           </Button>
         </div>
       )}
@@ -214,13 +216,16 @@ export function SkillRow({
   onRename: (text: string | null) => void;
 }) {
   const approved = skill.goal.status === "APPROVED";
-  const noun = TREE_ROLE_META[skill.role].label.toLowerCase();
+  const { t } = useI18n();
+  const tr = t.extraction.rows;
+  // The tier as a noun inside a sentence: lower-case in English, capitalised in German.
+  const noun = tierNoun(skill.role, 1);
   // Extraction leaves this null, so a tag here means the skill did not come out of the materials.
   const provenance = skill.goal.creationProvenance;
   const provenanceLabel = provenance === "USER_CREATED"
-    ? "Added by you"
+    ? tr.addedByYou
     : provenance === "WIZARD_AI_SUBTREE"
-      ? "AI added"
+      ? tr.aiAdded
       : null;
   return (
     <li
@@ -250,10 +255,10 @@ export function SkillRow({
             {skill.goal.text}
             {skill.goal.originalText != null && (
               <span
-                title={`Generated as: ${skill.goal.originalText}`}
+                title={tr.generatedAs(skill.goal.originalText)}
                 className="ml-2 inline-flex h-[22px] items-center whitespace-nowrap rounded-md border border-hestia-border px-2 align-middle text-xs font-medium text-hestia-text-muted"
               >
-                Edited
+                {tr.edited}
               </span>
             )}
             {provenanceLabel && (
@@ -268,14 +273,14 @@ export function SkillRow({
         <div className="flex shrink-0 items-center gap-1">
           <span className="mr-1 text-xs text-hestia-text-muted">
             {skill.children.length > 0
-              ? `Remove this ${noun} and everything beneath it?`
-              : `Remove this ${noun}?`}
+              ? tr.removeItemAndBeneath(noun)
+              : tr.removeItem(noun)}
           </span>
           <Button variant="neutral" size="sm" disabled={dismissing} onClick={onCancelDismiss}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button variant="danger" size="sm" disabled={dismissing} onClick={onConfirmDismiss}>
-            {dismissing ? "Removing…" : "Remove"}
+            {dismissing ? tr.removing : tr.remove}
           </Button>
         </div>
       ) : (
@@ -284,7 +289,7 @@ export function SkillRow({
             // The table's rename action, revealed on hover or keyboard focus as it is there.
             <span className="opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
               <RowAction
-                label={`Rename this ${noun}`}
+                label={tr.renameItem(noun)}
                 onClick={onStartRename}
                 className="hover:bg-hestia-primary-muted hover:text-hestia-text"
               >
@@ -297,8 +302,8 @@ export function SkillRow({
               variant="ghost"
               size="sm"
               disabled={accepting}
-              title="Accepted — click to undo"
-              aria-label="Undo accept"
+              title={tr.acceptedUndoTitle}
+              aria-label={tr.undoAccept}
               onClick={() => onAccept(false)}
               className="text-hestia-primary"
             >
@@ -309,21 +314,21 @@ export function SkillRow({
                   clipRule="evenodd"
                 />
               </svg>
-              Accepted
+              {tr.accepted}
             </Button>
           ) : (
             <Button variant="neutral" size="sm" disabled={accepting} onClick={() => onAccept(true)}>
               <CheckIcon />
-              {accepting ? "Accepting…" : "Accept"}
+              {accepting ? tr.accepting : tr.accept}
             </Button>
           )}
           <Button
             variant="neutral"
             size="sm"
-            title={`Remove this ${noun} from the course`}
+            title={tr.dismissItemTitle(noun)}
             onClick={onDismiss}
           >
-            Dismiss
+            {tr.dismiss}
           </Button>
         </div>
       )}

@@ -49,8 +49,8 @@ describe("CoursePage", () => {
   it("shows not found for an id that is not a number, without asking the server", () => {
     renderAt("/courses/abc");
 
-    expect(screen.getByRole("heading", { name: "Not found" })).toBeTruthy();
-    expect(screen.getByText("There is no such course.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Nicht gefunden" })).toBeTruthy();
+    expect(screen.getByText("Diesen Kurs gibt es nicht.")).toBeTruthy();
     expect(get).not.toHaveBeenCalled();
   });
 
@@ -62,7 +62,7 @@ describe("CoursePage", () => {
 
     renderAt("/courses/00000000-0000-4000-8000-000000000999");
 
-    expect(await screen.findByText("This course does not exist or was deleted.")).toBeTruthy();
+    expect(await screen.findByText("Dieser Kurs existiert nicht oder wurde gelöscht.")).toBeTruthy();
     expect(get).toHaveBeenCalledWith("/api/courses/{id}", { params: { path: { id: "00000000-0000-4000-8000-000000000999" } } });
   });
 
@@ -74,8 +74,8 @@ describe("CoursePage", () => {
 
     renderAt("/courses/00000000-0000-4000-8000-000000000007");
 
-    expect(await screen.findByText("Could not load the course.")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Not found" })).toBeNull();
+    expect(await screen.findByText("Der Kurs konnte nicht geladen werden.")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Nicht gefunden" })).toBeNull();
   });
 
   it("offers to start the analysis of a course whose materials were never analysed", async () => {
@@ -94,8 +94,8 @@ describe("CoursePage", () => {
 
     renderAt("/courses/00000000-0000-4000-8000-000000000007");
 
-    expect(await screen.findByText("2 documents uploaded, not analysed yet.")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Start analysis" }));
+    expect(await screen.findByText("2 Dokumente hochgeladen, noch nicht analysiert.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Analyse starten" }));
     expect(post).toHaveBeenCalledWith("/api/courses/{courseId}/extract", {
       params: { path: { courseId: "00000000-0000-4000-8000-000000000007" }, query: {} },
     });
@@ -112,6 +112,6 @@ describe("CoursePage", () => {
     renderAt("/courses/00000000-0000-4000-8000-000000000007");
 
     expect(await screen.findByRole("heading", { name: "Algorithms" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Start analysis" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Analyse starten" })).toBeNull();
   });
 });

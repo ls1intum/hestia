@@ -17,6 +17,7 @@ import { ChildPreview } from "./DiagramRows.tsx";
 import { TopicCoverage, KindChip, SourceChip, TierChip } from "./Chips.tsx";
 import { LevelCell } from "./LevelCell.tsx";
 import { requestError } from "../../lib/requestError.ts";
+import { useI18n } from "../../hooks/use-language.tsx";
 
 export function AppendKnob({
   depth,
@@ -185,6 +186,7 @@ export function GridRow({
   /** Sets this row off from the one above it, which both layouts use between topics. */
   spacedTop?: boolean;
 }) {
+  const { t } = useI18n();
   const interactive = !context;
   // A filtered list folds in either layout; browsing folds only in the table.
   const canToggle = childCount > 0 && (layout === "table" || filtering);
@@ -319,7 +321,7 @@ export function GridRow({
           {canToggle ? (
             <button
               type="button"
-              aria-label={open ? "Collapse" : "Expand"}
+              aria-label={open ? t.tree.row.collapse : t.tree.row.expand}
               aria-expanded={open}
               onClick={(e) => {
                 e.stopPropagation();
@@ -407,14 +409,14 @@ export function GridRow({
                 </RowAction>
               )}
               <RowAction
-                label="Rename goal"
+                label={t.tree.row.renameGoal}
                 onClick={() => onStartEdit(row)}
                 className="hover:bg-hestia-primary-muted hover:text-hestia-text"
               >
                 <path d="M13.5 3.5l3 3L7 16l-3.7.7L4 13z" />
               </RowAction>
               <RowAction
-                label="Delete goal"
+                label={t.tree.row.deleteGoal}
                 onClick={() => onDelete(row.goal)}
                 className="hover:bg-hestia-danger hover:text-hestia-on-danger"
               >
@@ -444,6 +446,7 @@ export function SessionName({
   sessionId: number | undefined;
   label: string;
 }) {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<string | null>(null);
   const rename = useMutation({
@@ -452,7 +455,7 @@ export function SessionName({
         "/api/courses/{courseId}/hierarchy-nodes/{nodeId}",
         { params: { path: { courseId, nodeId: sessionId! } }, body: { label: next } },
       );
-      if (error) throw requestError("Could not rename the session.", { error, response });
+      if (error) throw requestError(t.tree.session.renameFailed, { error, response });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["goals", courseId] });
@@ -468,13 +471,13 @@ export function SessionName({
     return (
       <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-hestia-text-muted">
         <span className="truncate" title={label}>
-          Session: <span className="text-hestia-text">{label}</span>
+          {t.tree.chips.session}: <span className="text-hestia-text">{label}</span>
         </span>
         {sessionId != null && (
           <button
             type="button"
-            aria-label={`Rename session ${label}`}
-            title="Rename this session for all of its goals"
+            aria-label={t.tree.session.renameAria(label)}
+            title={t.tree.session.renameTitle}
             onClick={() => {
               rename.reset();
               setDraft(label);
@@ -512,7 +515,7 @@ export function SessionName({
         value={draft}
         autoFocus
         disabled={rename.isPending}
-        aria-label="Session name"
+        aria-label={t.tree.session.name}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           // Escape ends the rename, not the panel around it.
@@ -530,8 +533,8 @@ export function SessionName({
         {rename.isError
           ? (rename.error as Error).message
           : rename.isPending
-            ? "Saving…"
-            : "Renames the session for every goal in it. Enter saves, Esc cancels."}
+            ? t.tree.session.saving
+            : t.tree.session.hint}
       </p>
     </form>
   );

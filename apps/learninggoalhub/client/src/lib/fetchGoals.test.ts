@@ -29,6 +29,6 @@ describe("fetchAllGoals", () => {
       .mockResolvedValueOnce({ data: { content: [{ id: 1 }], page: { totalElements: 2 } } })
       .mockResolvedValueOnce({ error: { status: 500 } });
 
-    await expect(fetchAllGoals("7")).rejects.toThrow("Could not load learning goals.");
+    await expect(fetchAllGoals("7")).rejects.toThrow("Die Lernziele konnten nicht geladen werden.");
   });
 });

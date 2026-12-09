@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useI18n } from "../../hooks/use-language.tsx";
 import TreeCreationField from "../TreeCreationField.tsx";
 import { TREE_ROLE_META, displayedGoalLabel, type TreeNode } from "../../lib/goals.ts";
 import { GAP, MINI_LIMIT } from "./layout.ts";
@@ -20,6 +21,7 @@ export function ChildHint({
   onPick: (child: TreeNode) => void;
   onMore: () => void;
 }) {
+  const { t } = useI18n();
   if (node.children.length === 0 || node.role === "knowledge") return null;
   if (dimmed) return <LeafStub count={node.children.length} />;
   const shown = node.children.slice(0, MINI_LIMIT);
@@ -65,7 +67,7 @@ export function ChildHint({
           }}
           className="relative h-[22px] rounded-full border-[1.5px] border-dashed border-hestia-border bg-hestia-surface px-2.5 text-[11px] text-hestia-text-muted transition hover:border-hestia-primary hover:text-hestia-text"
         >
-          +{rest} more
+          {t.map.topicMap.more(rest)}
         </button>
       )}
     </div>
@@ -129,6 +131,7 @@ export function CreationRow({
  */
 export function CreationGhost({
   label,
+  placeholder,
   color,
   active,
   value,
@@ -140,6 +143,8 @@ export function CreationGhost({
   onCancel,
 }: {
   label: string;
+  /** The creation field's placeholder, e.g. "Describe a skill…". */
+  placeholder: string;
   color: string;
   active: boolean;
   value: string;
@@ -159,7 +164,7 @@ export function CreationGhost({
       >
         <TreeCreationField
           value={value}
-          placeholder={`Describe a ${label.replace("New ", "").toLowerCase()}…`}
+          placeholder={placeholder}
           error={error}
           pending={pending}
           onChange={onChange}

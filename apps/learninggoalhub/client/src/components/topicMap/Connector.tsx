@@ -1,3 +1,4 @@
+import { useI18n } from "../../hooks/use-language.tsx";
 import { CONNECTOR_H, rowWidth, childCentres } from "./layout.ts";
 
 /**
@@ -12,6 +13,7 @@ export function ScrollEdge({
   side: "left" | "right";
   onClick: () => void;
 }) {
+  const { t } = useI18n();
   const left = side === "left";
   return (
     <div
@@ -24,7 +26,7 @@ export function ScrollEdge({
     >
       <button
         type="button"
-        aria-label={`Scroll topic diagram ${side}`}
+        aria-label={left ? t.map.topicMap.scrollLeft : t.map.topicMap.scrollRight}
         className="pointer-events-auto sticky top-1/2 rounded-full border border-hestia-border bg-hestia-bg/90 p-1 text-hestia-text-muted shadow-sm transition hover:bg-hestia-surface hover:text-hestia-text"
         onClick={onClick}
       >

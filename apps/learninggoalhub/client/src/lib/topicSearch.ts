@@ -1,5 +1,6 @@
 import { api } from "../api/client.ts";
 import type { LearningGoal, Schemas } from "../api/client.ts";
+import { getT } from "../i18n/index.ts";
 
 export type PagePlan = Schemas["PagePlan"];
 export type PageRange = Schemas["PageRange"];
@@ -19,7 +20,7 @@ export async function findTopicPages(courseId: string, text: string): Promise<Pa
     params: { path: { courseId } },
     body: { text },
   });
-  if (!result.data) throw new Error("Could not search the slides.");
+  if (!result.data) throw new Error(getT().map.topicSearch.searchFailed);
   return result.data;
 }
 
@@ -34,7 +35,7 @@ export async function readTopicPages(
     body: { text, ranges },
   });
   if (!result.data) {
-    throw new Error(reason(result.error, "Could not read the chosen pages."));
+    throw new Error(reason(result.error, getT().map.topicSearch.readFailed));
   }
   return result.data;
 }
@@ -51,12 +52,13 @@ export async function createTopicFromSlides(
   );
   if (!result.data) {
     const status = result.response.status;
+    const texts = getT().map.topicSearch;
     throw new Error(
       status === 404
-        ? "This search has expired. Search the slides again."
+        ? texts.expired
         : status === 409
-          ? "A topic with that wording already exists."
-          : reason(result.error, "Could not create the topic."),
+          ? texts.duplicateTopic
+          : reason(result.error, texts.createFailed),
     );
   }
   return result.data;

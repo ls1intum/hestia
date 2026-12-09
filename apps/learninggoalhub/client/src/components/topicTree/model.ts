@@ -4,11 +4,12 @@ import {
   TREE_ROLE_META,
   SOLO_DESC,
   coverageOf,
-  titleCase,
+  levelLabel,
   type TreeNode,
   type TreeRole,
   type Coverage,
 } from "../../lib/goals.ts";
+import { getT } from "../../i18n/index.ts";
 
 /** One goal flattened out of the forest, with the tree structure kept via parent ids. */
 export type Row = {
@@ -58,8 +59,14 @@ export const toEnum = (term: string) => term.toUpperCase().replace(/ /g, "_");
 // Each taxonomy's ladder is the insertion order of its description map, the same order the goal
 // modal's dot scales use.
 export const LEVEL_SCALES = {
-  bloom: { label: "Bloom", desc: BLOOM_DESC },
-  solo: { label: "SOLO", desc: SOLO_DESC },
+  bloom: {
+    get label() { return getT().tree.levelScales.bloom; },
+    desc: BLOOM_DESC,
+  },
+  solo: {
+    get label() { return getT().tree.levelScales.solo; },
+    desc: SOLO_DESC,
+  },
 } as const;
 export const BLOOM_ORDER = Object.keys(BLOOM_DESC).map(toEnum);
 
@@ -72,20 +79,20 @@ export const CHILD_APPEND: Partial<
 > = {
   topic: {
     tier: 2,
-    label: "Add skill",
-    placeholder: "Describe a skill…",
+    get label() { return getT().tree.childAppend.addSkill; },
+    get placeholder() { return getT().tree.childAppend.describeSkill; },
     color: TREE_ROLE_META.skill.color,
   },
   skill: {
     tier: 3,
-    label: "Add sub-skill",
-    placeholder: "Describe a sub-skill…",
+    get label() { return getT().tree.childAppend.addSubSkill; },
+    get placeholder() { return getT().tree.childAppend.describeSubSkill; },
     color: TREE_ROLE_META.subSkill.color,
   },
   subSkill: {
     tier: 4,
-    label: "Add knowledge",
-    placeholder: "Describe what students should know…",
+    get label() { return getT().tree.childAppend.addKnowledge; },
+    get placeholder() { return getT().tree.childAppend.describeKnowledge; },
     color: TREE_ROLE_META.knowledge.color,
   },
 };
@@ -170,29 +177,29 @@ export function tierRailColor(role: TreeRole): string {
   return role === "knowledge" ? `color-mix(in srgb, ${color} 55%, transparent)` : color;
 }
 
-/** Human label for a raw column value (role names, title-cased enums). */
+/** Human label for a raw column value (role names, level and kind names in the UI language). */
 export function displayValue(key: FilterKey, value: string): string {
   if (key === "role")
     return TREE_ROLE_META[value as TreeRole].label;
   if (key === "session" || key === "document") return value || "—";
-  if (value === LECTURE_ONLY) return "Lecture only";
-  if (value === EXERCISE_ONLY) return "Exercise only";
-  if (value === BOTH) return "Both";
-  if (value === EXAM) return "Exam";
-  if (value === AI_INFERRED_KIND) return "AI-inferred";
-  if (value === MANUAL_KIND) return "Manual";
-  return value ? titleCase(value) : "—";
+  if (!value) return "—";
+  const coverage = getT().goals.coverage;
+  if (value === LECTURE_ONLY) return coverage.lectureOnly;
+  if (value === EXERCISE_ONLY) return coverage.exerciseOnly;
+  if (value === BOTH) return coverage.both;
+  if (value === EXAM) return coverage.exam;
+  return levelLabel(key === "coverage" ? "kind" : key, value);
 }
 
 /** What each filter is called in the active-filter chips and in a multi-group popover. */
 export const FILTER_LABELS: Record<FilterKey, string> = {
-  role: "Tier",
-  kind: "Kind",
-  bloom: "Bloom",
-  solo: "SOLO",
-  document: "Document",
-  session: "Session",
-  coverage: "Coverage",
+  get role() { return getT().tree.filterLabels.role; },
+  get kind() { return getT().tree.filterLabels.kind; },
+  get bloom() { return getT().tree.filterLabels.bloom; },
+  get solo() { return getT().tree.filterLabels.solo; },
+  get document() { return getT().tree.filterLabels.document; },
+  get session() { return getT().tree.filterLabels.session; },
+  get coverage() { return getT().tree.filterLabels.coverage; },
 };
 
 /** Flattens the forest depth-first into rows that keep the structure via parent ids. */
@@ -230,7 +237,7 @@ export function flattenForest(forest: TreeNode[]): Row[] {
 
 /** A goal's kind, or how it came about when a person or the AI added it rather than extraction. */
 export function kindLabel(row: Row): string | null {
-  if (row.goal.creationProvenance === "WIZARD_AI_SUBTREE") return "AI-inferred";
-  if (row.goal.creationProvenance === "USER_CREATED") return "Manual";
-  return row.goal.kind && !isGrouping(row.role) ? titleCase(row.goal.kind) : null;
+  if (row.goal.creationProvenance === "WIZARD_AI_SUBTREE") return levelLabel("kind", AI_INFERRED_KIND);
+  if (row.goal.creationProvenance === "USER_CREATED") return levelLabel("kind", MANUAL_KIND);
+  return row.goal.kind && !isGrouping(row.role) ? levelLabel("kind", row.goal.kind) : null;
 }

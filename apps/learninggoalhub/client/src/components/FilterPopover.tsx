@@ -1,5 +1,6 @@
 import { useState } from "react";
 import AnchoredPopover from "./AnchoredPopover.tsx";
+import { useI18n } from "../hooks/use-language.tsx";
 
 /** One set of checkboxes in the popover; a column can filter on more than one attribute. */
 export type FilterGroup = {
@@ -33,6 +34,7 @@ export default function FilterPopover({
   onClear: () => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const shown = groups.filter((group) => group.options.length > 0);
   // Opens on the first group that already filters, so a set filter is visible straight away.
   const [activeKey, setActiveKey] = useState(
@@ -48,7 +50,7 @@ export default function FilterPopover({
       {shown.length > 1 && (
         <div
           role="radiogroup"
-          aria-label="Filter by"
+          aria-label={t.tree.filters.filterBy}
           className="mb-1.5 flex h-8 gap-0.5 rounded-md border border-hestia-border bg-hestia-surface p-[3px]"
         >
           {shown.map((group) => {
@@ -100,14 +102,14 @@ export default function FilterPopover({
           onClick={onClear}
           className="text-xs font-semibold text-hestia-primary transition hover:text-hestia-primary-hover"
         >
-          Clear
+          {t.tree.filters.clear}
         </button>
         <button
           type="button"
           onClick={onClose}
           className="text-xs font-semibold text-hestia-primary transition hover:text-hestia-primary-hover"
         >
-          Done
+          {t.tree.filters.done}
         </button>
       </div>
     </AnchoredPopover>

@@ -1,5 +1,6 @@
 import { api } from "../api/client.ts";
 import type { LearningGoal } from "../api/client.ts";
+import { getT } from "../i18n/index.ts";
 
 /**
  * Creates a topic an instructor named. By default only the topic itself is created; with
@@ -21,12 +22,9 @@ export async function createTopic(
         body: { text },
       });
   if (!result.data) {
+    const t = getT().courses.topics;
     throw new Error(
-      result.response.status === 409
-        ? "A topic with that wording already exists."
-        : generate
-          ? "Could not generate skills for this topic."
-          : "Could not add the topic.",
+      result.response.status === 409 ? t.duplicate : generate ? t.generateFailed : t.addFailed,
     );
   }
   return result.data;

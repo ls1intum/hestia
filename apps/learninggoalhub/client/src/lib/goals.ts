@@ -1,4 +1,5 @@
 import type { LearningGoal } from "../api/client.ts";
+import { getT } from "../i18n/index.ts";
 
 /** Title-cases an ALL-CAPS enum value (e.g. "EXTENDED_ABSTRACT" → "Extended Abstract"). */
 export function titleCase(value: string): string {
@@ -9,24 +10,34 @@ export function titleCase(value: string): string {
     .join(" ");
 }
 
-/** Level → description lookups (keyed by title-cased term), shown in the goal modal's Bloom,
- * SOLO and kind tiles. Insertion order is the taxonomy's level order. */
-export const BLOOM_DESC: Record<string, string> = {
-  Remember: "Recall facts and basic concepts.",
-  Understand: "Explain ideas or concepts.",
-  Apply: "Use knowledge in new situations.",
-  Analyze: "Break ideas apart and draw connections.",
-  Evaluate: "Justify a stance or judgement.",
-  Create: "Produce new or original work.",
+/** Level → description lookups (keyed by title-cased English term, which `toEnum` turns back into the
+ * API value), shown in the goal modal's Bloom, SOLO and kind tiles. Insertion order is the
+ * taxonomy's level order. The descriptions follow the UI language. */
+const levelDescriptions = (terms: string[], pick: () => Record<string, string>): Record<string, string> => {
+  const map: Record<string, string> = {};
+  for (const term of terms) {
+    Object.defineProperty(map, term, {
+      enumerable: true,
+      get: () => pick()[term.toUpperCase().replace(/ /g, "_")],
+    });
+  }
+  return map;
 };
 
-export const SOLO_DESC: Record<string, string> = {
-  Prestructural: "Misses the point; no real grasp.",
-  Unistructural: "Grasps one relevant aspect.",
-  Multistructural: "Several aspects, but in isolation.",
-  Relational: "Integrates aspects into a coherent whole.",
-  "Extended Abstract": "Generalises beyond to new contexts.",
-};
+export const BLOOM_DESC: Record<string, string> = levelDescriptions(
+  ["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"],
+  () => getT().goals.bloomDesc,
+);
+
+export const SOLO_DESC: Record<string, string> = levelDescriptions(
+  ["Prestructural", "Unistructural", "Multistructural", "Relational", "Extended Abstract"],
+  () => getT().goals.soloDesc,
+);
+
+/** The UI name of a Bloom level, SOLO level or goal kind (an API enum value); title-cased if unknown. */
+export function levelLabel(scale: "bloom" | "solo" | "kind", value: string): string {
+  return getT().goals[scale][value] ?? titleCase(value);
+}
 
 // ────────────────────────────────────────────────────────────────────────────
 // Topic tree
@@ -71,19 +82,27 @@ export const TREE_ROLE_META: Record<
   TreeRole,
   { label: string; color: string }
 > = {
-  topic: { label: "Topic", color: "var(--hestia-primary)" },
-  skill: { label: "Skill", color: "var(--hestia-accent)" },
+  topic: {
+    get label() { return getT().goals.tiers.topic; },
+    color: "var(--hestia-primary)",
+  },
+  skill: {
+    get label() { return getT().goals.tiers.skill; },
+    color: "var(--hestia-accent)",
+  },
   subSkill: {
-    label: "Sub-skill",
+    get label() { return getT().goals.tiers.subSkill; },
     color: "color-mix(in srgb, var(--hestia-accent) 55%, var(--hestia-text-muted))",
   },
-  knowledge: { label: "Knowledge", color: "var(--hestia-text-muted)" },
+  knowledge: {
+    get label() { return getT().goals.tiers.knowledge; },
+    color: "var(--hestia-text-muted)",
+  },
 };
 
-/** "1 sub-skill", "7 sub-skills", "7 knowledge": the tier's label in lower case, counted. */
+/** "1 sub-skill", "7 sub-skills", "7 knowledge" ("7 Teilfertigkeiten" in German): the tier, counted. */
 export function tierNoun(role: TreeRole, count: number): string {
-  const label = TREE_ROLE_META[role].label.toLowerCase();
-  return count === 1 || role === "knowledge" ? label : `${label}s`;
+  return getT().goals.tierNoun[role](count);
 }
 
 /** The short label by default; `full` asks for the complete wording instead. */
@@ -189,13 +208,22 @@ export const COVERAGE_META: Record<
   Exclude<Coverage, "unknown">,
   { label: string; color: string }
 > = {
-  lecture: { label: "Lecture", color: "var(--hestia-text-muted)" },
-  exercise: { label: "Exercise", color: "var(--hestia-primary)" },
+  lecture: {
+    get label() { return getT().goals.coverage.lecture; },
+    color: "var(--hestia-text-muted)",
+  },
+  exercise: {
+    get label() { return getT().goals.coverage.exercise; },
+    color: "var(--hestia-primary)",
+  },
   both: {
-    label: "Both",
+    get label() { return getT().goals.coverage.both; },
     color: "color-mix(in srgb, var(--hestia-primary) 50%, var(--hestia-accent))",
   },
-  exam: { label: "Exam", color: "var(--hestia-accent)" },
+  exam: {
+    get label() { return getT().goals.coverage.exam; },
+    color: "var(--hestia-accent)",
+  },
 };
 
 /**
@@ -282,7 +310,7 @@ export function levelFlags(forest: TreeNode[]): Map<string, string> {
       if (rank < BLOOM_RANK.indexOf("UNDERSTAND") && lectureSkillRank >= BLOOM_RANK.indexOf("APPLY")) {
         flags.set(
           node.goal.id,
-          `The exercise practises this at ${titleCase(BLOOM_RANK[rank])}, while the lectures of this topic claim ${titleCase(BLOOM_RANK[lectureSkillRank])}.`,
+          getT().goals.flags.belowLectures(levelLabel("bloom", BLOOM_RANK[rank]), levelLabel("bloom", BLOOM_RANK[lectureSkillRank])),
         );
       } else if (
         rank >= BLOOM_RANK.indexOf("EVALUATE") &&
@@ -291,7 +319,7 @@ export function levelFlags(forest: TreeNode[]): Map<string, string> {
       ) {
         flags.set(
           node.goal.id,
-          `The exercise asks for ${titleCase(BLOOM_RANK[rank])}, while the lectures of this topic never go beyond ${titleCase(BLOOM_RANK[lectureOutcomeRank])}.`,
+          getT().goals.flags.aboveLectures(levelLabel("bloom", BLOOM_RANK[rank]), levelLabel("bloom", BLOOM_RANK[lectureOutcomeRank])),
         );
       }
     }

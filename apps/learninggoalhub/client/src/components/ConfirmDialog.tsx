@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { useFocusTrap } from "../lib/useFocusTrap.ts";
 import Button from "./Button.tsx";
+import { useI18n } from "../hooks/use-language.tsx";
 
 /**
  * Small centered confirmation overlay for actions that cannot be taken back. `tone` colours the
@@ -26,6 +27,7 @@ export default function ConfirmDialog({
   onCancel: () => void;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const { t } = useI18n();
   useFocusTrap(dialogRef);
   const titleId = useId();
   const messageId = useId();
@@ -61,7 +63,7 @@ export default function ConfirmDialog({
         {error && <p className="mt-3 text-sm text-hestia-danger">{error}</p>}
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="neutral" onClick={onCancel} disabled={busy}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button
             variant={tone === "danger" ? "danger" : "primary"}

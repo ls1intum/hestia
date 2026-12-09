@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as pdfjsLib from "pdfjs-dist";
 import { API_PREFIX, api, type GoalSource } from "../api/client.ts";
 import { requestError } from "../lib/requestError.ts";
+import { useI18n } from "../hooks/use-language.tsx";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
@@ -33,6 +34,9 @@ type LoadedPage = {
   page: PdfPage;
   textItems: PdfTextItem[];
 };
+
+/** Which failure to report; the text is looked up at render time, so it follows the language. */
+type PdfError = "unavailable" | "loadFailed" | "renderFailed";
 
 type RenderedPage = {
   width: number;
@@ -149,6 +153,8 @@ export default function SourcePdfPane({
   /** Extra lines under the document name and page, such as the source's session. */
   headerExtra?: ReactNode;
 }) {
+  const { t } = useI18n();
+  const tp = t.courses.pdf;
   const contentUrl =
     source.documentId == null
       ? null
@@ -165,7 +171,7 @@ export default function SourcePdfPane({
   const [loadedPage, setLoadedPage] = useState<LoadedPage | null>(null);
   const [renderedPage, setRenderedPage] = useState<RenderedPage | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PdfError | null>(null);
 
   useEffect(() => {
     const pane = paneRef.current;
@@ -193,7 +199,7 @@ export default function SourcePdfPane({
 
     if (!contentUrl) {
       setLoading(false);
-      setError("This source document is not available for preview.");
+      setError("unavailable");
       return;
     }
 
@@ -209,7 +215,7 @@ export default function SourcePdfPane({
       } catch {
         if (!cancelled) {
           setLoading(false);
-          setError("Could not load this PDF.");
+          setError("loadFailed");
         }
       }
     };
@@ -242,7 +248,7 @@ export default function SourcePdfPane({
       } catch {
         if (!cancelled) {
           setLoading(false);
-          setError("Could not load this PDF.");
+          setError("loadFailed");
         }
       }
     };
@@ -265,7 +271,7 @@ export default function SourcePdfPane({
     const context = canvas.getContext("2d");
 
     if (!context) {
-      setError("Could not render this PDF.");
+      setError("renderFailed");
       return;
     }
 
@@ -300,7 +306,7 @@ export default function SourcePdfPane({
         !(renderError instanceof Error &&
           renderError.name === "RenderingCancelledException")
       ) {
-        setError("Could not render this PDF.");
+        setError("renderFailed");
       }
     });
 
@@ -337,7 +343,7 @@ export default function SourcePdfPane({
           {source.evidenceKind === "FIGURE" && (
             <div className="mt-1.5 max-w-[22rem]">
               <span className="inline-flex rounded-full border border-hestia-primary/40 bg-hestia-primary-muted px-1.5 py-0.5 text-[10px] font-medium text-hestia-primary">
-                Figure-derived (AI description)
+                {tp.figureDerived}
               </span>
               {source.figureDescription && (
                 // The description is the whole evidence for a figure source, so it is shown in full;
@@ -359,21 +365,20 @@ export default function SourcePdfPane({
                   onClick={() => setViewedPage(pageNumber)}
                   className="mr-1 whitespace-nowrap font-medium text-hestia-primary underline-offset-2 hover:underline"
                 >
-                  Back to p. {pageNumber}
+                  {tp.backToPage(pageNumber)}
                 </button>
               )}
               <PageArrow
-                label="Previous page"
+                label={tp.previousPage}
                 disabled={pageCount == null || viewedPage <= 1}
                 onClick={() => goToPage(viewedPage - 1)}
                 path="M12 5l-5 5 5 5"
               />
               <span className="tabular-nums">
-                p. {viewedPage}
-                {pageCount != null && ` of ${pageCount}`}
+                {tp.pageOf(viewedPage, pageCount)}
               </span>
               <PageArrow
-                label="Next page"
+                label={tp.nextPage}
                 disabled={pageCount == null || viewedPage >= pageCount}
                 onClick={() => goToPage(viewedPage + 1)}
                 path="M8 5l5 5-5 5"
@@ -382,7 +387,7 @@ export default function SourcePdfPane({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close PDF preview"
+            aria-label={tp.close}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-hestia-text-muted transition hover:bg-hestia-text/10 hover:text-hestia-text"
           >
             <svg
@@ -403,17 +408,17 @@ export default function SourcePdfPane({
         ref={paneRef}
         tabIndex={0}
         role="region"
-        aria-label="PDF page"
+        aria-label={tp.pdfPage}
         className="min-h-0 flex-1 overflow-auto p-3"
       >
         {loading ? (
           <div className="flex h-full min-h-40 items-center justify-center gap-2 text-xs text-hestia-text-muted">
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-hestia-border border-t-hestia-primary" />
-            Loading PDF…
+            {tp.loading}
           </div>
         ) : error ? (
           <div className="flex h-full min-h-40 flex-col items-center justify-center gap-2 text-center text-xs text-hestia-text-muted">
-            <p>{error}</p>
+            <p>{tp[error]}</p>
             {externalUrl && (
               <a
                 href={externalUrl}
@@ -421,7 +426,7 @@ export default function SourcePdfPane({
                 rel="noreferrer"
                 className="font-medium text-hestia-primary underline underline-offset-2"
               >
-                Open PDF in a new tab
+                {tp.openInTab}
               </a>
             )}
           </div>
@@ -508,8 +513,10 @@ function DocumentName({
   filename: string | undefined;
 }) {
   const queryClient = useQueryClient();
+  const { t } = useI18n();
+  const tp = t.courses.pdf;
   const [draft, setDraft] = useState<string | null>(null);
-  const shown = displayName || filename || "Source document";
+  const shown = displayName || filename || tp.sourceDocument;
   const rename = useMutation({
     mutationFn: async (next: string | null) => {
       const { error, response } = await api.PATCH("/api/courses/{courseId}/documents/{documentId}", {
@@ -518,7 +525,7 @@ function DocumentName({
         // openapi-fetch drops undefined body keys, but clearing needs an explicit null.
         bodySerializer: (body) => JSON.stringify({ displayName: body?.displayName ?? null }),
       });
-      if (error) throw requestError("Could not rename the document.", { error, response });
+      if (error) throw requestError(t.courses.documents.renameFailed, { error, response });
     },
     onSuccess: async () => {
       await Promise.all([
@@ -542,8 +549,8 @@ function DocumentName({
         {documentId != null && (
           <button
             type="button"
-            aria-label={`Rename document ${shown}`}
-            title="Rename this document"
+            aria-label={tp.renameDocument(shown)}
+            title={tp.renameThis}
             onClick={() => {
               rename.reset();
               setDraft(shown);
@@ -581,7 +588,7 @@ function DocumentName({
         value={draft}
         autoFocus
         disabled={rename.isPending}
-        aria-label="Document name"
+        aria-label={tp.documentName}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           // Escape ends the rename, not the panel around it.
@@ -599,10 +606,10 @@ function DocumentName({
         {rename.isError ? (
           (rename.error as Error).message
         ) : rename.isPending ? (
-          "Saving…"
+          t.courses.course.saving
         ) : (
           <>
-            Enter saves, Esc cancels.
+            {tp.keysHint}
             {displayName && filename && (
               <>
                 {" "}
@@ -611,7 +618,7 @@ function DocumentName({
                   onClick={() => rename.mutate(null)}
                   className="underline transition hover:text-hestia-text"
                 >
-                  Reset to {filename}
+                  {tp.resetTo(filename)}
                 </button>
               </>
             )}

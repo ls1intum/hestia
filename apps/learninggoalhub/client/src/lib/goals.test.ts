@@ -117,7 +117,7 @@ describe("levelFlags", () => {
     );
     const flags = levelFlags(forest);
     expect([...flags.keys()]).toEqual([goals[2].id]);
-    expect(flags.get(goals[2].id!)).toContain("Remember");
+    expect(flags.get(goals[2].id!)).toContain("Erinnern");
   });
 
   it("flags an exercise at EVALUATE or above when the topic's lectures never pass UNDERSTAND", () => {
