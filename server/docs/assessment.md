@@ -249,8 +249,8 @@ mirrored in Java in `ExamController`. `updated_at` is trigger-maintained on `exa
 
 Every model call goes through the `ai` module (`ai.LlmGateway`); assessment never talks to a
 provider itself. By default every step runs on TUM Logos open-source models, which need no consent:
-parser `qwen4-35b-a3b` (`Qwen/Qwen4-35B-A3B`, vision), solver and judge `gpt-oss-120b`
-(`openai/gpt-oss-120b`, text only). The commercial strategies (GPT, Claude, Gemini) stay selectable;
+parser, solver and judge `qwen4-35b-a3b` (`Qwen/Qwen4-35B-A3B`, vision); `gpt-oss-120b`
+(`openai/gpt-oss-120b`, text only) stays selectable. The commercial strategies (GPT, Claude, Gemini) stay selectable;
 `GET /api/parser-models` and `/api/solver-models` mark them `external: true`, and the client lists
 the TUM models first. The commercial providers are external, so a user needs to have consented
 (`ConsentScope.EXTERNAL_MODELS`) before a parse, solve or grading run with one of them starts (HTTP 428, body
@@ -304,18 +304,29 @@ fallback the exam's `parser_model` is updated to the serving model too.
 ### Model solution and AI grading
 
 1. `POST /api/exams/{id}/solution` (multipart `file`, PDF or .docx) stores the model solution
-   (`<org>/<examId>-solution.pdf`, replacing an earlier one) and resets its status.
+   (`<org>/<examId>-solution.pdf`, replacing an earlier one) and resets its status; 409 while an
+   AI grading run holds the exam.
 2. Reading it is a job with purpose `exam-solution`: `POST /api/exams/{id}/solution/parse` (202;
-   409 without a solution, before the exam is parsed or while a read runs) or automatically right
-   after a successful exam parse, as part of that parse job. The exam's parser model reads the
+   409 without a solution, while the exam is being parsed, without tasks, while a read runs or
+   while an AI grading run holds the exam; an exam created by hand is never parsed and can be read
+   once it has tasks) or automatically right after a successful exam parse, as part of that parse
+   job. A read still running when a re-parse finishes is taken over by that read, so the old one
+   writes nothing to the new tasks. The exam's parser model reads the
    solution (rasterized pages or the PDF) and must call `submit_reference_answers`; each answer is
-   written to the task's `reference_answer`, unknown task ids are ignored. `solution_status` goes
-   `parsing → done|failed`; SSE `exam` tells the client.
+   written to the task's `reference_answer`, unknown task ids are ignored. Tasks the model skipped
+   are asked for once more; if that second call fails, the first call's answers are kept and the
+   read ends `done` with a `solution_error` naming how many tasks got no answer. `solution_status`
+   goes `parsing → done|failed`; SSE `exam` tells the client.
 3. Grading is a job with purpose `exam-grade`: `POST /api/exams/{id}/ai-grade`, body optional
-   `{"judge_model": "<solver strategy id>"}` (default `gpt-oss-120b`), answers 202
-   `{ok, judge_model, tasks}`; 409 unless the exam is in `grading`. It also starts automatically
-   once a full solve moves the exam to `grading`, as part of that solve job, with the default
-   judge. The judge sees task, points, reference answer and the AI answer and must call
+   `{"judge_model": "<solver strategy id>"}` (default `qwen4-35b-a3b`), answers 202
+   `{ok, judge_model, tasks}`; 409 unless the exam is in `grading`, while another run holds it or
+   while a solution read runs (both checked in the claim itself). It also starts automatically,
+   with the default judge, once a full solve moves the exam to `grading` (in that solve's job), and
+   when a solution read finishes while the exam is in `grading` (in that read's job: the read's
+   `exam-solution` job, or the `exam-parse` job of the parse that started it). The latter covers a
+   solve that finished while the read was still running. A re-solve drops the running grading
+   run, which stops at its next task. A run the pool refuses (503) still counts as a job: `LlmJobs`
+   cannot take an admission back. The judge sees task, points, reference answer and the AI answer and must call
    `submit_grade` (`score`, `rationale`); the score is clamped to `[0, points]`. Only tasks with
    points, a reference answer and a current answer are graded; a grade a teacher set by hand is
    never overwritten. Each grade records `rationale` and `grader_model`; SSE `progress` after each.
