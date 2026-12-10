@@ -91,7 +91,7 @@ export const UploadStep = ({ file, onChange, solutionFile, onSolutionChange, onE
         Drop your PDF or Word (.docx) file here
       </p>
       <p className="text-xs text-hestia-text-muted">
-        or click to browse · PDF or .docx · max 10 MB
+        or click to browse · PDF or .docx · max 50 MB
       </p>
       <input
         ref={inputRef}

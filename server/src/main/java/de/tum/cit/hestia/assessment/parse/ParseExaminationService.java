@@ -45,7 +45,7 @@ public class ParseExaminationService {
     private static final Logger log = LoggerFactory.getLogger(ParseExaminationService.class);
     static final String MODULE = "assessment";
     static final String PURPOSE = "exam-parse";
-    private static final int MAX_BYTES = 10 * 1024 * 1024;
+    private static final int MAX_BYTES = (int) de.tum.cit.hestia.assessment.storage.UploadLimit.MAX_FILE_BYTES;
     /**
      * Hard page cap for every mode. The rasterize path holds one PNG per page
      * in memory and base64-inflates them ×1.33 into a single request — a

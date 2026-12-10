@@ -114,11 +114,11 @@ class FileControllerIT extends AbstractIntegrationTest {
             .andExpect(status().isUnauthorized());
     }
 
-    /** The server-wide multipart limit is 100 MB; this module still accepts 10 MB, as before. */
+    /** The server-wide multipart limit is 100 MB; this module accepts 50 MB. */
     @Test
     void uploadAbove10MbIsRejectedWith413() throws Exception {
         Examination exam = ownExamination();
-        byte[] tooBig = new byte[10 * 1024 * 1024 + 1];
+        byte[] tooBig = new byte[50 * 1024 * 1024 + 1];
         MockMultipartFile file = new MockMultipartFile("file", "exam.pdf", "application/pdf", tooBig);
 
         mvc.perform(multipart("/examlense/api/exams/" + exam.getId() + "/pdf").file(file)
