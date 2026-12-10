@@ -31,7 +31,8 @@ public class MeController {
         description = """
             Doubles as the login probe the client uses before entering the app (401 without a \
             session), and supplies the remaining quota so the UI can warn before a run is spent. \
-            `is_admin` is the platform-admin flag; `max_upload_bytes` is the upload limit the client checks \n            before it uploads.""")
+            `is_admin` is the platform-admin flag; `max_upload_bytes` is the upload limit the client checks \
+            before it uploads.""")
     @GetMapping("/me")
     public MeResponse me() {
         LlmJobs.Usage parse = jobs.usage("exam-parse");

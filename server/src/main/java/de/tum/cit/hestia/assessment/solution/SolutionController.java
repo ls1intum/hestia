@@ -34,7 +34,7 @@ public class SolutionController {
     @ApiResponse(responseCode = "403", description = "The caller may only read the exam's course.")
     @ApiResponse(responseCode = "404", description = "No such exam, or `examId` is not a valid UUID.")
     @ApiResponse(responseCode = "409",
-        description = "No solution uploaded, the exam is not parsed yet, or the solution is already being read.")
+        description = "No solution uploaded, the exam has no tasks or is still being parsed, or the solution is already being read.")
     @ApiResponse(responseCode = "428", description = "The exam's parser is an external model and the user has not consented (`code: CONSENT_REQUIRED`).")
     @ApiResponse(responseCode = "429", description = "Daily limit reached (`code: JOB_LIMIT_EXCEEDED`).")
     @PostMapping("/exams/{examId}/solution/parse")

@@ -33,15 +33,16 @@ public class AiGradingController {
             points, against the reference answer, and returns **202** with \
             `{ ok, judge_model, tasks }` right away (`tasks` 0 = nothing to grade). Each grade is \
             written with `auto_graded = true`, a `rationale` and the `grader_model`; a grade a \
-            person set is never overwritten. Grades arrive as `progress` events on \
-            `GET /api/exams/{id}/events`.
+            person set is never overwritten. A choice task with marked correct options is left to the \
+            exact grading. Grades arrive as `progress` events on `GET /api/exams/{id}/events`; while a \
+            run is going on the exam reports `ai_grading: true`.
 
             The body is optional; `judge_model` is a solver-catalog id (default `qwen4-35b-a3b`). \
             An external judge needs the user's consent.""")
     @ApiResponse(responseCode = "202", description = "Grading started, or nothing to grade.")
     @ApiResponse(responseCode = "403", description = "The caller may only read the exam's course.")
     @ApiResponse(responseCode = "404", description = "No such exam, or `examId` is not a valid UUID.")
-    @ApiResponse(responseCode = "409", description = "The exam is not in `grading`.")
+    @ApiResponse(responseCode = "409", description = "The exam is not in `grading`, or an AI grading run is already going on.")
     @ApiResponse(responseCode = "410", description = "The judge model has been retired.")
     @ApiResponse(responseCode = "428", description = "The judge is an external model and the user has not consented (`code: CONSENT_REQUIRED`).")
     @ApiResponse(responseCode = "429", description = "Daily limit reached (`code: JOB_LIMIT_EXCEEDED`).")

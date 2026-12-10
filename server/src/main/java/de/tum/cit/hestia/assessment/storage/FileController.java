@@ -114,13 +114,22 @@ public class FileController {
     @Operation(
         summary = "Upload an exam's model solution",
         description = """
-            `multipart/form-data` with a single `file` part: a PDF or a Word `.docx`, at most             the upload limit, accepted exactly like the exam document. Replaces an earlier solution and             resets `solution_status` to null.
+            `multipart/form-data` with a single `file` part: a PDF or a Word `.docx`, at most \
+            the upload limit (413 otherwise), accepted exactly like the exam document. Replaces an \
+            earlier solution and resets `solution_status` to null.
 
-            The upload does not read the solution. If the exam has not been parsed yet, its             solution is read automatically right after the parse succeeds; otherwise start it             with `POST /api/exams/{examId}/solution/parse`. Returns `{ storage_path }`.""")
+            The upload does not read the solution. If the exam has not been parsed yet, its \
+            solution is read automatically right after the parse succeeds; otherwise start it \
+            with `POST /api/exams/{examId}/solution/parse`. Returns `{ storage_path }`.""")
     @ApiResponse(responseCode = "400",
         description = "Not a PDF or `.docx`, or the Word document could not be converted.")
     @ApiResponse(responseCode = "403", description = "The caller may only read the exam's course.")
     @ApiResponse(responseCode = "404", description = "No such exam, or `examId` is not a valid UUID.")
+    @ApiResponse(responseCode = "409",
+        description = "The upload confirmation is outdated (`code: UPLOAD_CONFIRMATION_OUTDATED`).")
+    @ApiResponse(responseCode = "413", description = "The file exceeds the upload limit.")
+    @ApiResponse(responseCode = "428",
+        description = "The user has not confirmed the upload notice yet (`code: UPLOAD_CONFIRMATION_REQUIRED`).")
     @ApiResponse(responseCode = "503",
         description = "Word conversion timed out or the converter pool is saturated. Retryable.")
     @PostMapping(value = "/exams/{examId}/solution", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
