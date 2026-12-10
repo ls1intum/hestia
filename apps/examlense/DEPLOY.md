@@ -43,7 +43,7 @@ manual fallback or to inspect logs):
 
 | Env | Host (`APP_HOST`) | GitHub environment | Deployed by |
 | --- | --- | --- | --- |
-| test | `hestia-test.aet.cit.tum.de` | `Staging` | push to `main` (automatic) |
+| test | `<VM_HOST of the Staging environment>` | `Staging` | push to `main` (automatic) |
 | prod | `hestia.aet.cit.tum.de` | `Production` | GitHub Release (approval gate) |
 
 Deploy directory on both: `/opt/hestia/examlense`. `docker` needs `sudo` on these VMs unless

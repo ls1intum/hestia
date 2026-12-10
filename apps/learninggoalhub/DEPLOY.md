@@ -24,7 +24,7 @@ Local dev still uses `compose.yaml` (Postgres only) with `vite`/`bootRun`.
 
 Chair Hestia VMs, reachable only via the **LRZ VPN** over SSH with your own TUM identifier:
 
-- `hestia-test.aet.cit.tum.de` — test
+- `<VM_HOST of the Staging environment>` — test
 - `hestia.aet.cit.tum.de` — prod
 
 ## One-time VM setup (shared, do once per VM)

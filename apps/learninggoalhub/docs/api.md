@@ -4,12 +4,12 @@ REST API for consuming the learning goals extracted by LearningGoalHub. Written 
 sibling thesis projects that integrate against this service.
 
 - Base URL — the LearningGoalHub server. Reachable only on the **LRZ VPN**:
-  - deployed (test): `https://hestia-test.aet.cit.tum.de/learninggoalhub`
+  - deployed (test): `https://<test host>/learninggoalhub`
   - local dev: `http://localhost:8080`
 - The deployed service runs over HTTPS (trusted RBG/GÉANT certificate) behind a shared
   reverse proxy, under the `/learninggoalhub` path prefix. The app's nginx forwards `/api/...` to the
   hestia server's `/learninggoalhub/api/...`, so every endpoint below is reached at `<base>/api/...` — e.g.
-  `https://hestia-test.aet.cit.tum.de/learninggoalhub/api/courses`.
+  `https://<test host>/learninggoalhub/api/courses`.
 - The machine-readable contract lives at `<base>/v3/api-docs` (OpenAPI 3; the server itself serves it
   as `/v3/api-docs/materials`, with the paths without the module prefix); a checked-in snapshot is at `client/openapi/openapi.json`.
 - Authentication: every endpoint needs a TUM login (SAML session); an unauthenticated request gets `401`.

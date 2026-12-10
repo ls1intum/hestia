@@ -21,8 +21,9 @@ sudo docker compose -f infra/traefik/compose.yaml up -d
 ```
 
 TLS uses the RBG certificate already on the VM under `/var/lib/rbg-cert/live/`
-(generate/renew with `sudo rbg-cert --force-request` then `sudo rbg-cert`). The exact
-filenames are referenced in `dynamic_conf.yml`; adjust them if the VM hostname differs.
+(generate/renew with `sudo rbg-cert --force-request` then `sudo rbg-cert`). The file names
+depend on the VM's host name, so they live in `infra/traefik/.env` on the VM (copy
+`.env.example`), not in the repository; `dynamic_conf.yml` reads them from the environment.
 
 `rbg-cert` renews the certificate on its own (daily timer), but Traefik does not re-read
 certificate files that change behind the `live/` symlinks, so it keeps serving the old one until

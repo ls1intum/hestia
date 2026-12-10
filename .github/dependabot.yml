@@ -61,6 +61,10 @@ updates:
       nginx:
         patterns: ["nginx"]
         group-by: dependency-name
+      # The clients' Node build stage, one PR for all of them as well. Stay on the LTS line (22).
+      node:
+        patterns: ["node"]
+        group-by: dependency-name
     commit-message:
       prefix: build
   - package-ecosystem: docker-compose

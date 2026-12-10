@@ -18,7 +18,7 @@ Local dev: `npm install && npm run dev` → http://localhost:8090/.
 
 Chair Hestia VMs, reachable only via the **LRZ VPN** over SSH with your own TUM identifier:
 
-- `hestia-test.aet.cit.tum.de` — test
+- `<VM_HOST of the Staging environment>` — test
 - `hestia.aet.cit.tum.de` — prod
 
 The shared one-time VM setup (RBG cert, `hestia-edge` network, Traefik) is already done —
