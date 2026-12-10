@@ -175,6 +175,32 @@ class SolutionParseServiceTest {
     }
 
     @Test
+    void aReadAlreadyRunningCostsNoJobAndARefusedJobUndoesTheClaim() {
+        LlmJobs jobs = mock(LlmJobs.class);
+        Access access = mock(Access.class);
+        SolutionParseService guarded = new SolutionParseService(exams, tasks, mock(StorageService.class), gateway,
+            jobs, access, mock(PdfRasterizer.class), mock(PdfPageCounter.class), mock(SseHub.class), Runnable::run);
+        de.tum.cit.hestia.assessment.examination.Examination exam = new de.tum.cit.hestia.assessment.examination.Examination();
+        exam.setId(EXAM);
+        exam.setStatus("grading");
+        org.springframework.test.util.ReflectionTestUtils.setField(exam, "solutionFileUrl", "org/exam-solution.pdf");
+        org.springframework.test.util.ReflectionTestUtils.setField(exam, "solutionStatus", "done");
+        when(access.requireExaminationForWrite(EXAM)).thenReturn(exam);
+        when(tasks.countByExamId(EXAM)).thenReturn(2L);
+
+        when(exams.startSolutionParsing(eq(EXAM), any(), any(), any())).thenReturn(0);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> guarded.start(EXAM))
+            .isInstanceOf(de.tum.cit.hestia.assessment.error.ApiException.class);
+        verify(jobs, never()).admit(anyString(), anyString(), any(), any());
+
+        when(exams.startSolutionParsing(eq(EXAM), any(), any(), any())).thenReturn(1);
+        when(jobs.admit(anyString(), anyString(), any(), any())).thenThrow(new IllegalStateException("limit"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> guarded.start(EXAM))
+            .isInstanceOf(IllegalStateException.class);
+        verify(exams).undoSolutionParsing(eq(EXAM), any(), eq("done"), isNull());
+    }
+
+    @Test
     void referenceAnswersIgnoreUnknownIdsAndMalformedEntries() {
         Map<UUID, String> answers = SolutionPrompts.referenceAnswers(Map.of("answers", List.of(
             Map.of("task_id", TASK_A.toString(), "reference_answer", " 42 "),

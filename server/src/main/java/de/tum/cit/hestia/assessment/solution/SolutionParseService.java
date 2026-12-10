@@ -121,10 +121,20 @@ public class SolutionParseService {
             throw new ApiException(HttpStatus.CONFLICT, "The exam has no tasks to attach the model solution to.");
         }
         ParserStrategy strategy = parserFor(exam);
-        UUID jobId = jobs.admit(MODULE, PURPOSE, exam.getCourseId(), StrategyModels.of(strategy));
+        // Claim first, so a refused claim (a read is running) does not cost the caller a job.
+        boolean stale = exam.solutionReadStale(OffsetDateTime.now());
+        String previousStatus = stale ? "failed" : exam.getSolutionStatus();
+        String previousError = stale ? Examination.SOLUTION_READ_INTERRUPTED : exam.getSolutionError();
         UUID runId = UUID.randomUUID();
         if (!claim(examId, runId)) {
             throw new ApiException(HttpStatus.CONFLICT, "The model solution is already being read.");
+        }
+        UUID jobId;
+        try {
+            jobId = jobs.admit(MODULE, PURPOSE, exam.getCourseId(), StrategyModels.of(strategy));
+        } catch (RuntimeException e) {
+            exams.undoSolutionParsing(examId, runId, previousStatus, previousError);
+            throw e;
         }
         sse.examUpdated(examId);
         dispatch(examId, runId, exam.getSolutionFileUrl(), strategy, jobId);

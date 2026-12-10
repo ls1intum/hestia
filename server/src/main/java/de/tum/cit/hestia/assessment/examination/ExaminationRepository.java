@@ -123,6 +123,15 @@ public interface ExaminationRepository extends JpaRepository<Examination, UUID> 
     int finishSolutionParsing(@Param("id") UUID id, @Param("runId") UUID runId,
                               @Param("status") String status, @Param("error") String error);
 
+    /** Undo claim {@code runId} that never started reading: back to the state it replaced. */
+    @Modifying
+    @Transactional
+    @Query(nativeQuery = true, value = "update assessment.exams set solution_status = :status, "
+        + "solution_error = :error, solution_run_id = null, solution_started_at = null "
+        + "where id = :id and solution_status = 'parsing' and solution_run_id = :runId")
+    int undoSolutionParsing(@Param("id") UUID id, @Param("runId") UUID runId,
+                            @Param("status") String status, @Param("error") String error);
+
     /**
      * Let AI grading run {@code runId} hold the exam while it is being graded; a run that started
      * before {@code cutoff} never finished and is taken over. 0 when another run holds it.
