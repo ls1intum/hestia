@@ -299,6 +299,53 @@ class AiGradingServiceTest {
     }
 
     @Test
+    void aRegradeAfterASolutionReadKeepsTheJudgeOfTheLatestAiGrade() {
+        when(grades.findByExamId(EXAM)).thenReturn(List.of(
+            aiGrade("qwen4-35b-a3b", 1), aiGrade("gpt-oss-120b", 5), aiGrade(null, 9)));
+        assertThat(service.previousJudge(EXAM).id()).isEqualTo("gpt-oss-120b");
+
+        // A grade a person set later does not name a judge and is skipped.
+        Grade human = aiGrade("qwen3.8-27b", 10);
+        human.setAutoGraded(false);
+        when(grades.findByExamId(EXAM)).thenReturn(List.of(aiGrade("gpt-oss-120b", 5), human));
+        assertThat(service.previousJudge(EXAM).id()).isEqualTo("gpt-oss-120b");
+    }
+
+    @Test
+    void aRegradeFallsBackToTheDefaultJudgeForExternalRetiredUnknownOrNoJudge() {
+        for (String id : List.of("gpt-5.5", "qwen3.6-35b-a3b", "no-such-model")) {
+            when(grades.findByExamId(EXAM)).thenReturn(List.of(aiGrade(id, 1)));
+            assertThat(service.previousJudge(EXAM).id()).as(id).isEqualTo(SolverStrategies.DEFAULT_ID);
+        }
+        when(grades.findByExamId(EXAM)).thenReturn(List.of());
+        assertThat(service.previousJudge(EXAM).id()).isEqualTo(SolverStrategies.DEFAULT_ID);
+    }
+
+    @Test
+    void theGradingAfterASolutionReadUsesThePreviousJudge() {
+        Grade earlier = aiGrade("gpt-oss-120b", 1);
+        earlier.setAnswer(answer);
+        when(grades.findByExamId(EXAM)).thenReturn(List.of(earlier));
+        judgeSays(3, "Mostly right.");
+
+        service.startAfterSolutionRead(EXAM, UUID.randomUUID());
+
+        ArgumentCaptor<LlmRequest> sent = ArgumentCaptor.forClass(LlmRequest.class);
+        verify(gateway).chat(sent.capture());
+        assertThat(sent.getValue().model().id()).isEqualTo("openai/gpt-oss-120b");
+    }
+
+    private static Grade aiGrade(String judge, int order) {
+        Grade g = new Grade();
+        g.setAutoGraded(true);
+        g.setGraderModel(judge);
+        g.setAnswer(new AIAnswer());
+        org.springframework.test.util.ReflectionTestUtils.setField(g, "updatedAt",
+            java.time.OffsetDateTime.now().minusMinutes(100 - order));
+        return g;
+    }
+
+    @Test
     void theGradingAfterASolutionReadRunsInTheReadsJob() {
         UUID readJob = UUID.randomUUID();
         judgeSays(3, "Mostly right.");

@@ -31,7 +31,8 @@ public class SolutionController {
             cover keep theirs. Progress is the exam's `solution_status` (`parsing`, then `done` or \
             `failed` with `solution_error`; `done` with `solution_error` when some tasks got no \
             answer), announced over `GET /api/exams/{id}/events`. If the exam is in `grading` when \
-            the read is done, AI grading starts with the default judge, in this read's job.""")
+            the read is done, AI grading starts in this read's job, with the judge of the latest AI grade \
+            (the default judge if there is none, or if that judge is external or retired).""")
     @ApiResponse(responseCode = "202", description = "Reading started.")
     @ApiResponse(responseCode = "403", description = "The caller may only read the exam's course.")
     @ApiResponse(responseCode = "404", description = "No such exam, or `examId` is not a valid UUID.")

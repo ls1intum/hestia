@@ -304,8 +304,9 @@ fallback the exam's `parser_model` is updated to the serving model too.
 ### Model solution and AI grading
 
 1. `POST /api/exams/{id}/solution` (multipart `file`, PDF or .docx) stores the model solution
-   (`<org>/<examId>-solution.pdf`, replacing an earlier one) and resets its status; 409 while an
-   AI grading run holds the exam.
+   under a key of its own (`<org>/<examId>-solution-<uuid>.pdf`), then switches the exam to it in
+   the guarded update and deletes the replaced file; it resets the solution status. 409 while an
+   AI grading run holds the exam (a refused upload leaves the current solution untouched).
 2. Reading it is a job with purpose `exam-solution`: `POST /api/exams/{id}/solution/parse` (202;
    409 without a solution, while the exam is being parsed, without tasks, while a read runs or
    while an AI grading run holds the exam; an exam created by hand is never parsed and can be read
@@ -320,11 +321,15 @@ fallback the exam's `parser_model` is updated to the serving model too.
 3. Grading is a job with purpose `exam-grade`: `POST /api/exams/{id}/ai-grade`, body optional
    `{"judge_model": "<solver strategy id>"}` (default `qwen4-35b-a3b`), answers 202
    `{ok, judge_model, tasks}`; 409 unless the exam is in `grading`, while another run holds it or
-   while a solution read runs (both checked in the claim itself). It also starts automatically,
-   with the default judge, once a full solve moves the exam to `grading` (in that solve's job), and
+   while a solution read runs (both checked in the claim itself). It also starts automatically
+   once a full solve moves the exam to `grading` (in that solve's job, with the default judge), and
    when a solution read finishes while the exam is in `grading` (in that read's job: the read's
    `exam-solution` job, or the `exam-parse` job of the parse that started it). The latter covers a
-   solve that finished while the read was still running. A re-solve drops the running grading
+   solve that finished while the read was still running, and regrades the AI grades against the new
+   reference answers with the judge named on the exam's most recent AI grade (`grader_model`). It
+   falls back to the default judge when there is no AI grade, when that judge was retired or left
+   the catalogue, or when it is an external model: its consent cannot be asked for in the
+   background, so the regrade never sends exam content to an external provider on its own. A re-solve drops the running grading
    run, which stops at its next task. A run the pool refuses (503) still counts as a job: `LlmJobs`
    cannot take an admission back. The judge sees task, points, reference answer and the AI answer and must call
    `submit_grade` (`score`, `rationale`); the score is clamped to `[0, points]`. Only tasks with

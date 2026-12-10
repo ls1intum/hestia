@@ -134,7 +134,7 @@ public class AiGradingService {
      * done ({@link #startAfterSolutionRead}).
      */
     public void startAfterSolve(UUID examId, UUID solveJobId) {
-        startInBackground(examId, solveJobId, "the solve");
+        startInBackground(examId, solveJobId, () -> judge(null), "the solve");
     }
 
     /**
@@ -143,17 +143,41 @@ public class AiGradingService {
      * changed under earlier AI grades. Runs in the read's job (its {@code exam-solution} job, or the
      * {@code exam-parse} job of the parse that started the read) rather than a new {@code exam-grade}
      * job, as {@link #startAfterSolve} runs in the solve's: the background thread has no logged-in
-     * user to admit one for.
+     * user to admit one for. The judge is the one of the exam's latest AI grade ({@link #previousJudge}).
      */
     public void startAfterSolutionRead(UUID examId, UUID readJobId) {
-        startInBackground(examId, readJobId, "the solution read");
+        startInBackground(examId, readJobId, () -> previousJudge(examId), "the solution read");
     }
 
-    private void startInBackground(UUID examId, UUID jobId, String after) {
+    /**
+     * The judge of the exam's most recent AI grade, so a regrade keeps the judge a teacher chose; the
+     * default when there is none, or when it was retired or is an external model (its consent cannot
+     * be asked for in the background).
+     */
+    SolverStrategy previousJudge(UUID examId) {
+        String id = grades.findByExamId(examId).stream()
+            .filter(g -> g.isAutoGraded() && g.getGraderModel() != null && g.getUpdatedAt() != null)
+            .max(java.util.Comparator.comparing(Grade::getUpdatedAt))
+            .map(Grade::getGraderModel)
+            .orElse(null);
+        SolverStrategy judge = judge(id);
+        if (judge.providerKind() == de.tum.cit.hestia.assessment.ai.ProviderKind.RETIRED
+            || StrategyModels.of(judge).external()) {
+            return judge(null);
+        }
+        return judge;
+    }
+
+    private void startInBackground(UUID examId, UUID jobId, java.util.function.Supplier<SolverStrategy> judge,
+                                   String after) {
         try {
+            if (gradable(examId).isEmpty()) {
+                return;
+            }
+            SolverStrategy chosen = judge.get();
             UUID runId = UUID.randomUUID();
-            if (!gradable(examId).isEmpty() && acquire(examId, runId)) {
-                dispatch(examId, runId, judge(null), jobId);
+            if (acquire(examId, runId)) {
+                dispatch(examId, runId, chosen, jobId);
             }
         } catch (RuntimeException e) {
             log.warn("ai-grade[{}] could not start after {}: {}", examId, after, AiExceptions.describe(e));
