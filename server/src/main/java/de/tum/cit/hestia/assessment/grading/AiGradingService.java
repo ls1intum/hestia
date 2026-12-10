@@ -16,6 +16,7 @@ import de.tum.cit.hestia.assessment.shared.Access;
 import de.tum.cit.hestia.assessment.sse.SseHub;
 import de.tum.cit.hestia.assessment.taskblock.AIAnswer;
 import de.tum.cit.hestia.assessment.taskblock.AIAnswerRepository;
+import de.tum.cit.hestia.assessment.taskblock.AnswerOption;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlock;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
 import de.tum.cit.hestia.core.OrgContext;
@@ -123,7 +124,10 @@ public class AiGradingService {
     /** A task the judge can grade, with the answer it grades. */
     record Item(TaskBlock task, AIAnswer answer) {}
 
-    /** Tasks with points, a reference answer and a current answer that no person has graded yet. */
+    /**
+     * Tasks with points, a reference answer and a current answer that no person has graded yet. A
+     * choice task with marked correct options is left out: it is graded exactly against the key.
+     */
     List<Item> gradable(UUID examId) {
         Map<UUID, AIAnswer> answerByTask = answers.findByExamId(examId).stream()
             .collect(Collectors.toMap(AIAnswer::getTaskId, Function.identity(), (a, b) -> a));
@@ -135,12 +139,17 @@ public class AiGradingService {
         for (TaskBlock t : tasks.findByExamIdOrderByPositionAsc(examId)) {
             AIAnswer a = answerByTask.get(t.getId());
             if (a == null || humanGraded.contains(a.getId()) || t.getPoints() == null
-                || t.getReferenceAnswer() == null || t.getReferenceAnswer().isBlank()) {
+                || t.getReferenceAnswer() == null || t.getReferenceAnswer().isBlank() || hasAnswerKey(t)) {
                 continue;
             }
             items.add(new Item(t, a));
         }
         return items;
+    }
+
+    private static boolean hasAnswerKey(TaskBlock t) {
+        return !"text".equals(t.getType()) && t.getOptions() != null
+            && t.getOptions().stream().anyMatch(AnswerOption::isCorrect);
     }
 
     void run(UUID examId, SolverStrategy judge, UUID jobId) {

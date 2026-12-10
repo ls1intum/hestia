@@ -23,6 +23,7 @@ import de.tum.cit.hestia.assessment.shared.Access;
 import de.tum.cit.hestia.assessment.sse.SseHub;
 import de.tum.cit.hestia.assessment.taskblock.AIAnswer;
 import de.tum.cit.hestia.assessment.taskblock.AIAnswerRepository;
+import de.tum.cit.hestia.assessment.taskblock.AnswerOption;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlock;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
 import de.tum.cit.hestia.core.CurrentUser;
@@ -201,6 +202,27 @@ class AiGradingServiceTest {
         assertThat(service.start(EXAM, null).tasks()).isZero();
         verify(jobs, never()).admit(anyString(), anyString(), any(), any());
         verify(gateway, never()).chat(any());
+    }
+
+    @Test
+    void aChoiceTaskWithAnAnswerKeyIsLeftToTheExactGrading() {
+        task.setType("single_choice");
+        task.setOptions(List.of(new AnswerOption("a", "Yes", true), new AnswerOption("b", "No", false)));
+
+        assertThat(service.start(EXAM, null).tasks()).isZero();
+        service.run(EXAM, AiGradingService.judge(null), UUID.randomUUID());
+        verify(gateway, never()).chat(any());
+    }
+
+    @Test
+    void aChoiceTaskWithoutAnAnswerKeyIsJudged() {
+        task.setType("single_choice");
+        task.setOptions(List.of(new AnswerOption("a", "Yes", false), new AnswerOption("b", "No", false)));
+        judgeSays(4, "Matches the solution.");
+
+        service.run(EXAM, AiGradingService.judge(null), UUID.randomUUID());
+
+        verify(gateway).chat(any());
     }
 
     private void judgeSays(Number score, String rationale) {
