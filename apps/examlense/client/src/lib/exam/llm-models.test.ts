@@ -20,7 +20,7 @@ const RETIRED_GWDG_IDS = [
 
 describe("TUM models by default", () => {
   it("defaults to TUM's open-source models and marks the commercial ones external", () => {
-    expect(DEFAULT_PARSER_MODEL_ID).toBe("qwen3.8-27b");
+    expect(DEFAULT_PARSER_MODEL_ID).toBe("qwen4-35b-a3b");
     expect(DEFAULT_SOLVER_MODEL_ID).toBe("gpt-oss-120b");
     const all = [...PARSER_MODELS, ...SOLVER_MODELS];
     expect(all.find((m) => m.id === DEFAULT_SOLVER_MODEL_ID)?.external).toBe(false);

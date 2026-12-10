@@ -29,6 +29,16 @@ public final class SolverStrategies {
             "medium"
         ));
         REGISTRY.register(new SolverStrategy(
+            "qwen4-35b-a3b",
+            "Qwen 4 35B A3B (TUM)",
+            "Open-source vision model served by TUM's Logos gateway; sees figures.",
+            "Qwen/Qwen4-35B-A3B",
+            LOGOS,
+            true,
+            // Not measured yet through Logos; recorded like Qwen 3.8, which answered without reasoning tokens.
+            "off"
+        ));
+        REGISTRY.register(new SolverStrategy(
             "qwen3.8-27b",
             "Qwen 3.8 27B (TUM)",
             "Open-source vision model served by TUM's Logos gateway; sees figures.",

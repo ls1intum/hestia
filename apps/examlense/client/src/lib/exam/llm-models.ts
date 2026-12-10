@@ -32,6 +32,13 @@ export interface LlmModel {
 
 export const PARSER_MODELS: LlmModel[] = [
   {
+    id: "qwen4-35b-a3b",
+    label: "Qwen 4 35B A3B (TUM)",
+    description:
+      "Open-source vision model served by TUM's Logos gateway; PDF pages rasterized to images.",
+    external: false,
+  },
+  {
     id: "qwen3.8-27b",
     label: "Qwen 3.8 27B (TUM)",
     description:
@@ -61,7 +68,7 @@ export const PARSER_MODELS: LlmModel[] = [
   },
 ];
 
-export const DEFAULT_PARSER_MODEL_ID = "qwen3.8-27b";
+export const DEFAULT_PARSER_MODEL_ID = "qwen4-35b-a3b";
 
 /**
  * Retired ids, kept only so `parserModelLabel` still names them. The admin
@@ -119,6 +126,13 @@ export const SOLVER_MODELS: LlmModel[] = [
     label: "GPT-OSS 120B (TUM)",
     description: "Open-weight reasoning model served by TUM's Logos gateway; text only.",
     defaultThinking: "medium",
+    external: false,
+  },
+  {
+    id: "qwen4-35b-a3b",
+    label: "Qwen 4 35B A3B (TUM)",
+    description: "Open-source vision model served by TUM's Logos gateway; sees figures.",
+    defaultThinking: "off",
     external: false,
   },
   {

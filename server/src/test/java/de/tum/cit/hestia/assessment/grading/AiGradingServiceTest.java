@@ -176,15 +176,22 @@ class AiGradingServiceTest {
         verify(jobs, never()).admit(anyString(), anyString(), any(), any());
     }
 
+    /** Judges are compared run by run: the chosen one is called and named on every grade. */
     @Test
-    void startAdmitsAGradeJobForTheChosenJudge() {
+    void startUsesTheJudgeChosenForThisRunAndRecordsIt() {
         when(gateway.chat(any())).thenReturn(response(Map.of("score", 1, "rationale", "ok")));
 
-        AiGradingService.Plan plan = service.start(EXAM, "qwen3.8-27b");
+        AiGradingService.Plan plan = service.start(EXAM, "qwen4-35b-a3b");
 
-        assertThat(plan.judgeModel()).isEqualTo("qwen3.8-27b");
+        assertThat(plan.judgeModel()).isEqualTo("qwen4-35b-a3b");
         assertThat(plan.tasks()).isEqualTo(1);
         verify(jobs).admit(eq("assessment"), eq("exam-grade"), any(), any());
+        ArgumentCaptor<LlmRequest> sent = ArgumentCaptor.forClass(LlmRequest.class);
+        verify(gateway).chat(sent.capture());
+        assertThat(sent.getValue().model().id()).isEqualTo("Qwen/Qwen4-35B-A3B");
+        ArgumentCaptor<Grade> saved = ArgumentCaptor.forClass(Grade.class);
+        verify(grades).save(saved.capture());
+        assertThat(saved.getValue().getGraderModel()).isEqualTo("qwen4-35b-a3b");
     }
 
     @Test

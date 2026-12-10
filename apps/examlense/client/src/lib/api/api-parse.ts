@@ -16,7 +16,7 @@ export interface ParseExamArgs {
  * the request — actual extraction continues in the background and progress
  * is observed via the exam SSE stream.
  *
- * The parser model is chosen entirely by the backend (default Qwen 3.8 27B on
+ * The parser model is chosen entirely by the backend (default Qwen 4 35B A3B on
  * TUM's Logos gateway, which has no fallback so the exam never moves to a
  * commercial provider), so the client never sends a model — it just triggers
  * the parse.

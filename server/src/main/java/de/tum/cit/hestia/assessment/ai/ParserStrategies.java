@@ -14,7 +14,7 @@ import static de.tum.cit.hestia.assessment.ai.ProviderKind.RETIRED;
 public final class ParserStrategies {
 
     /** TUM's open-source vision model on Logos: no consent needed, nothing leaves TUM. */
-    public static final String DEFAULT_ID = "qwen3.8-27b";
+    public static final String DEFAULT_ID = "qwen4-35b-a3b";
     /**
      * Used when an external parser fails transiently (busy/unreachable/5xx). A different provider than
      * Gemini on purpose — a Gemini outage takes both Gemini variants down. Never used for a Logos
@@ -26,6 +26,14 @@ public final class ParserStrategies {
         new StrategyRegistry<>(ParserStrategy::id, DEFAULT_ID);
 
     static {
+        REGISTRY.register(new ParserStrategy(
+            "qwen4-35b-a3b",
+            "Qwen 4 35B A3B (TUM)",
+            "Open-source vision model served by TUM's Logos gateway; PDF pages rasterized to images.",
+            "Qwen/Qwen4-35B-A3B",
+            RASTERIZE,
+            LOGOS
+        ));
         REGISTRY.register(new ParserStrategy(
             "qwen3.8-27b",
             "Qwen 3.8 27B (TUM)",

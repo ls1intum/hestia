@@ -44,6 +44,7 @@ interface FilterOption {
  */
 const SOLVER_OPTIONS: FilterOption[] = [
   { id: "gpt-oss-120b", label: "GPT-OSS 120B" },
+  { id: "qwen4-35b-a3b", label: "Qwen 4" },
   { id: "qwen3.8-27b", label: "Qwen 3.8" },
   { id: "gpt-5.5", label: "GPT 5.5" },
   { id: "claude-opus-4-8", label: "Opus 4.8" },

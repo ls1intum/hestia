@@ -15,10 +15,11 @@ class StrategyRegistryTest {
 
     @Test
     void parserCatalogExposesOnlyActiveModelsInDisplayOrder() {
-        assertThat(ParserStrategies.DEFAULT_ID).isEqualTo("qwen3.8-27b");
+        assertThat(ParserStrategies.DEFAULT_ID).isEqualTo("qwen4-35b-a3b");
         assertThat(ParserStrategies.all())
             .extracting(ParserStrategy::id)
             .containsExactly(
+                "qwen4-35b-a3b",
                 "qwen3.8-27b",
                 "gemini-3.5-flash",
                 "claude-opus-4-8",
@@ -30,7 +31,7 @@ class StrategyRegistryTest {
     void defaultParserIsTheTumVisionModelOnLogos() {
         ParserStrategy defaultStrategy = ParserStrategies.resolve(ParserStrategies.DEFAULT_ID);
         assertThat(defaultStrategy.providerKind()).isEqualTo(LOGOS);
-        assertThat(defaultStrategy.providerModel()).isEqualTo("Qwen/Qwen3.8-27B");
+        assertThat(defaultStrategy.providerModel()).isEqualTo("Qwen/Qwen4-35B-A3B");
         assertThat(defaultStrategy.pdfMode()).isEqualTo(RASTERIZE);
         assertThat(StrategyModels.of(defaultStrategy).external()).isFalse();
     }
@@ -101,6 +102,7 @@ class StrategyRegistryTest {
             .extracting(SolverStrategy::id)
             .containsExactly(
                 "gpt-oss-120b",
+                "qwen4-35b-a3b",
                 "qwen3.8-27b",
                 "gemini-3.5-flash",
                 "gpt-5.5",
@@ -120,6 +122,10 @@ class StrategyRegistryTest {
         assertThat(qwen.providerKind()).isEqualTo(LOGOS);
         assertThat(qwen.providerModel()).isEqualTo("Qwen/Qwen3.8-27B");
         assertThat(qwen.supportsVision()).isTrue();
+        SolverStrategy qwen4 = SolverStrategies.resolve("qwen4-35b-a3b");
+        assertThat(qwen4.providerKind()).isEqualTo(LOGOS);
+        assertThat(qwen4.providerModel()).isEqualTo("Qwen/Qwen4-35B-A3B");
+        assertThat(qwen4.supportsVision()).isTrue();
         assertThat(StrategyModels.of(gptOss).external()).isFalse();
         // The commercial models stay selectable.
         assertThat(StrategyModels.of(SolverStrategies.resolve("gpt-5.5")).external()).isTrue();
