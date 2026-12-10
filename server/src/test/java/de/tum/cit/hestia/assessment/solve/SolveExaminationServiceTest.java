@@ -109,6 +109,7 @@ class SolveExaminationServiceTest {
             .isInstanceOf(ConsentRequiredException.class);
 
         verify(exams, never()).startEvaluating(any(), any());
+        verify(exams, never()).clearAiGrading(any());
         verify(answers, never()).deleteByExamId(any());
         verify(jobs, never()).admit(any(), any(), any(), any());
     }
@@ -129,5 +130,7 @@ class SolveExaminationServiceTest {
         assertThat(plan.tasks()).isZero();
         verify(exams).updateStatus(eq(examId), eq("grading"));
         verify(executor, never()).execute(any()); // nothing dispatched to the solver pool
+        // A re-solve drops the AI grading run of the old answers, so the next grading can start.
+        verify(exams).clearAiGrading(examId);
     }
 }

@@ -34,6 +34,16 @@ public final class AiExceptions {
     }
 
     /**
+     * The exception's class and, for a provider error, its HTTP status, e.g.
+     * {@code ProviderException (HTTP 503)}. Safe to log, unlike the message, which may carry the
+     * provider's response body and with it model output or prompt text.
+     */
+    public static String describe(Throwable e) {
+        String name = e.getClass().getSimpleName();
+        return e instanceof ProviderException pe && pe.status() > 0 ? name + " (HTTP " + pe.status() + ")" : name;
+    }
+
+    /**
      * Single source of truth for "worth retrying at orchestration level":
      * rate limits, 5xx, timeouts, and transport failures. Malformed model
      * output is deliberately excluded — re-asking is a caller-level decision

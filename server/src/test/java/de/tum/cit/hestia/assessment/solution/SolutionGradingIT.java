@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -76,6 +77,117 @@ class SolutionGradingIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aViewerOfTheCourseCannotUploadOrReadOrGrade() throws Exception {
+        java.util.UUID course = runAs("alice", () -> courseApi.create("Algorithms").id());
+        userId("viewer");
+        mvc.perform(put("/core/api/courses/" + course + "/members").with(as("alice"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"externalId\":\"viewer\",\"role\":\"VIEWER\"}"))
+            .andExpect(status().isOk());
+        Examination exam = examination("grading");
+        exam.setCourseId(course);
+        exam = exams.save(exam);
+        exams.setSolutionFile(exam.getId(), orgId() + "/" + exam.getId() + "-solution.pdf", OffsetDateTime.now());
+
+        mvc.perform(get(API + exam.getId()).with(as("viewer")))
+            .andExpect(status().isOk());
+        mvc.perform(multipart(API + exam.getId() + "/solution").file(pdf()).with(as("viewer")))
+            .andExpect(status().isForbidden());
+        mvc.perform(post(API + exam.getId() + "/solution/parse").with(as("viewer")))
+            .andExpect(status().isForbidden());
+        mvc.perform(post(API + exam.getId() + "/ai-grade").with(as("viewer")))
+            .andExpect(status().isForbidden());
+        assertThat(exams.findById(exam.getId()).orElseThrow().getSolutionStatus()).isNull();
+    }
+
+    @Test
+    void noSolutionIsUploadedOrReadWhileAiGradingRuns() throws Exception {
+        Examination exam = examination("grading");
+        TaskBlock task = new TaskBlock();
+        task.setExamId(exam.getId());
+        task.setPosition(0);
+        task.setType("text");
+        tasks.save(task);
+        String path = orgId() + "/" + exam.getId() + "-solution.pdf";
+        OffsetDateTime now = OffsetDateTime.now();
+        exams.setSolutionFile(exam.getId(), path, now);
+        assertThat(exams.acquireAiGrading(exam.getId(), java.util.UUID.randomUUID(), now,
+            now.minus(Examination.AI_GRADING_STALE_AFTER), now.minus(Examination.SOLUTION_READ_STALE_AFTER)))
+            .isEqualTo(1);
+
+        mvc.perform(multipart(API + exam.getId() + "/solution").file(pdf()).with(as("alice")))
+            .andExpect(status().isConflict());
+        mvc.perform(post(API + exam.getId() + "/solution/parse").with(as("alice")))
+            .andExpect(status().isConflict());
+        // The claim itself refuses, not only the services in front of it ...
+        assertThat(exams.startSolutionParsing(exam.getId(), java.util.UUID.randomUUID(), now,
+            now.minus(Examination.SOLUTION_READ_STALE_AFTER), now.minus(Examination.AI_GRADING_STALE_AFTER))).isZero();
+        assertThat(exams.setSolutionFile(exam.getId(), path, now.minus(Examination.AI_GRADING_STALE_AFTER))).isZero();
+        // ... until the grading run is stale.
+        OffsetDateTime later = now.plusHours(2);
+        assertThat(exams.startSolutionParsing(exam.getId(), java.util.UUID.randomUUID(), later,
+            later.minus(Examination.SOLUTION_READ_STALE_AFTER), later.minus(Examination.AI_GRADING_STALE_AFTER)))
+            .isEqualTo(1);
+    }
+
+    @Test
+    void noAiGradingStartsWhileASolutionIsReadUnlessTheReadIsStale() {
+        Examination exam = examination("grading");
+        exams.setSolutionFile(exam.getId(), orgId() + "/" + exam.getId() + "-solution.pdf", OffsetDateTime.now());
+        OffsetDateTime now = OffsetDateTime.now();
+        assertThat(exams.startSolutionParsing(exam.getId(), java.util.UUID.randomUUID(), now,
+            now.minus(Examination.SOLUTION_READ_STALE_AFTER), now)).isEqualTo(1);
+
+        assertThat(exams.acquireAiGrading(exam.getId(), java.util.UUID.randomUUID(), now,
+            now.minus(Examination.AI_GRADING_STALE_AFTER), now.minus(Examination.SOLUTION_READ_STALE_AFTER))).isZero();
+
+        OffsetDateTime later = now.plusHours(1);
+        assertThat(exams.acquireAiGrading(exam.getId(), java.util.UUID.randomUUID(), later,
+            later.minus(Examination.AI_GRADING_STALE_AFTER), later.minus(Examination.SOLUTION_READ_STALE_AFTER)))
+            .isEqualTo(1);
+    }
+
+    @Test
+    void aReadAfterAReParseTakesOverTheRunningRead() {
+        Examination exam = examination("draft");
+        TaskBlock task = new TaskBlock();
+        task.setExamId(exam.getId());
+        task.setPosition(0);
+        task.setType("text");
+        task = tasks.save(task);
+        exams.setSolutionFile(exam.getId(), orgId() + "/" + exam.getId() + "-solution.pdf", OffsetDateTime.now());
+        OffsetDateTime start = OffsetDateTime.now().minusMinutes(1);
+        java.util.UUID oldRun = java.util.UUID.randomUUID();
+        assertThat(exams.startSolutionParsing(exam.getId(), oldRun, start,
+            start.minus(Examination.SOLUTION_READ_STALE_AFTER), start)).isEqualTo(1);
+
+        // The read after the parse passes its own start time as the cutoff.
+        OffsetDateTime now = OffsetDateTime.now();
+        java.util.UUID newRun = java.util.UUID.randomUUID();
+        assertThat(exams.startSolutionParsing(exam.getId(), newRun, now, now, now)).isEqualTo(1);
+
+        assertThat(tasks.updateReferenceAnswer(task.getId(), exam.getId(), oldRun, "for the replaced tasks")).isZero();
+        assertThat(exams.finishSolutionParsing(exam.getId(), oldRun, "done", null)).isZero();
+        assertThat(tasks.updateReferenceAnswer(task.getId(), exam.getId(), newRun, "current")).isEqualTo(1);
+    }
+
+    @Test
+    void aReSolveDropsTheAiGradingRunSoTheNextGradingCanStart() {
+        Examination exam = examination("grading");
+        OffsetDateTime now = OffsetDateTime.now();
+        java.util.UUID old = java.util.UUID.randomUUID();
+        assertThat(exams.acquireAiGrading(exam.getId(), old, now, now.minus(Examination.AI_GRADING_STALE_AFTER), now))
+            .isEqualTo(1);
+
+        exams.clearAiGrading(exam.getId());
+
+        assertThat(exams.aiGradingStillCurrent(exam.getId(), old)).isFalse();
+        assertThat(exams.acquireAiGrading(exam.getId(), java.util.UUID.randomUUID(), now,
+            now.minus(Examination.AI_GRADING_STALE_AFTER), now)).isEqualTo(1);
+        assertThat(exams.releaseAiGrading(exam.getId(), old)).isZero();
+    }
+
+    @Test
     void anotherUserCannotUploadOrReadOrGrade() throws Exception {
         Examination exam = examination("grading");
 
@@ -120,11 +232,11 @@ class SolutionGradingIT extends AbstractIntegrationTest {
     @Test
     void aReadThatNeverFinishedIsReportedAsFailedAndMayBeStartedAgain() throws Exception {
         Examination exam = examination("grading");
-        exams.setSolutionFile(exam.getId(), orgId() + "/" + exam.getId() + "-solution.pdf");
+        exams.setSolutionFile(exam.getId(), orgId() + "/" + exam.getId() + "-solution.pdf", OffsetDateTime.now());
         OffsetDateTime now = OffsetDateTime.now();
         // A read from two hours ago that never finished (the server restarted mid-read).
         assertThat(exams.startSolutionParsing(exam.getId(), java.util.UUID.randomUUID(), now.minusHours(2),
-            now.minusHours(2).minus(Examination.SOLUTION_READ_STALE_AFTER))).isEqualTo(1);
+            now.minusHours(2).minus(Examination.SOLUTION_READ_STALE_AFTER), now)).isEqualTo(1);
 
         mvc.perform(get(API + exam.getId()).with(as("alice")))
             .andExpect(status().isOk())
@@ -132,11 +244,11 @@ class SolutionGradingIT extends AbstractIntegrationTest {
             .andExpect(jsonPath("$.solution_error").value(Examination.SOLUTION_READ_INTERRUPTED));
 
         java.util.UUID fresh = java.util.UUID.randomUUID();
-        assertThat(exams.startSolutionParsing(exam.getId(), fresh, now, now.minus(Examination.SOLUTION_READ_STALE_AFTER)))
+        assertThat(exams.startSolutionParsing(exam.getId(), fresh, now, now.minus(Examination.SOLUTION_READ_STALE_AFTER), now))
             .isEqualTo(1);
         // A running read that is not stale is not taken over.
         assertThat(exams.startSolutionParsing(exam.getId(), java.util.UUID.randomUUID(), now,
-            now.minus(Examination.SOLUTION_READ_STALE_AFTER))).isZero();
+            now.minus(Examination.SOLUTION_READ_STALE_AFTER), now)).isZero();
     }
 
     @Test
@@ -148,12 +260,12 @@ class SolutionGradingIT extends AbstractIntegrationTest {
         task.setType("text");
         task = tasks.save(task);
         String path = orgId() + "/" + exam.getId() + "-solution.pdf";
-        exams.setSolutionFile(exam.getId(), path);
         OffsetDateTime now = OffsetDateTime.now();
+        exams.setSolutionFile(exam.getId(), path, now);
         java.util.UUID oldRun = java.util.UUID.randomUUID();
-        assertThat(exams.startSolutionParsing(exam.getId(), oldRun, now, now.minusMinutes(30))).isEqualTo(1);
+        assertThat(exams.startSolutionParsing(exam.getId(), oldRun, now, now.minusMinutes(30), now)).isEqualTo(1);
 
-        exams.setSolutionFile(exam.getId(), path);
+        exams.setSolutionFile(exam.getId(), path, now);
 
         assertThat(tasks.updateReferenceAnswer(task.getId(), exam.getId(), oldRun, "from the old file")).isZero();
         assertThat(exams.finishSolutionParsing(exam.getId(), oldRun, "done", null)).isZero();
@@ -166,19 +278,19 @@ class SolutionGradingIT extends AbstractIntegrationTest {
         Examination exam = examination("grading");
         OffsetDateTime now = OffsetDateTime.now();
         java.util.UUID first = java.util.UUID.randomUUID();
-        assertThat(exams.acquireAiGrading(exam.getId(), first, now, now.minus(Examination.AI_GRADING_STALE_AFTER)))
+        assertThat(exams.acquireAiGrading(exam.getId(), first, now, now.minus(Examination.AI_GRADING_STALE_AFTER), now))
             .isEqualTo(1);
         mvc.perform(get(API + exam.getId()).with(as("alice")))
             .andExpect(jsonPath("$.ai_grading").value(true));
 
         assertThat(exams.acquireAiGrading(exam.getId(), java.util.UUID.randomUUID(), now,
-            now.minus(Examination.AI_GRADING_STALE_AFTER))).isZero();
+            now.minus(Examination.AI_GRADING_STALE_AFTER), now)).isZero();
         assertThat(exams.aiGradingStillCurrent(exam.getId(), first)).isTrue();
 
         // Two hours later the first run counts as never finished and is taken over.
         OffsetDateTime later = now.plusHours(2);
         java.util.UUID second = java.util.UUID.randomUUID();
-        assertThat(exams.acquireAiGrading(exam.getId(), second, later, later.minus(Examination.AI_GRADING_STALE_AFTER)))
+        assertThat(exams.acquireAiGrading(exam.getId(), second, later, later.minus(Examination.AI_GRADING_STALE_AFTER), later))
             .isEqualTo(1);
         assertThat(exams.aiGradingStillCurrent(exam.getId(), first)).isFalse();
         assertThat(exams.releaseAiGrading(exam.getId(), first)).isZero();

@@ -120,6 +120,9 @@ public class SolveExaminationService {
         if (examRepository.startEvaluating(examUuid, solverModel) == 0) {
             return new DispatchPlan(0, 0);
         }
+        // An AI grading run of the previous answers stops at its next task; let the grading after
+        // this solve start right away instead of waiting for that run to go stale.
+        examRepository.clearAiGrading(examUuid);
         sse.examUpdated(examUuid);
 
         // Reset previous answers so progress starts at 0/N. Their grades cascade

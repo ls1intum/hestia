@@ -14,6 +14,7 @@ import de.tum.cit.hestia.assessment.ai.StrategyModels;
 import de.tum.cit.hestia.assessment.error.ApiException;
 import de.tum.cit.hestia.assessment.examination.Examination;
 import de.tum.cit.hestia.assessment.examination.ExaminationRepository;
+import de.tum.cit.hestia.assessment.grading.AiGradingService;
 import de.tum.cit.hestia.assessment.parse.PdfPageCounter;
 import de.tum.cit.hestia.assessment.parse.PdfRasterizer;
 import de.tum.cit.hestia.assessment.shared.Access;
@@ -64,6 +65,13 @@ public class SolutionParseService {
     static final String ERR_CONSENT = "Reading stopped because your consent to external AI models is no longer given.";
     static final String ERR_AI = "The AI service could not read the model solution right now. Please try again later.";
     static final String ERR_UNEXPECTED = "An unexpected error occurred while reading the model solution.";
+    static final String ERR_BUSY = "The server was too busy to read the model solution. Please read it again.";
+
+    /** Done, but the second pass for skipped tasks failed: {@code n} tasks kept no reference answer. */
+    static String partial(int n) {
+        return "The model solution was read, but the AI service failed before " + n + " task"
+            + (n == 1 ? "" : "s") + " got a reference answer. Read it again to fill them in.";
+    }
 
     private final ExaminationRepository exams;
     private final TaskBlockRepository tasks;
@@ -75,11 +83,13 @@ public class SolutionParseService {
     private final PdfPageCounter pageCounter;
     private final SseHub sse;
     private final Executor executor;
+    private final AiGradingService aiGrading;
 
     public SolutionParseService(ExaminationRepository exams, TaskBlockRepository tasks, StorageService storage,
                                 LlmGateway gateway, LlmJobs jobs, Access access, PdfRasterizer rasterizer,
                                 PdfPageCounter pageCounter, SseHub sse,
-                                @Qualifier("solverExecutor") Executor executor) {
+                                @Qualifier("solverExecutor") Executor executor, AiGradingService aiGrading) {
+        this.aiGrading = aiGrading;
         this.exams = exams;
         this.tasks = tasks;
         this.storage = storage;
@@ -92,19 +102,34 @@ public class SolutionParseService {
         this.executor = executor;
     }
 
-    /** Store a newly uploaded solution PDF for an exam the caller may change; it is not read yet. */
+    /**
+     * Store a newly uploaded solution PDF for an exam the caller may change; it is not read yet.
+     * Refused (409) while AI grading runs: the file is checked before it is stored (the stored object
+     * is replaced in place), the database record once more when it is written.
+     */
     public String store(Examination exam, byte[] pdf) {
+        OffsetDateTime now = OffsetDateTime.now();
+        if (exam.aiGradingRunning(now)) {
+            throw aiGradingRunning();
+        }
         String path = OrgContext.require() + "/" + exam.getId() + "-solution.pdf";
         storage.store(BUCKET, path, pdf);
-        exams.setSolutionFile(exam.getId(), path);
+        if (exams.setSolutionFile(exam.getId(), path, now.minus(Examination.AI_GRADING_STALE_AFTER)) == 0) {
+            throw aiGradingRunning();
+        }
         sse.examUpdated(exam.getId());
         return path;
     }
 
+    private static ApiException aiGradingRunning() {
+        return new ApiException(HttpStatus.CONFLICT,
+            "AI grading is running against the current model solution. Please wait until it is done.");
+    }
+
     /**
      * Start reading the solution on the caller's request: needs write access, an uploaded solution
-     * and an exam with tasks that is not being parsed; admits an {@code exam-solution} job (limit, and consent for an external
-     * parser).
+     * and an exam with tasks that is not being parsed and not being graded by AI; admits an
+     * {@code exam-solution} job (limit, and consent for an external parser).
      */
     public void start(UUID examId) {
         Examination exam = access.requireExaminationForWrite(examId);
@@ -126,8 +151,10 @@ public class SolutionParseService {
         String previousStatus = stale ? "failed" : exam.getSolutionStatus();
         String previousError = stale ? Examination.SOLUTION_READ_INTERRUPTED : exam.getSolutionError();
         UUID runId = UUID.randomUUID();
-        if (!claim(examId, runId)) {
-            throw new ApiException(HttpStatus.CONFLICT, "The model solution is already being read.");
+        if (!claim(examId, runId, false)) {
+            throw exams.findById(examId).map(e -> e.aiGradingRunning(OffsetDateTime.now())).orElse(false)
+                ? aiGradingRunning()
+                : new ApiException(HttpStatus.CONFLICT, "The model solution is already being read.");
         }
         UUID jobId;
         try {
@@ -137,26 +164,35 @@ public class SolutionParseService {
             throw e;
         }
         sse.examUpdated(examId);
-        dispatch(examId, runId, exam.getSolutionFileUrl(), strategy, jobId);
+        // LlmJobs cannot take an admission back, so a read the pool refuses still counts as a job.
+        if (!dispatch(examId, runId, exam.getSolutionFileUrl(), strategy, jobId)) {
+            exams.undoSolutionParsing(examId, runId, previousStatus, previousError);
+            sse.examUpdated(examId);
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                "The server is too busy to read the model solution. Please try again in a moment.");
+        }
     }
 
     /**
      * Read the solution right after the exam itself was parsed, if one was uploaded: a re-parse
-     * replaces the tasks, so their reference answers are read again. Runs in the parse's job, whose
-     * user (and consent) the background thread carries.
+     * replaces the tasks, so their reference answers are read again. A read still running for the
+     * replaced tasks is taken over; it then writes nothing. Runs in the parse's job, whose user (and
+     * consent) the background thread carries.
      */
     public void startAfterExamParse(UUID examId, UUID parseJobId) {
         try {
             Examination exam = exams.findById(examId).orElse(null);
             UUID runId = UUID.randomUUID();
-            if (exam == null || exam.getSolutionFileUrl() == null || !claim(examId, runId)) {
+            if (exam == null || exam.getSolutionFileUrl() == null || !claim(examId, runId, true)) {
                 return;
             }
             sse.examUpdated(examId);
-            dispatch(examId, runId, exam.getSolutionFileUrl(), parserFor(exam), parseJobId);
+            if (!dispatch(examId, runId, exam.getSolutionFileUrl(), parserFor(exam), parseJobId)) {
+                finish(examId, runId, ERR_BUSY);
+            }
         } catch (RuntimeException e) {
             // Never fail the exam parse that called this; the solution can still be read by hand.
-            log.warn("solution[{}] could not start after the exam parse: {}", examId, e.toString());
+            log.warn("solution[{}] could not start after the exam parse: {}", examId, AiExceptions.describe(e));
         }
     }
 
@@ -167,19 +203,24 @@ public class SolutionParseService {
             ? ParserStrategies.resolve(ParserStrategies.DEFAULT_ID) : strategy;
     }
 
-    /** Claim the exam's solution read for {@code runId}; a read that never finished is taken over. */
-    private boolean claim(UUID examId, UUID runId) {
+    /**
+     * Claim the exam's solution read for {@code runId}; a read that never finished is taken over, any
+     * running read with {@code takeOver}. Refused while an AI grading run holds the exam.
+     */
+    private boolean claim(UUID examId, UUID runId, boolean takeOver) {
         OffsetDateTime now = OffsetDateTime.now();
-        return exams.startSolutionParsing(examId, runId, now, now.minus(Examination.SOLUTION_READ_STALE_AFTER)) > 0;
+        OffsetDateTime cutoff = takeOver ? now : now.minus(Examination.SOLUTION_READ_STALE_AFTER);
+        return exams.startSolutionParsing(examId, runId, now, cutoff, now.minus(Examination.AI_GRADING_STALE_AFTER)) > 0;
     }
 
-    private void dispatch(UUID examId, UUID runId, String path, ParserStrategy strategy, UUID jobId) {
+    /** Queue the read; false when the pool refuses it (the claim is then still recorded). */
+    private boolean dispatch(UUID examId, UUID runId, String path, ParserStrategy strategy, UUID jobId) {
         try {
             CompletableFuture.runAsync(OrgContext.wrap(() -> run(examId, runId, path, strategy, jobId)), executor);
+            return true;
         } catch (RejectedExecutionException e) {
-            // The claim is already recorded: release it, or the exam would show "reading" until it goes stale.
             log.error("solution[{}] could not be queued: {}", examId, e.toString());
-            finish(examId, runId, ERR_UNEXPECTED);
+            return false;
         }
     }
 
@@ -204,8 +245,16 @@ public class SolutionParseService {
             // Models skip tasks now and then on a long task list. Ask once more for the tasks still
             // without an answer, on their own, so a skip does not cost those tasks their reference.
             List<TaskBlock> missing = taskList.stream().filter(t -> !answers.containsKey(t.getId())).toList();
+            String partialError = null;
             if (!missing.isEmpty() && missing.size() < taskList.size()) {
-                answers.putAll(read(strategy, missing, pdf, jobId));
+                try {
+                    answers.putAll(read(strategy, missing, pdf, jobId));
+                } catch (RuntimeException e) {
+                    // The first pass's answers are good: keep them and report the rest as missing.
+                    log.warn("solution[{}] second pass for {} skipped tasks failed: {}",
+                        examId, missing.size(), AiExceptions.describe(e));
+                    partialError = partial(missing.size());
+                }
             }
             int written = 0;
             for (Map.Entry<UUID, String> a : answers.entrySet()) {
@@ -216,12 +265,19 @@ public class SolutionParseService {
             if (written > 0) {
                 sse.tasksUpdated(examId);
             }
-            finish(examId, runId, written == 0 ? ERR_NO_MATCH : null);
+            if (written == 0) {
+                finish(examId, runId, ERR_NO_MATCH);
+            } else if (finish(examId, runId, "done", partialError)) {
+                // A solve that finished during the read could not start its AI grading (and earlier
+                // AI grades went by the old reference answers): grade now, if the exam is in grading.
+                aiGrading.startAfterSolutionRead(examId, jobId);
+            }
         } catch (ConsentRequiredException e) {
             finish(examId, runId, ERR_CONSENT);
         } catch (AiExceptions.RateLimitException | AiExceptions.PaymentRequiredException
                  | AiExceptions.ProviderException e) {
-            log.error("solution[{}] model call failed", examId, e);
+            // Not the message: a provider error carries the provider's response body.
+            log.error("solution[{}] model call failed: {}", examId, AiExceptions.describe(e));
             finish(examId, runId, ERR_AI);
         } catch (RuntimeException e) {
             log.error("solution[{}] failed", examId, e);
@@ -260,13 +316,24 @@ public class SolutionParseService {
         return new LlmContent.MultipartContent(parts);
     }
 
-    /** {@code error} null = done. Best-effort: a failed status write must not escape the worker. */
+    /** The read failed with a user-facing {@code error}. */
     private void finish(UUID examId, UUID runId, String error) {
+        finish(examId, runId, "failed", error);
+    }
+
+    /**
+     * Record the outcome of read {@code runId}; {@code error} may accompany {@code done} for a partial
+     * read. Best-effort: a failed status write must not escape the worker. True when this read still
+     * owned the exam and its outcome was written.
+     */
+    private boolean finish(UUID examId, UUID runId, String status, String error) {
         try {
-            exams.finishSolutionParsing(examId, runId, error == null ? "done" : "failed", error);
+            boolean recorded = exams.finishSolutionParsing(examId, runId, status, error) > 0;
             sse.examUpdated(examId);
+            return recorded;
         } catch (RuntimeException e) {
             log.error("solution[{}] could not record its outcome: {}", examId, e.toString());
+            return false;
         }
     }
 }

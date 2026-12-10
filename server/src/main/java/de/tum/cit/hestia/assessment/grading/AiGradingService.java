@@ -1,5 +1,6 @@
 package de.tum.cit.hestia.assessment.grading;
 
+import de.tum.cit.hestia.ai.AiExceptions;
 import de.tum.cit.hestia.ai.ConsentRequiredException;
 import de.tum.cit.hestia.ai.LlmContent;
 import de.tum.cit.hestia.ai.LlmGateway;
@@ -85,16 +86,13 @@ public class AiGradingService {
 
     /**
      * Start AI grading on the caller's request. Needs write access and the exam in {@code grading};
-     * an external judge needs consent (428, at admission). Nothing to grade is a no-op.
+     * an external judge needs consent (428, at admission). Nothing to grade is a no-op. Refused (409)
+     * while another run holds the exam or a solution read is still writing the reference answers.
      */
     public Plan start(UUID examId, String judgeModelId) {
         Examination exam = access.requireExaminationForWrite(examId);
         if (!"grading".equals(exam.getStatus())) {
             throw new ApiException(HttpStatus.CONFLICT, "AI grading is only possible while the exam is being graded.");
-        }
-        // While a (new) solution is being read, the reference answers are still the old ones.
-        if ("parsing".equals(exam.getSolutionStatus()) && !exam.solutionReadStale(OffsetDateTime.now())) {
-            throw new ApiException(HttpStatus.CONFLICT, "The model solution is still being read.");
         }
         SolverStrategy judge = judge(judgeModelId);
         // A retired judge is refused here (410), before anything is admitted.
@@ -105,7 +103,9 @@ public class AiGradingService {
         }
         UUID runId = UUID.randomUUID();
         if (!acquire(examId, runId)) {
-            throw new ApiException(HttpStatus.CONFLICT, "AI grading is already running for this exam.");
+            throw new ApiException(HttpStatus.CONFLICT, solutionReadRunning(examId)
+                ? "The model solution is still being read."
+                : "AI grading is already running for this exam.");
         }
         UUID jobId;
         try {
@@ -114,24 +114,49 @@ public class AiGradingService {
             release(examId, runId);
             throw e;
         }
+        // LlmJobs cannot take an admission back, so a run the pool refuses still counts as a job.
         if (!dispatch(examId, runId, judge, jobId)) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AI grading is busy. Please try again in a moment.");
         }
         return new Plan(judge.id(), gradable);
     }
 
+    private boolean solutionReadRunning(UUID examId) {
+        return exams.findById(examId)
+            .map(e -> "parsing".equals(e.getSolutionStatus()) && !e.solutionReadStale(OffsetDateTime.now()))
+            .orElse(false);
+    }
+
     /**
      * Grade right after a full solve, with the default judge, in the solve's job (the background
-     * thread has no logged-in user). Does nothing when no task has a reference answer.
+     * thread has no logged-in user). Does nothing when no task has a reference answer. While a
+     * solution read is running the exam cannot be acquired; the read starts the grading once it is
+     * done ({@link #startAfterSolutionRead}).
      */
     public void startAfterSolve(UUID examId, UUID solveJobId) {
+        startInBackground(examId, solveJobId, "the solve");
+    }
+
+    /**
+     * Grade right after a solution read finished, if the exam is being graded: a solve may have
+     * finished during the read and could not start its grading, or the reference answers just
+     * changed under earlier AI grades. Runs in the read's job (its {@code exam-solution} job, or the
+     * {@code exam-parse} job of the parse that started the read) rather than a new {@code exam-grade}
+     * job, as {@link #startAfterSolve} runs in the solve's: the background thread has no logged-in
+     * user to admit one for.
+     */
+    public void startAfterSolutionRead(UUID examId, UUID readJobId) {
+        startInBackground(examId, readJobId, "the solution read");
+    }
+
+    private void startInBackground(UUID examId, UUID jobId, String after) {
         try {
             UUID runId = UUID.randomUUID();
             if (!gradable(examId).isEmpty() && acquire(examId, runId)) {
-                dispatch(examId, runId, judge(null), solveJobId);
+                dispatch(examId, runId, judge(null), jobId);
             }
         } catch (RuntimeException e) {
-            log.warn("ai-grade[{}] could not start after the solve: {}", examId, e.toString());
+            log.warn("ai-grade[{}] could not start after {}: {}", examId, after, AiExceptions.describe(e));
         }
     }
 
@@ -142,7 +167,8 @@ public class AiGradingService {
     /** One grading run per exam at a time; a run that never finished is taken over. */
     private boolean acquire(UUID examId, UUID runId) {
         OffsetDateTime now = OffsetDateTime.now();
-        boolean acquired = exams.acquireAiGrading(examId, runId, now, now.minus(Examination.AI_GRADING_STALE_AFTER)) > 0;
+        boolean acquired = exams.acquireAiGrading(examId, runId, now, now.minus(Examination.AI_GRADING_STALE_AFTER),
+            now.minus(Examination.SOLUTION_READ_STALE_AFTER)) > 0;
         if (acquired) sse.examUpdated(examId);
         return acquired;
     }
@@ -244,7 +270,8 @@ public class AiGradingService {
                 log.warn("ai-grade[{}] stopped: consent withdrawn", examId);
                 break;
             } catch (RuntimeException e) {
-                log.error("ai-grade[{}] task {} failed: {}", examId, item.task().getId(), e.toString());
+                // Not the message: a provider error carries the provider's response body.
+                log.error("ai-grade[{}] task {} failed: {}", examId, item.task().getId(), AiExceptions.describe(e));
             }
         }
         log.info("ai-grade[{}] graded {} of {} tasks with {}", examId, graded, items.size(), judge.id());

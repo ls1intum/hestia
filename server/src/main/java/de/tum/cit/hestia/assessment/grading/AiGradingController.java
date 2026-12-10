@@ -46,7 +46,7 @@ public class AiGradingController {
     @ApiResponse(responseCode = "410", description = "The judge model has been retired.")
     @ApiResponse(responseCode = "428", description = "The judge is an external model and the user has not consented (`code: CONSENT_REQUIRED`).")
     @ApiResponse(responseCode = "429", description = "Daily limit reached (`code: JOB_LIMIT_EXCEEDED`).")
-    @ApiResponse(responseCode = "503", description = "The grading pool is full; nothing was started.")
+    @ApiResponse(responseCode = "503", description = "The grading pool is full; nothing was graded, but the job counts against the daily limit.")
     @PostMapping("/exams/{examId}/ai-grade")
     public ResponseEntity<Map<String, Object>> grade(@PathVariable String examId,
                                                      @RequestBody(required = false) AiGradeRequest req) {

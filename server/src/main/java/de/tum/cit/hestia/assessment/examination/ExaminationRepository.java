@@ -90,26 +90,37 @@ public interface ExaminationRepository extends JpaRepository<Examination, UUID> 
 
     // --- Model solution. Native updates: the columns are read-only on the entity (see Examination). ---
 
-    /** Record a newly uploaded solution; it has not been read yet, and a read still running loses its claim. */
+    /**
+     * Record a newly uploaded solution; it has not been read yet, and a read still running loses its
+     * claim. 0 while an AI grading run that started after {@code gradeCutoff} holds the exam: its
+     * judge compares against the reference answers of the current solution.
+     */
     @Modifying
     @Transactional
     @Query(nativeQuery = true, value = "update assessment.exams set solution_file_url = :url, "
         + "solution_status = null, solution_error = null, solution_run_id = null, solution_started_at = null "
-        + "where id = :id")
-    int setSolutionFile(@Param("id") UUID id, @Param("url") String url);
+        + "where id = :id and " + NO_LIVE_AI_GRADING)
+    int setSolutionFile(@Param("id") UUID id, @Param("url") String url,
+                        @Param("gradeCutoff") OffsetDateTime gradeCutoff);
 
     /**
      * Start reading the solution as run {@code runId}, unless a read is already running; a read that
-     * started before {@code cutoff} never finished and is taken over. 0 when another read runs.
+     * started before {@code cutoff} never finished and is taken over (pass {@code now} to take over any
+     * running read). 0 when another read runs, or while an AI grading run that started after
+     * {@code gradeCutoff} holds the exam.
      */
     @Modifying
     @Transactional
     @Query(nativeQuery = true, value = "update assessment.exams set solution_status = 'parsing', "
         + "solution_error = null, solution_run_id = :runId, solution_started_at = :now "
         + "where id = :id and solution_file_url is not null and (solution_status is distinct from 'parsing' "
-        + "or solution_started_at is null or solution_started_at < :cutoff)")
-    int startSolutionParsing(@Param("id") UUID id, @Param("runId") UUID runId,
-                             @Param("now") OffsetDateTime now, @Param("cutoff") OffsetDateTime cutoff);
+        + "or solution_started_at is null or solution_started_at < :cutoff) and " + NO_LIVE_AI_GRADING)
+    int startSolutionParsing(@Param("id") UUID id, @Param("runId") UUID runId, @Param("now") OffsetDateTime now,
+                             @Param("cutoff") OffsetDateTime cutoff, @Param("gradeCutoff") OffsetDateTime gradeCutoff);
+
+    /** No AI grading run that started after {@code :gradeCutoff} holds the exam while it is being graded. */
+    String NO_LIVE_AI_GRADING = "(status is distinct from 'grading' or ai_grade_started_at is null "
+        + "or ai_grade_started_at < :gradeCutoff)";
 
     /**
      * Finish read {@code runId}: {@code done} or {@code failed} with a user-facing error. Matches nothing
@@ -134,15 +145,29 @@ public interface ExaminationRepository extends JpaRepository<Examination, UUID> 
 
     /**
      * Let AI grading run {@code runId} hold the exam while it is being graded; a run that started
-     * before {@code cutoff} never finished and is taken over. 0 when another run holds it.
+     * before {@code cutoff} never finished and is taken over. 0 when another run holds it, or while a
+     * solution read that started after {@code readCutoff} is still writing the reference answers.
      */
     @Modifying
     @Transactional
     @Query(nativeQuery = true, value = "update assessment.exams set ai_grade_run_id = :runId, "
         + "ai_grade_started_at = :now where id = :id and status = 'grading' "
-        + "and (ai_grade_started_at is null or ai_grade_started_at < :cutoff)")
-    int acquireAiGrading(@Param("id") UUID id, @Param("runId") UUID runId,
-                         @Param("now") OffsetDateTime now, @Param("cutoff") OffsetDateTime cutoff);
+        + "and (ai_grade_started_at is null or ai_grade_started_at < :cutoff) "
+        + "and (solution_status is distinct from 'parsing' or solution_started_at is null "
+        + "or solution_started_at < :readCutoff)")
+    int acquireAiGrading(@Param("id") UUID id, @Param("runId") UUID runId, @Param("now") OffsetDateTime now,
+                         @Param("cutoff") OffsetDateTime cutoff, @Param("readCutoff") OffsetDateTime readCutoff);
+
+    /**
+     * Drop whatever AI grading run holds the exam: a re-solve replaces the answers it grades, and
+     * the grading after the new solve must not wait for the old run to go stale. The old run notices
+     * at its next task ({@link #aiGradingStillCurrent}) and its release then matches nothing.
+     */
+    @Modifying
+    @Transactional
+    @Query(nativeQuery = true, value = "update assessment.exams set ai_grade_run_id = null, "
+        + "ai_grade_started_at = null where id = :id")
+    int clearAiGrading(@Param("id") UUID id);
 
     /** Release the exam if AI grading run {@code runId} still holds it. */
     @Modifying

@@ -126,7 +126,7 @@ public class FileController {
     @ApiResponse(responseCode = "403", description = "The caller may only read the exam's course.")
     @ApiResponse(responseCode = "404", description = "No such exam, or `examId` is not a valid UUID.")
     @ApiResponse(responseCode = "409",
-        description = "The upload confirmation is outdated (`code: UPLOAD_CONFIRMATION_OUTDATED`).")
+        description = "The upload confirmation is outdated (`code: UPLOAD_CONFIRMATION_OUTDATED`), or AI grading is running.")
     @ApiResponse(responseCode = "413", description = "The file exceeds the upload limit.")
     @ApiResponse(responseCode = "428",
         description = "The user has not confirmed the upload notice yet (`code: UPLOAD_CONFIRMATION_REQUIRED`).")

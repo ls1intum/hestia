@@ -83,7 +83,7 @@ class AiGradingServiceTest {
         when(grades.findByExamId(EXAM)).thenReturn(List.of());
         when(grades.findByAnswerId(answer.getId())).thenReturn(Optional.empty());
         when(access.requireExaminationForWrite(EXAM)).thenReturn(exam);
-        when(exams.acquireAiGrading(eq(EXAM), any(), any(), any())).thenReturn(1);
+        when(exams.acquireAiGrading(eq(EXAM), any(), any(), any(), any())).thenReturn(1);
         when(exams.aiGradingStillCurrent(eq(EXAM), any())).thenReturn(true);
     }
 
@@ -230,7 +230,7 @@ class AiGradingServiceTest {
 
     @Test
     void aSecondStartWhileARunHoldsTheExamIsRefused() {
-        when(exams.acquireAiGrading(eq(EXAM), any(), any(), any())).thenReturn(0);
+        when(exams.acquireAiGrading(eq(EXAM), any(), any(), any(), any())).thenReturn(0);
 
         assertThatThrownBy(() -> service.start(EXAM, null))
             .isInstanceOf(ApiException.class)
@@ -260,13 +260,57 @@ class AiGradingServiceTest {
 
     @Test
     void startIsRefusedWhileANewModelSolutionIsBeingRead() {
+        // The acquire itself refuses (its SQL checks the read); the service only names the reason.
+        when(exams.acquireAiGrading(eq(EXAM), any(), any(), any(), any())).thenReturn(0);
         org.springframework.test.util.ReflectionTestUtils.setField(exam, "solutionStatus", "parsing");
         org.springframework.test.util.ReflectionTestUtils.setField(exam, "solutionStartedAt", java.time.OffsetDateTime.now());
 
         assertThatThrownBy(() -> service.start(EXAM, null))
             .isInstanceOf(ApiException.class)
+            .hasMessageContaining("still being read")
             .extracting(e -> ((ApiException) e).status()).isEqualTo(HttpStatus.CONFLICT);
         verify(jobs, never()).admit(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void theAcquireHonoursTheStaleTimesOfBothRuns() {
+        when(gateway.chat(any())).thenReturn(response(Map.of("score", 1, "rationale", "ok")));
+        java.time.OffsetDateTime before = java.time.OffsetDateTime.now();
+
+        service.start(EXAM, null);
+
+        ArgumentCaptor<java.time.OffsetDateTime> now = ArgumentCaptor.forClass(java.time.OffsetDateTime.class);
+        ArgumentCaptor<java.time.OffsetDateTime> cutoff = ArgumentCaptor.forClass(java.time.OffsetDateTime.class);
+        ArgumentCaptor<java.time.OffsetDateTime> readCutoff = ArgumentCaptor.forClass(java.time.OffsetDateTime.class);
+        verify(exams).acquireAiGrading(eq(EXAM), any(), now.capture(), cutoff.capture(), readCutoff.capture());
+        assertThat(now.getValue()).isAfterOrEqualTo(before);
+        assertThat(cutoff.getValue()).isEqualTo(now.getValue().minus(Examination.AI_GRADING_STALE_AFTER));
+        assertThat(readCutoff.getValue()).isEqualTo(now.getValue().minus(Examination.SOLUTION_READ_STALE_AFTER));
+    }
+
+    @Test
+    void theGradingAfterASolveWaitsWhileTheExamCannotBeAcquired() {
+        when(exams.acquireAiGrading(eq(EXAM), any(), any(), any(), any())).thenReturn(0);
+        judgeSays(4, "Full marks.");
+
+        service.startAfterSolve(EXAM, UUID.randomUUID());
+
+        verify(gateway, never()).chat(any());
+    }
+
+    @Test
+    void theGradingAfterASolutionReadRunsInTheReadsJob() {
+        UUID readJob = UUID.randomUUID();
+        judgeSays(3, "Mostly right.");
+
+        service.startAfterSolutionRead(EXAM, readJob);
+
+        ArgumentCaptor<LlmRequest> sent = ArgumentCaptor.forClass(LlmRequest.class);
+        verify(gateway).chat(sent.capture());
+        assertThat(sent.getValue().jobId()).isEqualTo(readJob);
+        assertThat(sent.getValue().purpose()).isEqualTo("exam-grade");
+        verify(jobs, never()).admit(anyString(), anyString(), any(), any());
+        verify(exams).releaseAiGrading(eq(EXAM), any());
     }
 
     @Test
