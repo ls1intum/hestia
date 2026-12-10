@@ -48,12 +48,14 @@ public class FileController {
     private final CurrentUser currentUser;
     private final UploadConfirmation uploadConfirmation;
     private final SolutionParseService solutions;
+    private final UploadLimit uploadLimit;
 
     public FileController(StorageService storage, ExaminationRepository examRepository,
                           Access access, SignedUrls signedUrls,
                           DocxToPdfConverter docxConverter, PdfPageCounter pageCounter,
                           CurrentUser currentUser, UploadConfirmation uploadConfirmation,
-                          SolutionParseService solutions) {
+                          SolutionParseService solutions, UploadLimit uploadLimit) {
+        this.uploadLimit = uploadLimit;
         this.solutions = solutions;
         this.currentUser = currentUser;
         this.uploadConfirmation = uploadConfirmation;
@@ -78,7 +80,7 @@ public class FileController {
             `.docx` which is converted to PDF server-side so the PDF-only parse pipeline is \
             unchanged. The format is detected by magic bytes, not by filename or content \
             type — legacy `.doc` and everything else is rejected. The file may be \
-            at most 50 MB (413 otherwise).
+            at most `hestia.uploads.max-file-size` (50 MB by default; 413 otherwise).
 
             Stores the PDF, records it on the exam, and returns `{ storage_path }` — pass \
             that straight to `POST /api/parse-exam-pdf`.""")
@@ -97,7 +99,7 @@ public class FileController {
                                          MultipartFile file) throws IOException {
         Examination exam = access.requireExaminationForWrite(Access.id(examId));
         uploadConfirmation.requireConfirmed();
-        UploadLimit.check(file);
+        uploadLimit.check(file);
         byte[] pdfBytes = toPdf(file.getBytes());
         String path = OrgContext.require() + "/" + examId + ".pdf";
         storage.store(PDF_BUCKET, path, pdfBytes);
@@ -112,7 +114,7 @@ public class FileController {
     @Operation(
         summary = "Upload an exam's model solution",
         description = """
-            `multipart/form-data` with a single `file` part: a PDF or a Word `.docx`, at most             50 MB, accepted exactly like the exam document. Replaces an earlier solution and             resets `solution_status` to null.
+            `multipart/form-data` with a single `file` part: a PDF or a Word `.docx`, at most             the upload limit, accepted exactly like the exam document. Replaces an earlier solution and             resets `solution_status` to null.
 
             The upload does not read the solution. If the exam has not been parsed yet, its             solution is read automatically right after the parse succeeds; otherwise start it             with `POST /api/exams/{examId}/solution/parse`. Returns `{ storage_path }`.""")
     @ApiResponse(responseCode = "400",
@@ -128,7 +130,7 @@ public class FileController {
                                               MultipartFile file) throws IOException {
         Examination exam = access.requireExaminationForWrite(Access.id(examId));
         uploadConfirmation.requireConfirmed();
-        UploadLimit.check(file);
+        uploadLimit.check(file);
         return Map.of("storage_path", solutions.store(exam, toPdf(file.getBytes())));
     }
 

@@ -6,7 +6,8 @@ hestia:
     # text gets a new file and version; every submission records the version it accepted.
     terms-version: 2026-11-30
     max-files: 10
-    max-file-size: 50MB
+    # Per file; the one limit for all modules is hestia.uploads.max-file-size (application.yml).
+    max-file-size: ${hestia.uploads.max-file-size:50MB}
     # Submissions per user within 24 hours; more are refused with 429. The multipart request limit
     # (spring.servlet.multipart.max-request-size in application.yml) caps one submission's total.
     max-submissions-per-day: 10

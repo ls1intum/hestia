@@ -193,6 +193,8 @@ export interface Me {
   /** Platform admin: may see the parse-metrics dashboard. */
   is_admin: boolean;
   quota: Quota;
+  /** Largest file one upload may hold, in bytes (set on the server). */
+  max_upload_bytes?: number;
 }
 
 /** Doubles as the session probe: a 200 means the user is signed in. */

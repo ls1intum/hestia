@@ -77,7 +77,8 @@ class ParseFallbackTest {
             inputBuilder, persister, metricsRecorder, progress,
             mock(de.tum.cit.hestia.assessment.parse.figures.FigureExtractionService.class), mock(LlmJobs.class),
             mock(de.tum.cit.hestia.assessment.shared.Access.class),
-            solutionParse
+            solutionParse,
+            new de.tum.cit.hestia.assessment.storage.UploadLimit(org.springframework.util.unit.DataSize.ofMegabytes(50))
         );
 
         when(storage.download(eq("exam-pdfs"), anyString())).thenReturn(new byte[]{1, 2, 3});

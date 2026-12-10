@@ -43,7 +43,8 @@ class ParseRetiredModelTest {
             mock(PdfPageCounter.class), inputBuilder, mock(ParsedExaminationPersister.class),
             mock(ParseMetricsRecorder.class), progress,
             mock(de.tum.cit.hestia.assessment.parse.figures.FigureExtractionService.class), jobs,
-            access, mock(de.tum.cit.hestia.assessment.solution.SolutionParseService.class));
+            access, mock(de.tum.cit.hestia.assessment.solution.SolutionParseService.class),
+            new de.tum.cit.hestia.assessment.storage.UploadLimit(org.springframework.util.unit.DataSize.ofMegabytes(50)));
     }
 
     private void withExamination() {

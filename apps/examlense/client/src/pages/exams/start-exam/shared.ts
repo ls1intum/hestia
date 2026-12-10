@@ -1,6 +1,3 @@
-/** Max upload size for exam PDFs. Single source of truth in the parsing lib. */
-export { MAX_PDF_BYTES as MAX_BYTES } from "@/lib/parsing/pdf-precheck";
-
 export const formatBytes = (b: number) => {
   if (b < 1024) return `${b} B`;
   if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;

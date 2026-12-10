@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { FileText, FileUp, X } from "lucide-react";
-import { quickCheckUpload, UPLOAD_ACCEPT } from "@/lib/parsing/pdf-precheck";
+import { maxUploadLabel, quickCheckUpload, UPLOAD_ACCEPT } from "@/lib/parsing/pdf-precheck";
 import { formatBytes, truncateFilename } from "./shared";
 
 interface Props {
@@ -91,7 +91,7 @@ export const UploadStep = ({ file, onChange, solutionFile, onSolutionChange, onE
         Drop your PDF or Word (.docx) file here
       </p>
       <p className="text-xs text-hestia-text-muted">
-        or click to browse · PDF or .docx · max 50 MB
+        or click to browse · PDF or .docx · max {maxUploadLabel()}
       </p>
       <input
         ref={inputRef}

@@ -19,8 +19,20 @@ import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
-/** Max upload size for exam files (50 MB). Mirrors backend `MAX_BYTES`. */
-export const MAX_PDF_BYTES = 50 * 1024 * 1024;
+/**
+ * Max upload size for exam files. The server sets it (`hestia.uploads.max-file-size`, sent as
+ * `max_upload_bytes` in /api/me); this default only applies until /api/me has answered.
+ */
+let maxUploadBytes = 50 * 1024 * 1024;
+
+export const getMaxUploadBytes = (): number => maxUploadBytes;
+
+export function setMaxUploadBytes(bytes: number | null | undefined): void {
+  if (typeof bytes === "number" && bytes > 0) maxUploadBytes = bytes;
+}
+
+/** The limit as people read it, e.g. "50 MB". */
+export const maxUploadLabel = (): string => `${Math.round(maxUploadBytes / (1024 * 1024))} MB`;
 
 /** Max PDF pages. Mirrors backend `ParseExamService.MAX_PAGES`. */
 export const MAX_PDF_PAGES = 100;
@@ -38,12 +50,13 @@ export const PDF_PRECHECK_MESSAGES = {
     "Only PDF and Word .docx files are supported. Please upload one of those and retry.",
   legacyDoc:
     "Legacy Word (.doc) isn't supported. Please save it as .docx or PDF and retry.",
-  tooLarge:
-    "This file is larger than the 50 MB limit. Please upload a smaller file (compress or split it) and retry.",
+  get tooLarge() {
+    return `This file is larger than the ${maxUploadLabel()} limit. Please upload a smaller file (compress or split it) and retry.`;
+  },
   invalid:
     "This file doesn't look like a valid PDF. Please upload a proper PDF exam and retry.",
   tooManyPages: `This PDF has more than ${MAX_PDF_PAGES} pages, over the ${MAX_PDF_PAGES}-page limit. Please upload a shorter document (split it if needed) and retry.`,
-} as const;
+};
 
 type UploadKind = "pdf" | "docx";
 
@@ -64,7 +77,7 @@ export function quickCheckUpload(file: File): string | null {
   const kind = uploadKind(file);
   if (kind === "doc") return PDF_PRECHECK_MESSAGES.legacyDoc;
   if (kind === null) return PDF_PRECHECK_MESSAGES.notSupported;
-  if (file.size > MAX_PDF_BYTES) return PDF_PRECHECK_MESSAGES.tooLarge;
+  if (file.size > maxUploadBytes) return PDF_PRECHECK_MESSAGES.tooLarge;
   return null;
 }
 

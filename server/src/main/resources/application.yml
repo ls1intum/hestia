@@ -114,6 +114,11 @@ hestia:
         initial-interval: 1s
         multiplier: 2
         max-interval: 60s
+  uploads:
+    # Largest file one upload may hold, for every module (exams, model solutions, figures, course
+    # material). The client reads it from the server; the reverse proxy in front of each client
+    # (client_max_body_size in apps/*/client/nginx.conf) must allow at least this much.
+    max-file-size: ${HESTIA_UPLOAD_MAX_FILE_SIZE:50MB}
   security:
     # External ids (eduPersonPrincipalName) of the platform admins, comma-separated. They get
     # ROLE_ADMIN (ExamLense's admin and parse-metrics endpoints) and no additional data access.

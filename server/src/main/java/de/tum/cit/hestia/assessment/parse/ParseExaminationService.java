@@ -45,7 +45,6 @@ public class ParseExaminationService {
     private static final Logger log = LoggerFactory.getLogger(ParseExaminationService.class);
     static final String MODULE = "assessment";
     static final String PURPOSE = "exam-parse";
-    private static final int MAX_BYTES = (int) de.tum.cit.hestia.assessment.storage.UploadLimit.MAX_FILE_BYTES;
     /**
      * Hard page cap for every mode. The rasterize path holds one PNG per page
      * in memory and base64-inflates them ×1.33 into a single request — a
@@ -65,6 +64,7 @@ public class ParseExaminationService {
     private final LlmJobs jobs;
     private final Access access;
     private final SolutionParseService solutionParse;
+    private final de.tum.cit.hestia.assessment.storage.UploadLimit uploadLimit;
 
     public ParseExaminationService(
         ExaminationRepository examRepository,
@@ -78,8 +78,10 @@ public class ParseExaminationService {
         FigureExtractionService figureExtraction,
         LlmJobs jobs,
         Access access,
-        SolutionParseService solutionParse
+        SolutionParseService solutionParse,
+        de.tum.cit.hestia.assessment.storage.UploadLimit uploadLimit
     ) {
+        this.uploadLimit = uploadLimit;
         this.access = access;
         this.solutionParse = solutionParse;
         this.examRepository = examRepository;
@@ -192,7 +194,7 @@ public class ParseExaminationService {
             fail(attempt, ParseErrorMessages.PDF_OPEN_FAILED);
             return;
         }
-        if (bytes.length > MAX_BYTES) {
+        if (uploadLimit.exceeds(bytes.length)) {
             fail(attempt, ParseErrorMessages.PDF_TOO_LARGE);
             return;
         }

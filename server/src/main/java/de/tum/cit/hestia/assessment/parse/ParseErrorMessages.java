@@ -15,7 +15,7 @@ public final class ParseErrorMessages {
     public static final String PDF_OPEN_FAILED =
         "We couldn't open the uploaded file. Please re-upload the PDF and try again.";
     public static final String PDF_TOO_LARGE =
-        "This PDF is larger than the 50 MB limit. Please upload a smaller file "
+        "This PDF is larger than the upload limit. Please upload a smaller file "
         + "(compress or split it) and retry.";
     public static final String PDF_INVALID =
         "This file doesn't look like a valid PDF. Please upload a proper PDF exam and retry.";
