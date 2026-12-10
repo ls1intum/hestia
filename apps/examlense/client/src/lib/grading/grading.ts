@@ -60,6 +60,25 @@ export const autoGradeChoiceTask = (
   return { isCorrect, score: isCorrect ? task.points : 0 };
 };
 
+/**
+ * A typed score on leaving the input: clamped to `[0, points]`, null for an
+ * emptied field, and whether it differs from the score shown before the edit
+ * (only a change is saved, so an AI grade a teacher merely clicked into stays
+ * an AI grade). Null when the input is not a number.
+ */
+export const scoreEdit = (
+  input: string,
+  shown: number | null,
+  points: number | null,
+): { score: number | null; changed: boolean } | null => {
+  if (input.trim() === "") return { score: null, changed: shown != null };
+  let score = Number(input);
+  if (!Number.isFinite(score)) return null;
+  score = Math.max(0, score);
+  if (points != null) score = Math.min(score, points);
+  return { score, changed: score !== shown };
+};
+
 /** Effective score the UI should display for a task. */
 export const effectiveScore = (
   task: TaskBlock,

@@ -15,6 +15,7 @@ import { useSolverModels } from "@/lib/api/api-models";
 import { readSolution, startAiGrading, uploadSolution } from "@/lib/api/api-client";
 import { quickCheckUpload, UPLOAD_ACCEPT } from "@/lib/parsing/pdf-precheck";
 import { resolveSelectableDefault, selectableModels } from "@/lib/exam/llm-models";
+import { cn } from "@/lib/utils/utils";
 import type { Examination } from "@/lib/exam/exam-helpers";
 
 const SOLUTION_STATUS: Record<string, string> = {
@@ -80,6 +81,8 @@ export const AiGradingBar = ({ exam }: { exam: Examination }) => {
 
   const reading = exam.solution_status === "parsing";
   const grading = exam.ai_grading === true;
+  // A new solution during AI grading would change the reference answers the judge compares against.
+  const solutionLocked = busy !== null || reading || grading;
   const status = exam.solution_file_url
     ? SOLUTION_STATUS[exam.solution_status ?? ""] ?? "Model solution uploaded"
     : "No model solution";
@@ -89,14 +92,20 @@ export const AiGradingBar = ({ exam }: { exam: Examination }) => {
       <span className="text-hestia-text-muted" title={exam.solution_error ?? undefined}>
         {status}
       </span>
-      <label className="inline-flex cursor-pointer items-center gap-1 rounded-hestia-md border border-hestia-border bg-hestia-surface px-hestia-2 py-1 font-medium text-hestia-text hover:border-hestia-primary/60">
+      <label
+        aria-disabled={solutionLocked}
+        className={cn(
+          "inline-flex items-center gap-1 rounded-hestia-md border border-hestia-border bg-hestia-surface px-hestia-2 py-1 font-medium text-hestia-text",
+          solutionLocked ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:border-hestia-primary/60",
+        )}
+      >
         {busy === "upload" ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
         {exam.solution_file_url ? "Replace solution" : "Upload solution"}
         <input
           type="file"
           accept={UPLOAD_ACCEPT}
           className="sr-only"
-          disabled={busy !== null || reading}
+          disabled={solutionLocked}
           onChange={(e) => {
             onUpload(e.target.files?.[0]);
             e.target.value = "";
@@ -104,7 +113,7 @@ export const AiGradingBar = ({ exam }: { exam: Examination }) => {
         />
       </label>
       {exam.solution_file_url && exam.solution_status !== "done" && !reading && (
-        <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy !== null} onClick={onRead}>
+        <Button size="sm" variant="outline" className="h-7 text-xs" disabled={solutionLocked} onClick={onRead}>
           {busy === "read" && <Loader2 size={12} className="mr-1 animate-spin" />}
           Read solution
         </Button>

@@ -7,7 +7,7 @@ import { useUpsertTaskGrade } from "@/hooks/data/use-task-grades";
 import { usePatchTask } from "@/hooks/data/use-exam";
 import { useClickToEdit } from "@/hooks/ui/use-click-to-edit";
 import { taskAnswersKey } from "@/hooks/data/use-task-answers";
-import { autoGradeChoiceTask, type AIAnswer, type Grade } from "@/lib/grading/grading";
+import { autoGradeChoiceTask, scoreEdit, type AIAnswer, type Grade } from "@/lib/grading/grading";
 import { AiAnswerBlock } from "@/components/shared/exam-content/read-only/AiAnswerBlock";
 import { AnswerCard } from "@/components/shared/exam-content/read-only/AnswerCard";
 import type { TaskBlock } from "@/lib/exam/exam-helpers";
@@ -84,16 +84,10 @@ export const TaskGradingPanel = ({ task, examId, answer, grade }: Props) => {
   );
 
   const onScoreBlur = () => {
-    if (scoreStr === "") {
-      persist(null, false);
-      return;
-    }
-    let score = Number(scoreStr);
-    if (!Number.isFinite(score)) return;
-    score = Math.max(0, score);
-    if (task.points != null) score = Math.min(score, task.points);
-    setScoreStr(String(score));
-    persist(score, false);
+    const edit = scoreEdit(scoreStr, grade?.score ?? auto?.score ?? null, task.points);
+    if (!edit) return;
+    setScoreStr(edit.score == null ? "" : String(edit.score));
+    if (edit.changed) persist(edit.score, false);
   };
 
   // Radix Slider only fires onValueChange/onValueCommit when the value actually
