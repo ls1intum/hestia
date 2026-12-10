@@ -7,7 +7,7 @@ import { useUpsertTaskGrade } from "@/hooks/data/use-task-grades";
 import { usePatchTask } from "@/hooks/data/use-exam";
 import { useClickToEdit } from "@/hooks/ui/use-click-to-edit";
 import { taskAnswersKey } from "@/hooks/data/use-task-answers";
-import { autoGradeChoiceTask, scoreEdit, type AIAnswer, type Grade } from "@/lib/grading/grading";
+import { autoGradeChoiceTask, scoreChanged, scoreEdit, type AIAnswer, type Grade } from "@/lib/grading/grading";
 import { AiAnswerBlock } from "@/components/shared/exam-content/read-only/AiAnswerBlock";
 import { AnswerCard } from "@/components/shared/exam-content/read-only/AnswerCard";
 import type { TaskBlock } from "@/lib/exam/exam-helpers";
@@ -190,9 +190,13 @@ export const TaskGradingPanel = ({ task, examId, answer, grade }: Props) => {
                   changedDuringSlideRef.current = true;
                   setScoreStr(String(v[0]));
                 }}
-                onValueCommit={(v) => persist(v[0], false)}
+                onValueCommit={(v) => {
+                  if (scoreChanged(v[0], grade?.score)) persist(v[0], false);
+                }}
                 onPointerUp={() => {
-                  if (!changedDuringSlideRef.current) persist(sliderValue, false);
+                  if (!changedDuringSlideRef.current && scoreChanged(sliderValue, grade?.score)) {
+                    persist(sliderValue, false);
+                  }
                 }}
               />
               {showTicks && (

@@ -83,15 +83,17 @@ export const AiGradingBar = ({ exam }: { exam: Examination }) => {
   const grading = exam.ai_grading === true;
   // A new solution during AI grading would change the reference answers the judge compares against.
   const solutionLocked = busy !== null || reading || grading;
-  const status = exam.solution_file_url
-    ? SOLUTION_STATUS[exam.solution_status ?? ""] ?? "Model solution uploaded"
-    : "No model solution";
+  // A read can end `done` with an error: some tasks got no reference answer and a new read may fill them in.
+  const partial = exam.solution_status === "done" && !!exam.solution_error;
+  const status = !exam.solution_file_url
+    ? "No model solution"
+    : partial
+      ? "Model solution partly read"
+      : SOLUTION_STATUS[exam.solution_status ?? ""] ?? "Model solution uploaded";
 
   return (
     <div className="ml-auto flex flex-wrap items-center gap-hestia-2 text-xs">
-      <span className="text-hestia-text-muted" title={exam.solution_error ?? undefined}>
-        {status}
-      </span>
+      <span className="text-hestia-text-muted">{status}</span>
       <label
         aria-disabled={solutionLocked}
         className={cn(
@@ -112,7 +114,7 @@ export const AiGradingBar = ({ exam }: { exam: Examination }) => {
           }}
         />
       </label>
-      {exam.solution_file_url && exam.solution_status !== "done" && !reading && (
+      {exam.solution_file_url && (exam.solution_status !== "done" || partial) && !reading && (
         <Button size="sm" variant="outline" className="h-7 text-xs" disabled={solutionLocked} onClick={onRead}>
           {busy === "read" && <Loader2 size={12} className="mr-1 animate-spin" />}
           Read solution
@@ -136,6 +138,14 @@ export const AiGradingBar = ({ exam }: { exam: Examination }) => {
           : <Sparkles size={12} className="mr-1" />}
         {grading ? "AI grading…" : "Grade with AI"}
       </Button>
+      {exam.solution_file_url && exam.solution_error && !reading && (
+        <p
+          role="status"
+          className={cn("basis-full text-right", partial ? "text-hestia-warning" : "text-hestia-danger")}
+        >
+          {exam.solution_error}
+        </p>
+      )}
     </div>
   );
 };

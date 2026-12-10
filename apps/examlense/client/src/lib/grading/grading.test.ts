@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { scoreEdit } from "./grading";
+import { scoreChanged, scoreEdit } from "./grading";
+
+describe("scoreChanged", () => {
+  it("is false for the saved score, so releasing the slider in place keeps an AI grade", () => {
+    expect(scoreChanged(2.5, 2.5)).toBe(false);
+  });
+
+  it("is true for a new score and for a first score on an ungraded task", () => {
+    expect(scoreChanged(3, 2.5)).toBe(true);
+    expect(scoreChanged(0, undefined)).toBe(true);
+    expect(scoreChanged(0, null)).toBe(true);
+  });
+});
 
 describe("scoreEdit", () => {
   it("reports no change when the shown score is left as it was", () => {
