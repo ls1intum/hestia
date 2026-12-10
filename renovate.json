@@ -78,6 +78,20 @@
       "groupName": "node"
     },
     {
+      "description": "No new Node major on its own: it moves together with @types/node and the CI (setup-node), and only to an even (LTS) line.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["node"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "The Node types follow the Node line of the build image.",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["@types/node"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
       "description": "A new Postgres major version needs a dump and restore (operations manual); do it by hand.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["postgres"],
