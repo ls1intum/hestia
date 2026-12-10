@@ -42,10 +42,11 @@ public class AiGradingController {
     @ApiResponse(responseCode = "202", description = "Grading started, or nothing to grade.")
     @ApiResponse(responseCode = "403", description = "The caller may only read the exam's course.")
     @ApiResponse(responseCode = "404", description = "No such exam, or `examId` is not a valid UUID.")
-    @ApiResponse(responseCode = "409", description = "The exam is not in `grading`, or an AI grading run is already going on.")
+    @ApiResponse(responseCode = "409", description = "The exam is not in `grading`, an AI grading run is already going on, or the model solution is still being read.")
     @ApiResponse(responseCode = "410", description = "The judge model has been retired.")
     @ApiResponse(responseCode = "428", description = "The judge is an external model and the user has not consented (`code: CONSENT_REQUIRED`).")
     @ApiResponse(responseCode = "429", description = "Daily limit reached (`code: JOB_LIMIT_EXCEEDED`).")
+    @ApiResponse(responseCode = "503", description = "The grading pool is full; nothing was started.")
     @PostMapping("/exams/{examId}/ai-grade")
     public ResponseEntity<Map<String, Object>> grade(@PathVariable String examId,
                                                      @RequestBody(required = false) AiGradeRequest req) {

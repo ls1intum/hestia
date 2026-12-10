@@ -258,6 +258,29 @@ class AiGradingServiceTest {
         verify(exams).releaseAiGrading(eq(EXAM), any());
     }
 
+    @Test
+    void startIsRefusedWhileANewModelSolutionIsBeingRead() {
+        org.springframework.test.util.ReflectionTestUtils.setField(exam, "solutionStatus", "parsing");
+        org.springframework.test.util.ReflectionTestUtils.setField(exam, "solutionStartedAt", java.time.OffsetDateTime.now());
+
+        assertThatThrownBy(() -> service.start(EXAM, null))
+            .isInstanceOf(ApiException.class)
+            .extracting(e -> ((ApiException) e).status()).isEqualTo(HttpStatus.CONFLICT);
+        verify(jobs, never()).admit(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void aRunThePoolRefusesIsReportedAndReleasesTheExam() {
+        AiGradingService refusing = new AiGradingService(tasks, answers, grades, gradeService, gateway, jobs, access,
+            mock(SseHub.class), r -> { throw new java.util.concurrent.RejectedExecutionException("full"); }, exams);
+
+        assertThatThrownBy(() -> refusing.start(EXAM, null))
+            .isInstanceOf(ApiException.class)
+            .extracting(e -> ((ApiException) e).status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        verify(exams).releaseAiGrading(eq(EXAM), any());
+        verify(gateway, never()).chat(any());
+    }
+
     private void judgeSays(Number score, String rationale) {
         when(gateway.chat(any())).thenReturn(response(Map.of("score", score, "rationale", rationale)));
     }

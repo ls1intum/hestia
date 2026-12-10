@@ -92,6 +92,10 @@ public class AiGradingService {
         if (!"grading".equals(exam.getStatus())) {
             throw new ApiException(HttpStatus.CONFLICT, "AI grading is only possible while the exam is being graded.");
         }
+        // While a (new) solution is being read, the reference answers are still the old ones.
+        if ("parsing".equals(exam.getSolutionStatus()) && !exam.solutionReadStale(OffsetDateTime.now())) {
+            throw new ApiException(HttpStatus.CONFLICT, "The model solution is still being read.");
+        }
         SolverStrategy judge = judge(judgeModelId);
         // A retired judge is refused here (410), before anything is admitted.
         ModelRef model = StrategyModels.of(judge);
@@ -110,7 +114,9 @@ public class AiGradingService {
             release(examId, runId);
             throw e;
         }
-        dispatch(examId, runId, judge, jobId);
+        if (!dispatch(examId, runId, judge, jobId)) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AI grading is busy. Please try again in a moment.");
+        }
         return new Plan(judge.id(), gradable);
     }
 
@@ -150,12 +156,15 @@ public class AiGradingService {
         }
     }
 
-    private void dispatch(UUID examId, UUID runId, SolverStrategy judge, UUID jobId) {
+    /** Queue the run; false (and the exam released) when the pool refuses it. */
+    private boolean dispatch(UUID examId, UUID runId, SolverStrategy judge, UUID jobId) {
         try {
             CompletableFuture.runAsync(OrgContext.wrap(() -> run(examId, runId, judge, jobId)), executor);
+            return true;
         } catch (RejectedExecutionException e) {
             log.error("ai-grade[{}] could not be queued: {}", examId, e.toString());
             release(examId, runId);
+            return false;
         }
     }
 

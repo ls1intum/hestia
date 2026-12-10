@@ -14,12 +14,12 @@ alter table assessment.exams add constraint exams_solution_status_check
 alter table assessment.exams add column solution_run_id uuid;
 alter table assessment.exams add column solution_started_at timestamptz;
 
--- A grade set by the AI judge explains itself and names the model that set it; both stay null for
--- a grade a person set from scratch.
 -- The AI grading run that holds the exam: one at a time, so a second start cannot grade every task
 -- twice; a run that never finished (a restart) is taken over after a while.
 alter table assessment.exams add column ai_grade_run_id uuid;
 alter table assessment.exams add column ai_grade_started_at timestamptz;
 
+-- A grade set by the AI judge explains itself and names the model that set it; both stay null for
+-- a grade a person set from scratch.
 alter table assessment.task_grades add column rationale text;
 alter table assessment.task_grades add column grader_model text;

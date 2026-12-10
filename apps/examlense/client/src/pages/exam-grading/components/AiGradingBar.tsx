@@ -121,7 +121,7 @@ export const AiGradingBar = ({ exam }: { exam: Examination }) => {
           ))}
         </SelectContent>
       </Select>
-      <Button size="sm" className="h-7 text-xs" disabled={busy !== null || grading || !judge} onClick={onGrade}>
+      <Button size="sm" className="h-7 text-xs" disabled={busy !== null || grading || reading || !judge} onClick={onGrade}>
         {busy === "grade" || grading
           ? <Loader2 size={12} className="mr-1 animate-spin" />
           : <Sparkles size={12} className="mr-1" />}
