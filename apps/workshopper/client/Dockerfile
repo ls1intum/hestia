@@ -1,6 +1,7 @@
 # Multi-stage build for the workshopper React/Vite client.
 
-FROM node:22-alpine AS build
+# Build stage pinned by digest (AET Service Development Guidelines, section 5); Dependabot bumps it.
+FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
