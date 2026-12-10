@@ -6,9 +6,13 @@ plugins {
 }
 
 // Versions newer than Boot's BOM, for security fixes. The dependency-management plugin resolves the
-// BOM's ${spring-security.version}, ${tomcat.version} and ${netty.version} from these project properties.
+// BOM's ${spring-security.version}, ${tomcat.version}, ... from these project properties.
 extra["spring-security.version"] = libs.versions.spring.security.get()
 extra["tomcat.version"] = libs.versions.tomcat.get()
+extra["jackson-bom.version"] = libs.versions.jackson.get()
+extra["httpcore5.version"] = libs.versions.httpcore5.get()
+extra["httpclient5.version"] = libs.versions.httpclient5.get()
+extra["postgresql.version"] = libs.versions.postgresql.get()
 extra["netty.version"] = libs.versions.netty.get()
 
 dependencyManagement {
@@ -17,7 +21,7 @@ dependencyManagement {
         mavenBom(libs.spring.modulith.bom.get().toString())
     }
     dependencies {
-        // docx4j-export-fo 11.4.9 brings FOP 2.7 and Batik 1.14, both with known XXE/SSRF flaws.
+        // docx4j-export-fo 11.5 brings FOP 2.11 and Batik 1.19; raised to the versions in libs.versions.toml.
         dependencySet("org.apache.xmlgraphics:${libs.versions.fop.get()}") {
             entry("fop")
             entry("fop-core")
@@ -36,6 +40,14 @@ dependencyManagement {
             entry("opensaml-saml-api")
             entry("opensaml-saml-impl")
         }
+        // OpenSAML 5 still declares Guava 33.0, Tika's parsers jsoup 1.22 and junrar 7.6.0, opencsv
+        // commons-beanutils 1.9.4; all with known flaws fixed in these versions.
+        dependency("com.google.guava:guava:${libs.versions.guava.get()}")
+        dependency("org.jsoup:jsoup:${libs.versions.jsoup.get()}")
+        dependency("com.github.junrar:junrar:${libs.versions.junrar.get()}")
+        dependency("commons-beanutils:commons-beanutils:${libs.versions.commons.beanutils.get()}")
+        // Velocity 2.3 (from OpenSAML) shades commons-io 2.8.0 into its jar; 2.4 no longer does.
+        dependency("org.apache.velocity:velocity-engine-core:${libs.versions.velocity.get()}")
     }
 }
 
