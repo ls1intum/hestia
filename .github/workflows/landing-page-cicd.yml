@@ -5,7 +5,7 @@ name: landing-page CI/CD
 # are unaffected. The landing page is a static frontend-only app — a single image, no
 # backend, no database.
 #
-#   PR                -> build image (pr-<N> tag), no deploy   [validation]
+#   PR                -> lint + build image (pr-<N> tag), no deploy   [validation]
 #   push to main      -> build (sha-<commit>) + deploy to Staging
 #   release published -> build (<tag>)  + deploy to Production (approval gate via the env)
 #   workflow_dispatch -> build + deploy to the chosen environment/tag (manual)
@@ -47,7 +47,23 @@ permissions:
   packages: write
 
 jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/landing-page
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22" # same as the Dockerfile
+          cache: npm
+          cache-dependency-path: apps/landing-page/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+
   build:
+    needs: [lint]
     uses: ls1intum/.github/.github/workflows/build-and-push-docker-image.yml@5f645f96873d8b8b3a9b2e52d06626c71377f7ac # main 2026-11-18
     with:
       image-name: ${{ github.repository }}/landing-site
