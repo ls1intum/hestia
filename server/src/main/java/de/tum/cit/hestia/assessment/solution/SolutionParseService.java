@@ -103,7 +103,7 @@ public class SolutionParseService {
 
     /**
      * Start reading the solution on the caller's request: needs write access, an uploaded solution
-     * and a parsed exam; admits an {@code exam-solution} job (limit, and consent for an external
+     * and an exam with tasks that is not being parsed; admits an {@code exam-solution} job (limit, and consent for an external
      * parser).
      */
     public void start(UUID examId) {
@@ -111,9 +111,14 @@ public class SolutionParseService {
         if (exam.getSolutionFileUrl() == null) {
             throw new ApiException(HttpStatus.CONFLICT, "Upload a model solution first.");
         }
-        if (exam.getParsedAt() == null || "parsing".equals(exam.getStatus())) {
+        // An exam read from a PDF gets its solution read right after the parse; an exam created by
+        // hand is never parsed and only needs tasks.
+        if ("parsing".equals(exam.getStatus())) {
             throw new ApiException(HttpStatus.CONFLICT,
-                "The exam has not been read yet; its model solution is read right after it.");
+                "The exam is still being read; its model solution is read right after it.");
+        }
+        if (tasks.countByExamId(examId) == 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "The exam has no tasks to attach the model solution to.");
         }
         ParserStrategy strategy = parserFor(exam);
         UUID jobId = jobs.admit(MODULE, PURPOSE, exam.getCourseId(), StrategyModels.of(strategy));

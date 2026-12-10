@@ -89,15 +89,31 @@ class SolutionGradingIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void readingNeedsAnUploadedSolutionAndAParsedExam() throws Exception {
+    void readingNeedsAnUploadedSolutionAndTasksButNoParse() throws Exception {
         Examination exam = examination("draft");
         mvc.perform(post(API + exam.getId() + "/solution/parse").with(as("alice")))
             .andExpect(status().isConflict());
 
         mvc.perform(multipart(API + exam.getId() + "/solution").file(pdf()).with(as("alice")))
             .andExpect(status().isOk());
-        // Never parsed (parsed_at null): the read starts by itself after the parse.
+        // No tasks yet: nothing to attach the solution to.
         mvc.perform(post(API + exam.getId() + "/solution/parse").with(as("alice")))
+            .andExpect(status().isConflict());
+
+        // An exam created by hand is never parsed; with tasks its solution can be read.
+        TaskBlock task = new TaskBlock();
+        task.setExamId(exam.getId());
+        task.setPosition(0);
+        task.setType("text");
+        tasks.save(task);
+        mvc.perform(post(API + exam.getId() + "/solution/parse").with(as("alice")))
+            .andExpect(status().isAccepted());
+
+        // While the exam itself is being parsed, the read waits for the parse.
+        Examination parsing = examination("parsing");
+        mvc.perform(multipart(API + parsing.getId() + "/solution").file(pdf()).with(as("alice")))
+            .andExpect(status().isOk());
+        mvc.perform(post(API + parsing.getId() + "/solution/parse").with(as("alice")))
             .andExpect(status().isConflict());
     }
 
