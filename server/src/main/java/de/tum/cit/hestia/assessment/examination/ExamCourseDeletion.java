@@ -20,7 +20,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /**
  * A deleted course takes its exams along (the database cascades them). Before that, core removes
  * the links of their tasks (they may point at goals of other courses), and after the commit the
- * exams' source PDFs and figure objects are deleted from storage, best effort, as
+ * exams' source PDFs, model solutions and figure objects are deleted from storage, best effort, as
  * {@code DELETE /api/exams/{id}} does for one exam.
  */
 @Component
@@ -55,7 +55,8 @@ class ExamCourseDeletion implements CourseDeletion {
             return;
         }
         UUID orgId = OrgContext.require();
-        List<String> pdfs = doomed.stream().map(Examination::getSourceFileUrl)
+        List<String> pdfs = doomed.stream()
+                .flatMap(e -> java.util.stream.Stream.of(e.getSourceFileUrl(), e.getSolutionFileUrl()))
                 .filter(p -> p != null && !p.isBlank()).toList();
         List<String> figurePrefixes = doomed.stream().map(e -> orgId + "/" + e.getId()).toList();
         Runnable deleteFiles = () -> {
