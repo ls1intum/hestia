@@ -55,12 +55,16 @@ services:
     volumes:
       # Read-only access to discover container labels.
       - "/var/run/docker.sock:/var/run/docker.sock:ro"
-      # RBG certificates, mounted read-only at the SAME host path. The files in live/ are
-      # symlinks into a sibling timestamped dir (/var/lib/rbg-cert/<ts>/), so the whole parent
-      # must be mounted at its real path for those absolute symlinks to resolve in-container.
-      - "/var/lib/rbg-cert/:/var/lib/rbg-cert/:ro"
+      # Certificate directory of the RBG tooling, mounted read-only at the SAME host path. The
+      # files in live/ are symlinks into a sibling timestamped dir, so the whole parent must be
+      # mounted at its real path for those absolute symlinks to resolve in-container.
+      - "${TLS_CERT_DIR:-/var/lib/rbg-cert}:${TLS_CERT_DIR:-/var/lib/rbg-cert}:ro"
       # Static TLS config (which cert files to load).
       - "./dynamic_conf.yml:/configuration/dynamic_conf.yml:ro"
+    environment:
+      # Certificate files for dynamic_conf.yml, VM specific (infra/traefik/.env, see .env.example).
+      TLS_CERT_FILE: ${TLS_CERT_FILE:?set TLS_CERT_FILE in infra/traefik/.env}
+      TLS_KEY_FILE: ${TLS_KEY_FILE:?set TLS_KEY_FILE in infra/traefik/.env}
     networks:
       - hestia-edge
     security_opt:

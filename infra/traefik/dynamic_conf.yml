@@ -1,22 +1,24 @@
-# Traefik dynamic (file-provider) configuration: the static RBG TLS certificate.
+# Traefik dynamic (file-provider) configuration: the static TLS certificate from the TUM
+# certificate process (RBG tooling on the VM).
 #
-# The RBG cert service writes these files on the VM under /var/lib/rbg-cert/live/ (symlinks
-# into a timestamped sibling dir), mounted into the container at the same path (see compose.yaml).
-# The cert's SAN covers BOTH aetvm66.cit.tum.de and hestia-test.aet.cit.tum.de, so Traefik serves
-# it by SNI for either name. Filenames contain colons (RBG naming) — keep them quoted.
+# The certificate files are VM specific, so their paths come from the environment of the Traefik
+# container (TLS_CERT_FILE, TLS_KEY_FILE; set them in infra/traefik/.env on the VM, see
+# .env.example and README.md). Traefik renders this file as a Go template, so `env` reads them.
+# The certificate's SAN covers the VM name and the service name, so Traefik serves it by SNI for
+# either. RBG filenames contain colons, which is why the values stay quoted.
 #
-# On renewal `rbg-cert` repoints live/ to the new timestamped dir. `--providers.file.watch=true`
-# only notices changes to this file, not to the certificate behind the symlinks, so the hook
-# cert.d/50-restart-traefik restarts Traefik after each renewal (see README.md).
+# On renewal the RBG tooling repoints its live/ directory to a new timestamped one.
+# `--providers.file.watch=true` only notices changes to this file, not to the certificate behind
+# the symlinks, so the renewal hook restarts Traefik (see README.md).
 tls:
   certificates:
-    - certFile: "/var/lib/rbg-cert/live/host:f:aetvm66.cit.tum.de.fullchain.pem"
-      keyFile: "/var/lib/rbg-cert/live/host:f:aetvm66.cit.tum.de.privkey.pem"
+    - certFile: '{{ env "TLS_CERT_FILE" }}'
+      keyFile: '{{ env "TLS_KEY_FILE" }}'
   stores:
     default:
       defaultCertificate:
-        certFile: "/var/lib/rbg-cert/live/host:f:aetvm66.cit.tum.de.fullchain.pem"
-        keyFile: "/var/lib/rbg-cert/live/host:f:aetvm66.cit.tum.de.privkey.pem"
+        certFile: '{{ env "TLS_CERT_FILE" }}'
+        keyFile: '{{ env "TLS_KEY_FILE" }}'
 
   # TLS 1.2 is the floor (Traefik's default, stated explicitly so an upgrade cannot lower it).
   options:
@@ -25,10 +27,12 @@ tls:
 
 http:
   middlewares:
-    # On every router of the websecure entrypoint (see compose.yaml). One year of HSTS; the apps'
-    # nginx sets the frame and content-type headers per app.
+    # On every router of the websecure entrypoint (see compose.yaml). One year of HSTS including
+    # subdomains (AET Service Development Guidelines, sections 1 and 8); the apps' nginx sets the
+    # frame and content-type headers per app.
     security-headers:
       headers:
         stsSeconds: 31536000
+        stsIncludeSubdomains: true
         contentTypeNosniff: true
         referrerPolicy: strict-origin-when-cross-origin

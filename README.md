@@ -3,9 +3,8 @@ A tool to create meaningfull teaching based on constructive alignment.
 
 ## Quick Links
 
-### Landing Pages
-- **Production**: [https://hestia.aet.cit.tum.de/](https://hestia.aet.cit.tum.de/)
-- **Test**: [https://hestia-test.aet.cit.tum.de/](https://hestia-test.aet.cit.tum.de/)
+### Landing Page
+- **HESTIA**: [https://hestia.aet.cit.tum.de/](https://hestia.aet.cit.tum.de/)
 
 ### Applications (Login)
 - **Workshopper**: [https://hestia.aet.cit.tum.de/workshopper](https://hestia.aet.cit.tum.de/workshopper)
