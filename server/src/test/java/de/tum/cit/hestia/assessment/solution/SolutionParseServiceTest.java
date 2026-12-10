@@ -30,6 +30,7 @@ import de.tum.cit.hestia.assessment.sse.SseHub;
 import de.tum.cit.hestia.assessment.storage.StorageService;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlock;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
+import de.tum.cit.hestia.core.OrgContext;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +47,7 @@ class SolutionParseServiceTest {
     private static final UUID TASK_A = UUID.randomUUID();
     private static final UUID TASK_B = UUID.randomUUID();
     private static final UUID RUN = UUID.randomUUID();
+    private static final UUID ORG = UUID.randomUUID();
 
     private ExaminationRepository exams;
     private TaskBlockRepository tasks;
@@ -236,6 +238,58 @@ class SolutionParseServiceTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> uploads.store(exam, new byte[] {1}))
             .isInstanceOf(de.tum.cit.hestia.assessment.error.ApiException.class);
         verify(storage, never()).store(any(), any(), any());
+    }
+
+    @Test
+    void anUploadThatLosesTheLockLeavesTheCurrentSolutionUntouched() {
+        StorageService storage = mock(StorageService.class);
+        SolutionParseService uploads = new SolutionParseService(exams, tasks, storage, gateway, mock(LlmJobs.class),
+            mock(Access.class), mock(PdfRasterizer.class), mock(PdfPageCounter.class), mock(SseHub.class),
+            Runnable::run, aiGrading);
+        de.tum.cit.hestia.assessment.examination.Examination exam = gradingExam("org/old-solution.pdf");
+        // An AI grading run takes the lock between the check and the guarded update.
+        when(exams.setSolutionFile(eq(EXAM), anyString(), any())).thenReturn(0);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> OrgContext.call(ORG, () -> uploads.store(exam, new byte[] {1})))
+            .isInstanceOf(de.tum.cit.hestia.assessment.error.ApiException.class);
+
+        ArgumentCaptor<String> stored = ArgumentCaptor.forClass(String.class);
+        verify(storage).store(eq(SolutionParseService.BUCKET), stored.capture(), any());
+        assertThat(stored.getValue()).isNotEqualTo("org/old-solution.pdf").startsWith(ORG + "/" + EXAM + "-solution-");
+        verify(storage).delete(SolutionParseService.BUCKET, stored.getValue());
+        verify(storage, never()).delete(SolutionParseService.BUCKET, "org/old-solution.pdf");
+    }
+
+    @Test
+    void anUploadSwitchesToItsOwnFileAndThenDeletesTheReplacedOne() throws Exception {
+        StorageService storage = mock(StorageService.class);
+        SolutionParseService uploads = new SolutionParseService(exams, tasks, storage, gateway, mock(LlmJobs.class),
+            mock(Access.class), mock(PdfRasterizer.class), mock(PdfPageCounter.class), mock(SseHub.class),
+            Runnable::run, aiGrading);
+        de.tum.cit.hestia.assessment.examination.Examination exam = gradingExam("org/old-solution.pdf");
+        when(exams.setSolutionFile(eq(EXAM), anyString(), any())).thenReturn(1);
+
+        String path = OrgContext.call(ORG, () -> uploads.store(exam, new byte[] {1}));
+
+        verify(exams).setSolutionFile(eq(EXAM), eq(path), any());
+        verify(storage).delete(SolutionParseService.BUCKET, "org/old-solution.pdf");
+        verify(storage, never()).delete(SolutionParseService.BUCKET, path);
+
+        // A failed write changes no record.
+        org.mockito.Mockito.doThrow(new IllegalStateException("disk full")).when(storage).store(any(), any(), any());
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> OrgContext.call(ORG, () -> uploads.store(exam, new byte[] {1})))
+            .isInstanceOf(IllegalStateException.class);
+        verify(exams, times(1)).setSolutionFile(any(), any(), any());
+    }
+
+    private static de.tum.cit.hestia.assessment.examination.Examination gradingExam(String solutionFile) {
+        de.tum.cit.hestia.assessment.examination.Examination exam = new de.tum.cit.hestia.assessment.examination.Examination();
+        exam.setId(EXAM);
+        exam.setStatus("grading");
+        org.springframework.test.util.ReflectionTestUtils.setField(exam, "solutionFileUrl", solutionFile);
+        return exam;
     }
 
     @Test

@@ -134,9 +134,13 @@ public class Examination extends OrgScoped {
     /** An AI grading run this old never finished (a restart) and is taken over by the next start. */
     public static final java.time.Duration AI_GRADING_STALE_AFTER = java.time.Duration.ofMinutes(60);
 
-    /** An AI grading run holds the exam and has not gone stale. */
+    /**
+     * An AI grading run holds the exam, the exam is still being graded and the run has not gone
+     * stale: the same test as the guards in {@link ExaminationRepository}.
+     */
     public boolean aiGradingRunning(OffsetDateTime now) {
-        return aiGradeStartedAt != null && !aiGradeStartedAt.isBefore(now.minus(AI_GRADING_STALE_AFTER));
+        return "grading".equals(status) && aiGradeStartedAt != null
+            && !aiGradeStartedAt.isBefore(now.minus(AI_GRADING_STALE_AFTER));
     }
 
     /** The read is still {@code parsing} but has been running for longer than a read ever takes. */

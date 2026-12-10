@@ -62,9 +62,11 @@ class SolutionGradingIT extends AbstractIntegrationTest {
     void theOwnerUploadsASolutionAndItSurvivesAnExamSave() throws Exception {
         Examination exam = examination("parsing");
 
-        mvc.perform(multipart(API + exam.getId() + "/solution").file(pdf()).with(as("alice")))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.storage_path").value(orgId() + "/" + exam.getId() + "-solution.pdf"));
+        String path = com.jayway.jsonpath.JsonPath.read(
+            mvc.perform(multipart(API + exam.getId() + "/solution").file(pdf()).with(as("alice")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "$.storage_path");
+        assertThat(path).startsWith(orgId() + "/" + exam.getId() + "-solution-").endsWith(".pdf");
 
         // A whole-entity save (here: the editor's PATCH) must not wipe the solution columns.
         mvc.perform(patch(API + exam.getId()).with(as("alice"))
@@ -72,7 +74,7 @@ class SolutionGradingIT extends AbstractIntegrationTest {
             .andExpect(status().isOk());
         mvc.perform(get(API + exam.getId()).with(as("alice")))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.solution_file_url").value(orgId() + "/" + exam.getId() + "-solution.pdf"))
+            .andExpect(jsonPath("$.solution_file_url").value(path))
             .andExpect(jsonPath("$.solution_status").doesNotExist());
     }
 

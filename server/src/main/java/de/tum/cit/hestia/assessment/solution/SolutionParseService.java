@@ -104,21 +104,42 @@ public class SolutionParseService {
 
     /**
      * Store a newly uploaded solution PDF for an exam the caller may change; it is not read yet.
-     * Refused (409) while AI grading runs: the file is checked before it is stored (the stored object
-     * is replaced in place), the database record once more when it is written.
+     * Refused (409) while AI grading runs. Every upload gets its own key and the guarded update
+     * switches the exam over to it, so a refused or failed upload leaves the current solution, file
+     * and record, untouched; the replaced file is deleted afterwards, best effort.
      */
     public String store(Examination exam, byte[] pdf) {
         OffsetDateTime now = OffsetDateTime.now();
         if (exam.aiGradingRunning(now)) {
             throw aiGradingRunning();
         }
-        String path = OrgContext.require() + "/" + exam.getId() + "-solution.pdf";
+        String previous = exam.getSolutionFileUrl();
+        String path = OrgContext.require() + "/" + exam.getId() + "-solution-" + UUID.randomUUID() + ".pdf";
         storage.store(BUCKET, path, pdf);
-        if (exams.setSolutionFile(exam.getId(), path, now.minus(Examination.AI_GRADING_STALE_AFTER)) == 0) {
+        boolean switched;
+        try {
+            switched = exams.setSolutionFile(exam.getId(), path, now.minus(Examination.AI_GRADING_STALE_AFTER)) > 0;
+        } catch (RuntimeException e) {
+            deleteQuietly(path);
+            throw e;
+        }
+        if (!switched) {
+            deleteQuietly(path);
             throw aiGradingRunning();
+        }
+        if (previous != null && !previous.equals(path)) {
+            deleteQuietly(previous);
         }
         sse.examUpdated(exam.getId());
         return path;
+    }
+
+    private void deleteQuietly(String path) {
+        try {
+            storage.delete(BUCKET, path);
+        } catch (RuntimeException e) {
+            log.warn("solution: could not delete a stored solution file: {}", e.getClass().getSimpleName());
+        }
     }
 
     private static ApiException aiGradingRunning() {
