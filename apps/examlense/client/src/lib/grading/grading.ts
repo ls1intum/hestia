@@ -20,6 +20,10 @@ export interface Grade {
   score: number | null;
   auto_graded: boolean;
   graded_by: string | null;
+  /** The AI judge's reasoning; kept when a teacher overrides the score. */
+  rationale?: string | null;
+  /** Solver-catalog id of the judge model; null for a grade set by hand. */
+  grader_model?: string | null;
   created_at: string;
   updated_at: string;
 }

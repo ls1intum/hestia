@@ -13,6 +13,7 @@ import { AnswerCard } from "@/components/shared/exam-content/read-only/AnswerCar
 import type { TaskBlock } from "@/lib/exam/exam-helpers";
 import { cn, preventNumberWheelChange } from "@/lib/utils/utils";
 import { solveTask } from "@/lib/api/api-solve";
+import { solverModelLabel } from "@/lib/exam/llm-models";
 
 /** Grading increment shared by the slider and the number input. */
 const SCORE_STEP = 0.5;
@@ -263,6 +264,15 @@ export const TaskGradingPanel = ({ task, examId, answer, grade }: Props) => {
             )}
           </div>
         </div>
+        {grade?.rationale && (
+          <p className="mt-hestia-2 text-xs leading-relaxed text-hestia-text-muted">
+            <span className="font-medium text-hestia-text">
+              {grade.auto_graded ? "AI grade" : "AI suggestion (overridden)"}
+              {grade.grader_model ? ` · ${solverModelLabel(grade.grader_model)}` : ""}:
+            </span>{" "}
+            {grade.rationale}
+          </p>
+        )}
       </div>
     </div>
   );
