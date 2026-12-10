@@ -13,6 +13,8 @@ import de.tum.cit.hestia.assessment.taskblock.AIAnswer;
 import de.tum.cit.hestia.assessment.section.SectionRepository;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
 import de.tum.cit.hestia.assessment.prompts.Prompts;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -34,6 +36,8 @@ import java.util.UUID;
  */
 @Service
 public class SolveSectionService {
+
+    private static final Logger log = LoggerFactory.getLogger(SolveSectionService.class);
 
     /**
      * A solve makes up to four provider calls (2 attempts × first pass +
@@ -172,6 +176,13 @@ public class SolveSectionService {
             rows.add(core.toAnswerRow(task, examId, a, call.providerName(), model));
         }
 
+        if (rows.size() < tasks.size()) {
+            // Answers that match no task are dropped; log what came back so a model that
+            // mangles the ids (or returns nothing) is visible instead of a bare "0/N answered".
+            List<Object> returnedIds = allAnswers.stream().limit(3).map(a -> a.get("task_id")).toList();
+            log.warn("solve[{}] section {}: {} of {} tasks answered by {} ({} answers returned, first ids {})",
+                examId, sectionId, rows.size(), tasks.size(), model, allAnswers.size(), returnedIds);
+        }
         core.replaceAnswers(examId, rows);
         return new Result("ok", tasks.size(), rows.size());
     }
