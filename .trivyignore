@@ -1,0 +1,20 @@
+# Vulnerabilities the image scan (.github/workflows/image-scan.yml) accepts on purpose.
+# One ID per line, each with a comment: why it does not apply or cannot be fixed yet, who
+# decided, and a date to look at it again. Remove the line as soon as a fix is available.
+# See "Image scan and SBOMs" in infra/docs/operations-manual.md.
+#
+# Example:
+# CVE-2026-00000  # not reachable: only in the build stage; review 2027-01-31
+
+# Spring Framework 6.2.19 (Spring Boot 3.5) is the last open-source 6.2 release; the fixes exist
+# only in 7.0.9, i.e. with Spring Boot 4. The server uses none of the affected features: no
+# functional endpoints (RouterFunction, RequestPredicates) in MVC or WebFlux, no XsltView, and its
+# SseEmitter streams send JSON data, never rendered views. WebFlux is on the classpath only for the
+# outgoing WebClient. Accepted in PR #289 (2026-12-10); review 2027-03-31 or with the Spring Boot 4
+# upgrade, whichever comes first.
+# spring-webmvc: XsltView
+CVE-2026-47884
+# spring-webmvc, spring-webflux: header predicates of functional endpoints
+CVE-2026-47890
+# spring-webflux: SSE with views
+CVE-2026-47892

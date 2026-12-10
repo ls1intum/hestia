@@ -6,9 +6,10 @@ plugins {
 }
 
 // Versions newer than Boot's BOM, for security fixes. The dependency-management plugin resolves the
-// BOM's ${spring-security.version} and ${tomcat.version} from these project properties.
+// BOM's ${spring-security.version}, ${tomcat.version} and ${netty.version} from these project properties.
 extra["spring-security.version"] = libs.versions.spring.security.get()
 extra["tomcat.version"] = libs.versions.tomcat.get()
+extra["netty.version"] = libs.versions.netty.get()
 
 dependencyManagement {
     imports {

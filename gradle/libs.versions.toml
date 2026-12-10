@@ -8,6 +8,8 @@ spring-boot = "3.5.16"
 # server/build.gradle.kts sets them as the BOM properties spring-security.version / tomcat.version.
 spring-security = "6.5.11"
 tomcat = "10.1.62"
+# Netty comes in through WebFlux (Spring AI's client); 4.1.135 has CVE-2026-75595 (critical).
+netty = "4.1.139.Final"
 # Spring Security 6.5 still declares OpenSAML 4 (end of life) and supports 5 through its OpenSaml5*
 # classes; 5.1 is the line Spring Security 6.5 is built and tested against.
 opensaml = "5.1.6"
