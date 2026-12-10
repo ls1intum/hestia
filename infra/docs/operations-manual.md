@@ -15,7 +15,7 @@ alias hc='sudo docker compose -f compose.prod.yaml --env-file .env'
 | Container | Role | Health |
 | --- | --- | --- |
 | `hestia-traefik` | TLS, routing (started from `infra/traefik/compose.yaml`, separate compose project) | none; check the certificate |
-| `hestia-server` | the one Spring Boot server | Docker healthcheck on `/actuator/health` (includes the database) |
+| `hestia-server` | the one Spring Boot server | Docker healthcheck on `/actuator/health/readiness`, management port 8081 (includes the database) |
 | `hestia-postgres` | database `hestia` | `pg_isready` |
 | `hestia-learninggoalhub-web`, `hestia-workshopper-web`, `hestia-examlense-web` | nginx per client | `hestia-learninggoalhub-web` has a healthcheck, the others depend on the server being healthy |
 | `hestia-backup` | daily `pg_dump` | log line per dump |
@@ -32,11 +32,66 @@ On the VM:
 ```bash
 hc ps
 sudo docker inspect -f '{{.State.Health.Status}}' hestia-server hestia-postgres
-sudo docker exec hestia-server curl -fsS http://localhost:8080/actuator/health
+sudo docker exec hestia-server curl -fsS http://localhost:8081/actuator/health
+sudo docker exec hestia-server curl -fsS http://localhost:8081/actuator/health/liveness
+sudo docker exec hestia-server curl -fsS http://localhost:8081/actuator/health/readiness   # incl. database
 ```
 
-`/actuator/health` is the only exposed actuator endpoint and is **not** routed to the outside (the
-clients' nginx proxies only `/api/` and the SAML paths). Do not open it in Traefik.
+The actuator runs on its own **management port 8081** (`MANAGEMENT_SERVER_PORT`), apart from the
+application port 8080. No nginx or Traefik routes to 8081 (the clients' nginx proxies only `/api/`,
+`/core/api/` and the SAML paths to 8080); do not add a route. Health on 8081 answers without login
+and without details (`UP`/`DOWN` only). On 8080 the actuator offers nothing but health in local runs;
+every other actuator path is refused there.
+
+### Metrics (Prometheus)
+
+`/actuator/prometheus` on port 8081 serves the server's metrics in Prometheus format, among them:
+
+| Metric | What |
+| --- | --- |
+| `http_server_requests_seconds_count` / `_sum` / `_bucket` | request rate, error rate (label `status`, `outcome`) and latency (buckets 50 ms … 30 s) per method and URI template |
+| `jvm_memory_used_bytes`, `jvm_gc_pause_seconds`, `jvm_threads_live_threads`, `process_cpu_usage` | JVM |
+| `hikaricp_connections_*` | database connection pool |
+| `hestia_backup_last_success_timestamp_seconds` | time of the last complete backup (Unix seconds; 0 = none recorded) |
+
+The endpoint needs the bearer token `HESTIA_METRICS_TOKEN` from `.env`; without a token set it
+answers 401. Query it on the VM:
+
+```bash
+sudo docker exec hestia-server sh -c 'curl -fsS -H "Authorization: Bearer $HESTIA_METRICS_TOKEN"   http://localhost:8081/actuator/prometheus' | head -n 40
+```
+
+**Central monitoring (pull).** The central Prometheus of the ITG scrapes the endpoint every 15 s.
+The compose file publishes port 8081 on the host only at `METRICS_BIND` (default `127.0.0.1`, so
+only the VM itself reaches it). To let the monitoring scrape:
+
+1. Generate a token (`openssl rand -hex 32`), set it as `HESTIA_METRICS_TOKEN` and set
+   `METRICS_BIND` to the VM's address the monitoring reaches (both as variables/secrets of the
+   GitHub environment, which the deploy writes into `.env`), then redeploy.
+2. Ask the ITG to scrape `http://<VM address>:8081/actuator/prometheus` with
+   `Authorization: Bearer <token>` and to limit the firewall on 8081 to the address of the central
+   monitoring (ITG). Hand over the token outside the repository.
+
+Every Grafana user of the AET sees these metrics, so labels must not carry personal data or
+secrets. The request metrics use the URI *template* (`/learninggoalhub/api/courses/{courseId}`,
+never the raw path with IDs); requests that no controller handles are counted as `UNKNOWN` or
+`NOT_FOUND`. The model clients add no URI labels. Check a new metric's labels before adding it.
+
+**Alerts to request from the ITG** (PromQL; adjust the job selector to the ITG's scrape config):
+
+```promql
+# Backup older than 26 hours (or none recorded)
+time() - hestia_backup_last_success_timestamp_seconds > 26 * 3600
+
+# More than 5 % server errors (5xx) over 10 minutes
+(
+  sum(rate(http_server_requests_seconds_count{status=~"5.."}[10m]))
+  /
+  sum(rate(http_server_requests_seconds_count[10m]))
+) > 0.05
+```
+
+Give the second one `for: 10m`, so a short burst does not page.
 
 ### External check
 
@@ -65,6 +120,15 @@ sudo docker logs --tail 200 -f hestia-server        # application, Flyway, SAML
 sudo docker logs --tail 100 hestia-postgres
 sudo docker logs --tail 100 hestia-traefik          # routing, certificate problems
 sudo docker logs --tail 20  hestia-backup           # one "backup written" line per day
+```
+
+The server logs one JSON object per line in the Elastic Common Schema (ECS) on Staging and
+Production (`@timestamp`, `log.level`, `log.logger`, `message`, `service.name`,
+`service.environment`, `error.*` with the stack trace); local runs keep the readable format.
+Read them with `jq`, e.g. only warnings and errors:
+
+```bash
+sudo docker logs --since 1h hestia-server 2>&1 | jq -Rr 'fromjson? | select(.log.level == "WARN" or .log.level == "ERROR") | "\(."@timestamp") \(.log.level) \(.message)"'
 ```
 
 Container logs go to journald (setup guide, step 2), which deletes entries older than 90 days.
