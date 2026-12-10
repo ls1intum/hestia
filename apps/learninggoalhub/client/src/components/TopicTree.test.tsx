@@ -50,26 +50,26 @@ function renderTree() {
       <TopicTree courseId="1" goals={goals} onUpdate={() => {}} onDelete={() => {}} />
     </QueryClientProvider>,
   );
-  return screen.getByRole("treegrid", { name: "Topic tree" });
+  return screen.getByRole("treegrid", { name: "Themenbaum" });
 }
 
 describe("TopicTree", () => {
   it("unfolds a topic into its skills and folds it back", async () => {
     const user = userEvent.setup();
     const table = renderTree();
-    const expand = within(table).getAllByRole("button", { name: "Expand" })[0];
+    const expand = within(table).getAllByRole("button", { name: "Aufklappen" })[0];
 
     // Folded, the topic previews its skill by name only; the skill's own row, which counts its
     // sub-skills, appears once the topic unfolds.
-    expect(within(table).queryByText("1 sub-skill")).toBeNull();
+    expect(within(table).queryByText("1 Teilfertigkeit")).toBeNull();
 
     await user.click(expand);
     expect(expand.getAttribute("aria-expanded")).toBe("true");
-    expect(within(table).getByText("1 sub-skill")).toBeTruthy();
+    expect(within(table).getByText("1 Teilfertigkeit")).toBeTruthy();
 
-    await user.click(within(table).getAllByRole("button", { name: "Collapse" })[0]);
+    await user.click(within(table).getAllByRole("button", { name: "Zuklappen" })[0]);
     // The rows fade out before they leave.
     await vi.waitFor(() => expect(expand.getAttribute("aria-expanded")).toBe("false"));
-    expect(within(table).queryByText("1 sub-skill")).toBeNull();
+    expect(within(table).queryByText("1 Teilfertigkeit")).toBeNull();
   });
 });

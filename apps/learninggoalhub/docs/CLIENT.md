@@ -44,7 +44,8 @@ modals.
 
 ## Tier names
 
-The UI's four tiers are Topic → Skill → Sub-skill → Knowledge. The API marks them differently: a
+The UI's four tiers are Topic → Skill → Sub-skill → Knowledge (German: Thema → Fertigkeit →
+Teilfertigkeit → Wissen). The API marks them differently: a
 topic is `origin: TERMINAL`, both skills and sub-skills are `role: SKILL` and only their position
 in the tree tells them apart, knowledge is `role: KNOWLEDGE`
 ([api.md](api.md#topic-tree)). The client follows the UI: `buildTopicForest` in `lib/goals.ts`
@@ -52,6 +53,20 @@ builds the tree and gives every node a `TreeRole` (`topic`, `skill`, `subSkill`,
 its position, and `TREE_ROLE_META` and `tierNoun` name it. Use a row's `role` (a `TreeRole`), not
 the goal's API `role`. On the server, the Skill tier is called "capability" and the Sub-skill
 tier "skill".
+
+## Languages
+
+The UI is German by default and English on request. Every visible text lives in `i18n/`:
+`de.ts` sets the shape, `en.ts` must match it (a missing key fails the type check), and each part of
+the client keeps its texts in `i18n/sections/` with the English next to the German. Components read
+them with `useI18n()` (`hooks/use-language.tsx`); plain modules call `getT()` at render time, never
+into a module constant. `lib/goals.ts` names tiers, Bloom and SOLO levels and coverage in the
+current language (`TREE_ROLE_META`, `tierNoun`, `levelLabel`). `components/LanguageSwitch.tsx` in
+the top bar stores the choice under `hestia-language` in localStorage, the key the landing page and
+Workshopper use, so it carries across the apps. Values sent to the server stay as they are.
+
+Unit tests run in German. The Playwright suite runs in English (`storageState` in
+`playwright.config.ts`); `e2e/language.e2e.ts` checks the default and the switch.
 
 ## Data
 

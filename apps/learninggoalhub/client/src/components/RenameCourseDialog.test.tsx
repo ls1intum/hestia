@@ -21,10 +21,10 @@ function renderDialog(onClose = () => {}) {
 
 async function renameTo(name: string) {
   const user = userEvent.setup();
-  const field = screen.getByLabelText("Course title");
+  const field = screen.getByLabelText("Kurstitel");
   await user.clear(field);
   await user.type(field, name);
-  await user.click(screen.getByRole("button", { name: "Save" }));
+  await user.click(screen.getByRole("button", { name: "Speichern" }));
 }
 
 describe("RenameCourseDialog", () => {
@@ -55,7 +55,7 @@ describe("RenameCourseDialog", () => {
     await renameTo("Data Structures");
 
     expect(
-      await screen.findByText("Could not rename the course. The request conflicts with the stored data."),
+      await screen.findByText("Der Kurs konnte nicht umbenannt werden. The request conflicts with the stored data."),
     ).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -63,11 +63,11 @@ describe("RenameCourseDialog", () => {
   it("does not offer to save an unchanged or empty name", async () => {
     const user = userEvent.setup();
     renderDialog();
-    const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    const save = screen.getByRole("button", { name: "Speichern" }) as HTMLButtonElement;
 
     expect(save.disabled).toBe(true);
-    await user.clear(screen.getByLabelText("Course title"));
-    await user.type(screen.getByLabelText("Course title"), "   ");
+    await user.clear(screen.getByLabelText("Kurstitel"));
+    await user.type(screen.getByLabelText("Kurstitel"), "   ");
     expect(save.disabled).toBe(true);
   });
 });

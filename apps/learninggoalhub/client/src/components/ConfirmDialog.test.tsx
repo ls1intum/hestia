@@ -42,7 +42,7 @@ describe("ConfirmDialog", () => {
     const user = userEvent.setup();
     render(<Harness />);
     await user.click(screen.getByRole("button", { name: "Delete course" }));
-    const cancel = screen.getByRole("button", { name: "Cancel" });
+    const cancel = screen.getByRole("button", { name: "Abbrechen" });
     const confirm = screen.getByRole("button", { name: "Delete" });
 
     cancel.focus();

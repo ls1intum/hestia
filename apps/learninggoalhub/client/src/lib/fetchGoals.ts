@@ -1,5 +1,6 @@
 import { api } from "../api/client.ts";
 import type { LearningGoal } from "../api/client.ts";
+import { getT } from "../i18n/index.ts";
 
 const PAGE_SIZE = 500;
 
@@ -15,7 +16,7 @@ export async function fetchAllGoals(courseId: string): Promise<LearningGoal[]> {
   const first = await api.GET("/api/courses/{courseId}/learning-goals", {
     params: { path: { courseId }, query: { size: PAGE_SIZE } },
   });
-  if (first.error || !first.data) throw new Error("Could not load learning goals.");
+  if (first.error || !first.data) throw new Error(getT().courses.goalsLoadFailed);
 
   const total = first.data.page?.totalElements ?? first.data.content?.length ?? 0;
   const goals = [...(first.data.content ?? [])];
@@ -24,7 +25,7 @@ export async function fetchAllGoals(courseId: string): Promise<LearningGoal[]> {
       params: { path: { courseId }, query: { size: PAGE_SIZE, page } },
     });
     // A failed page must not pass for the whole course: the tree would silently lose its terminals.
-    if (next.error || !next.data) throw new Error("Could not load learning goals.");
+    if (next.error || !next.data) throw new Error(getT().courses.goalsLoadFailed);
     // Goals deleted while paging shrink the list; stop rather than ask for pages past its end.
     if (!next.data.content?.length) break;
     goals.push(...next.data.content);

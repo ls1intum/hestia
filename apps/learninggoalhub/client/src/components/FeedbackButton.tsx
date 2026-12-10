@@ -1,5 +1,6 @@
 // Identical in the ExamLense, LearningGoalHub and Workshopper clients (there is no shared client
-// library); change all three copies together. Only the class names come from the app.
+// library); change all three copies together. Only the class names and, optionally, the texts
+// (`texts`, German by default) come from the app.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 export type FeedbackTool = "EXAMLENSE" | "LEARNINGGOALHUB" | "WORKSHOPPER";
@@ -14,6 +15,49 @@ export interface FeedbackClasses {
   muted: string;
   error: string;
 }
+
+/** The button's and dialog's texts; an app with an English UI passes its own. */
+export interface FeedbackTexts {
+  button: string;
+  title: string;
+  thanks: string;
+  close: string;
+  kind: string;
+  wish: string;
+  bug: string;
+  bugQuestion: string;
+  wishQuestion: string;
+  email: string;
+  notice: string;
+  cancel: string;
+  send: string;
+  sending: string;
+  tooMany: string;
+  invalid: string;
+  failed: string;
+}
+
+export const FEEDBACK_TEXTS_DE: FeedbackTexts = {
+  button: "Feedback",
+  title: "Wunsch oder Fehler melden",
+  thanks: "Danke! Ihre Rückmeldung ist angekommen.",
+  close: "Schließen",
+  kind: "Art",
+  wish: "Wunsch",
+  bug: "Fehler",
+  bugQuestion: "Was ist passiert?",
+  wishQuestion: "Was wünschen Sie sich?",
+  email: "E-Mail für eine Antwort (optional)",
+  notice:
+    "Mit Ihrer Nachricht speichern wir Werkzeug, Seite, Kurs, Browser und Zeitpunkt. Nur das HESTIA-Team liest sie. " +
+    "Die E-Mail-Adresse löschen wir, sobald die Meldung bearbeitet ist, die Meldung selbst nach zwei Jahren.",
+  cancel: "Abbrechen",
+  send: "Senden",
+  sending: "Wird gesendet …",
+  tooMany: "Sie haben heute schon viele Rückmeldungen geschickt. Bitte versuchen Sie es morgen wieder.",
+  invalid: "Bitte prüfen Sie Text und E-Mail-Adresse.",
+  failed: "Senden hat nicht geklappt. Bitte versuchen Sie es später noch einmal.",
+};
 
 const MAX_TEXT = 5000;
 
@@ -44,12 +88,14 @@ export function FeedbackButton({
   courseId,
   page,
   classes,
+  texts = FEEDBACK_TEXTS_DE,
 }: {
   tool: FeedbackTool;
   courseId?: string | null;
   /** Defaults to the browser's path; the query string is never sent. */
   page?: string;
   classes: FeedbackClasses;
+  texts?: FeedbackTexts;
 }) {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<"WISH" | "BUG">("WISH");
@@ -94,11 +140,11 @@ export function FeedbackButton({
         contactEmail: email.trim() || null,
       });
       if (status === 201) setSent(true);
-      else if (status === 429) setError("Sie haben heute schon viele Rückmeldungen geschickt. Bitte versuchen Sie es morgen wieder.");
-      else if (status === 400) setError("Bitte prüfen Sie Text und E-Mail-Adresse.");
-      else setError("Senden hat nicht geklappt. Bitte versuchen Sie es später noch einmal.");
+      else if (status === 429) setError(texts.tooMany);
+      else if (status === 400) setError(texts.invalid);
+      else setError(texts.failed);
     } catch {
-      setError("Senden hat nicht geklappt. Bitte versuchen Sie es später noch einmal.");
+      setError(texts.failed);
     } finally {
       setBusy(false);
     }
@@ -107,7 +153,7 @@ export function FeedbackButton({
   return (
     <>
       <button type="button" className={`fixed bottom-4 right-4 z-40 ${classes.button}`} onClick={start}>
-        Feedback
+        {texts.button}
       </button>
       {open && (
         <div className="fixed inset-0 z-50 flex items-end justify-end bg-black/30 p-4 sm:items-center sm:justify-center">
@@ -118,33 +164,33 @@ export function FeedbackButton({
             className={`w-full max-w-md ${classes.panel}`}
           >
             <h2 id="feedback-title" className="mb-3 text-lg font-semibold">
-              Wunsch oder Fehler melden
+              {texts.title}
             </h2>
             {sent ? (
               <>
-                <p className="mb-4 text-sm">Danke! Ihre Rückmeldung ist angekommen.</p>
+                <p className="mb-4 text-sm">{texts.thanks}</p>
                 <div className="flex justify-end">
                   <button type="button" className={classes.primary} onClick={() => setOpen(false)}>
-                    Schließen
+                    {texts.close}
                   </button>
                 </div>
               </>
             ) : (
               <form onSubmit={submit} className="space-y-3">
                 <fieldset className="flex gap-4 text-sm">
-                  <legend className="sr-only">Art</legend>
+                  <legend className="sr-only">{texts.kind}</legend>
                   <label className="flex items-center gap-1.5">
                     <input type="radio" name="feedback-kind" checked={kind === "WISH"} onChange={() => setKind("WISH")} />
-                    Wunsch
+                    {texts.wish}
                   </label>
                   <label className="flex items-center gap-1.5">
                     <input type="radio" name="feedback-kind" checked={kind === "BUG"} onChange={() => setKind("BUG")} />
-                    Fehler
+                    {texts.bug}
                   </label>
                 </fieldset>
                 <label className="block text-sm">
                   <span className="mb-1 block font-medium">
-                    {kind === "BUG" ? "Was ist passiert?" : "Was wünschen Sie sich?"}
+                    {kind === "BUG" ? texts.bugQuestion : texts.wishQuestion}
                   </span>
                   <textarea
                     ref={textRef}
@@ -157,7 +203,7 @@ export function FeedbackButton({
                   />
                 </label>
                 <label className="block text-sm">
-                  <span className="mb-1 block font-medium">E-Mail für eine Antwort (optional)</span>
+                  <span className="mb-1 block font-medium">{texts.email}</span>
                   <input
                     type="email"
                     maxLength={254}
@@ -167,9 +213,7 @@ export function FeedbackButton({
                   />
                 </label>
                 <p className={`text-xs ${classes.muted}`}>
-                  Mit Ihrer Nachricht speichern wir Werkzeug, Seite, Kurs, Browser und Zeitpunkt. Nur das
-                  HESTIA-Team liest sie. Die E-Mail-Adresse löschen wir, sobald die Meldung bearbeitet ist,
-                  die Meldung selbst nach zwei Jahren.
+                  {texts.notice}
                 </p>
                 {error && (
                   <p role="alert" className={`text-sm ${classes.error}`}>
@@ -178,10 +222,10 @@ export function FeedbackButton({
                 )}
                 <div className="flex justify-end gap-2">
                   <button type="button" className={classes.secondary} onClick={() => setOpen(false)}>
-                    Abbrechen
+                    {texts.cancel}
                   </button>
                   <button type="submit" className={classes.primary} disabled={busy || !text.trim()}>
-                    {busy ? "Wird gesendet …" : "Senden"}
+                    {busy ? texts.sending : texts.send}
                   </button>
                 </div>
               </form>

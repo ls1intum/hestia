@@ -9,9 +9,10 @@ import {
   type ProposedSubSkill,
   type TopicProposal,
 } from "../lib/topicSearch.ts";
-import { DOCUMENT_KIND_LABEL } from "../lib/documents.ts";
 import Button from "./Button.tsx";
 import { useFocusTrap } from "../lib/useFocusTrap.ts";
+import { levelLabel } from "../lib/goals.ts";
+import { useI18n } from "../hooks/use-language.tsx";
 
 /** One page range in the picker; `manual` ranges were added by hand and can be removed. */
 type PickedRange = {
@@ -42,8 +43,6 @@ const validRange = (range: PickedRange) =>
 const pageCount = (range: PickedRange) =>
   validRange(range) ? range.endPage - range.startPage + 1 : 0;
 
-const pages = (count: number) => `${count} ${count === 1 ? "page" : "pages"}`;
-
 /**
  * "Find in the slides": adds the topic an instructor typed from the pages that teach it. First the
  * instructor settles which pages to read, starting from the runs the text search found; then the
@@ -61,6 +60,9 @@ export default function TopicSearchDialog({
   onClose: () => void;
   onCreated: (topic: LearningGoal) => void;
 }) {
+  const { t, language } = useI18n();
+  const ts = t.map.topicSearch;
+  const pages = ts.pages;
   const queryClient = useQueryClient();
 
   const pagesQuery = useQuery({
@@ -75,7 +77,7 @@ export default function TopicSearchDialog({
       const { data, error } = await api.GET("/api/courses/{courseId}/documents", {
         params: { path: { courseId } },
       });
-      if (error || !data) throw new Error("Could not load the documents.");
+      if (error || !data) throw new Error(ts.loadDocumentsFailed);
       return data;
     },
   });
@@ -187,7 +189,7 @@ export default function TopicSearchDialog({
 
   const sourceLine = (subSkill: ProposedSubSkill) =>
     [
-      subSkill.source?.page != null ? `p. ${subSkill.source.page}` : null,
+      subSkill.source?.page != null ? ts.sourcePage(subSkill.source.page) : null,
       subSkill.source?.displayName,
     ]
       .filter(Boolean)
@@ -226,8 +228,8 @@ export default function TopicSearchDialog({
           <div className="flex items-start justify-between gap-2">
             <span className="text-sm font-medium text-hestia-text">{subSkill.text}</span>
             {subSkill.bloom && (
-              <span className="shrink-0 rounded-full bg-hestia-bg px-2 py-0.5 text-[11px] font-medium capitalize text-hestia-text-muted">
-                {subSkill.bloom.toLowerCase()}
+              <span className="shrink-0 rounded-full bg-hestia-bg px-2 py-0.5 text-[11px] font-medium text-hestia-text-muted">
+                {levelLabel("bloom", subSkill.bloom)}
               </span>
             )}
           </div>
@@ -246,7 +248,7 @@ export default function TopicSearchDialog({
           {(subSkill.knowledge?.length ?? 0) > 0 && (
             <div className="flex flex-col gap-1">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-hestia-text-muted">
-                Knowledge
+                {ts.knowledge}
               </span>
               <ul className="flex flex-wrap gap-1">
                 {subSkill.knowledge!.map((item, index) => (
@@ -304,20 +306,22 @@ export default function TopicSearchDialog({
                 id="topic-search-title"
                 className="text-xs font-semibold uppercase tracking-wider text-hestia-text-muted"
               >
-                Find in the slides
+                {ts.title}
               </span>
-              <p className="truncate text-base font-semibold text-hestia-text">“{topic}”</p>
+              <p className="truncate text-base font-semibold text-hestia-text">
+                {language === "de" ? `„${topic}“` : `“${topic}”`}
+              </p>
             </div>
             {proposal == null ? (
               readMutation.isPending ? (
                 <div className="flex items-center gap-2.5 py-6 text-sm text-hestia-text-muted">
                   <Spinner />
-                  Reading {pages(totalPages)}. This can take a minute…
+                  {ts.reading(pages(totalPages))}
                 </div>
               ) : pagesQuery.isLoading ? (
                 <div className="flex items-center gap-2.5 py-6 text-sm text-hestia-text-muted">
                   <Spinner />
-                  Searching the slides…
+                  {ts.searching}
                 </div>
               ) : pagesQuery.isError ? (
                 <p className="text-sm text-hestia-danger">
@@ -326,9 +330,9 @@ export default function TopicSearchDialog({
               ) : (
                 <>
                   <div className="flex flex-col gap-1.5">
-                    <p className="text-sm font-semibold text-hestia-text">Choose the pages to read</p>
+                    <p className="text-sm font-semibold text-hestia-text">{ts.choosePages}</p>
                     <div className="flex flex-wrap items-center gap-1 text-xs text-hestia-text-muted">
-                      Searched for
+                      {ts.searchedFor}
                       {(pagesQuery.data?.terms ?? []).map((term) => (
                         <span
                           key={term}
@@ -341,13 +345,13 @@ export default function TopicSearchDialog({
                   </div>
                   {ranges.length === 0 ? (
                     <p className="text-sm text-hestia-text-muted">
-                      No pages mention this topic. Add a page range by hand below.
+                      {ts.noPages}
                     </p>
                   ) : (
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs tabular-nums text-hestia-text-muted">
-                          {chosen.length} of {ranges.length} page ranges selected
+                          {ts.rangesSelected(chosen.length, ranges.length)}
                         </span>
                         <Button
                           variant="ghost"
@@ -356,7 +360,7 @@ export default function TopicSearchDialog({
                             setEdited(ranges.map((range) => ({ ...range, ticked: !allTicked })))
                           }
                         >
-                          {allTicked ? "Select none" : "Select all"}
+                          {allTicked ? ts.selectNone : ts.selectAll}
                         </Button>
                       </div>
                       <ul className="flex max-h-[45vh] flex-col divide-y divide-hestia-border overflow-y-auto border-t border-hestia-border pr-1">
@@ -385,13 +389,13 @@ export default function TopicSearchDialog({
                                     ),
                                   )
                                 }
-                                aria-label={`Read ${name}`}
+                                aria-label={ts.readDocument(name)}
                               />
                               <div className="flex min-w-0 flex-1 items-center gap-1.5 py-0.5">
                                 <span className="truncate text-sm text-hestia-text">{name}</span>
                                 {document?.kind && (
                                   <span className="shrink-0 rounded-full border border-hestia-border px-1.5 text-[11px] text-hestia-text-muted">
-                                    {DOCUMENT_KIND_LABEL[document.kind]}
+                                    {t.goals.documentKind[document.kind]}
                                   </span>
                                 )}
                               </div>
@@ -412,20 +416,20 @@ export default function TopicSearchDialog({
                                         onChange={() =>
                                           updateRange(range.id, { ticked: !range.ticked })
                                         }
-                                        aria-label={`Read pages ${range.startPage} to ${range.endPage} of ${name}`}
+                                        aria-label={ts.readRange(range.startPage, range.endPage, name)}
                                       />
                                     )}
-                                    p.
+                                    {ts.pageAbbr}
                                     <PageInput
                                       value={range.startPage}
                                       onChange={(page) => updateRange(range.id, { startPage: page })}
-                                      label="First page"
+                                      label={ts.firstPage}
                                     />
                                     –
                                     <PageInput
                                       value={range.endPage}
                                       onChange={(page) => updateRange(range.id, { endPage: page })}
-                                      label="Last page"
+                                      label={ts.lastPage}
                                     />
                                     {range.manual && (
                                       <Button
@@ -435,7 +439,7 @@ export default function TopicSearchDialog({
                                           setEdited(ranges.filter((r) => r.id !== range.id))
                                         }
                                       >
-                                        Remove
+                                        {ts.remove}
                                       </Button>
                                     )}
                                   </li>
@@ -454,9 +458,9 @@ export default function TopicSearchDialog({
                         setManualDocument(e.target.value === "" ? "" : Number(e.target.value))
                       }
                       className="min-w-0 flex-1 rounded-sm border-[1.5px] border-hestia-border bg-hestia-surface px-2 py-1 text-xs text-hestia-text"
-                      aria-label="Document"
+                      aria-label={ts.document}
                     >
-                      <option value="">Add pages from…</option>
+                      <option value="">{ts.addPagesFrom}</option>
                       {(documentsQuery.data ?? []).map((document) => (
                         <option key={document.id} value={document.id}>
                           {document.displayName || document.filename}
@@ -467,16 +471,16 @@ export default function TopicSearchDialog({
                       value={manualStart}
                       onChange={(e) => setManualStart(e.target.value)}
                       inputMode="numeric"
-                      placeholder="from"
-                      aria-label="First page"
+                      placeholder={ts.from}
+                      aria-label={ts.firstPage}
                       className="w-14 rounded-sm border-[1.5px] border-hestia-border bg-hestia-surface px-2 py-1 text-xs text-hestia-text"
                     />
                     <input
                       value={manualEnd}
                       onChange={(e) => setManualEnd(e.target.value)}
                       inputMode="numeric"
-                      placeholder="to"
-                      aria-label="Last page"
+                      placeholder={ts.to}
+                      aria-label={ts.lastPage}
                       className="w-14 rounded-sm border-[1.5px] border-hestia-border bg-hestia-surface px-2 py-1 text-xs text-hestia-text"
                     />
                     <Button
@@ -485,7 +489,7 @@ export default function TopicSearchDialog({
                       onClick={addManualRange}
                       disabled={manualDocument === "" || manualStart.trim() === ""}
                     >
-                      Add range
+                      {ts.addRange}
                     </Button>
                   </div>
                   {readMutation.isError && (
@@ -499,18 +503,18 @@ export default function TopicSearchDialog({
                         totalPages > maxPages ? "text-hestia-danger" : "text-hestia-text-muted"
                       }`}
                     >
-                      {totalPages} of at most {maxPages} pages
-                      {totalPages > maxPages && ". Untick or shorten a range."}
+                      {ts.pageBudget(totalPages, maxPages)}
+                      {totalPages > maxPages && ts.overBudget}
                     </span>
                     <div className="flex gap-2">
                       <Button variant="neutral" onClick={onClose}>
-                        Cancel
+                        {t.common.cancel}
                       </Button>
                       <Button
                         onClick={() => readMutation.mutate()}
                         disabled={totalPages === 0 || totalPages > maxPages || invalidRange}
                       >
-                        Read {pages(totalPages)}
+                        {ts.read(pages(totalPages))}
                       </Button>
                     </div>
                   </div>
@@ -521,16 +525,14 @@ export default function TopicSearchDialog({
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-col gap-0.5">
                     <p className="text-sm font-semibold text-hestia-text">
-                      Choose the sub-skills to add
+                      {ts.chooseSubSkills}
                     </p>
                     <p className="text-xs tabular-nums text-hestia-text-muted">
-                      Read {pages(proposal.pagesRead ?? 0)} · {newCount} new
+                      {ts.readSummary(pages(proposal.pagesRead ?? 0), newCount)}
                       {duplicateCount > 0 &&
-                        ` · ${duplicateCount} already ${
-                          sharedDuplicateTopic
-                            ? `under the topic “${sharedDuplicateTopic}”`
-                            : "in the course"
-                        }`}
+                        (sharedDuplicateTopic
+                          ? ts.duplicatesUnderTopic(duplicateCount, sharedDuplicateTopic)
+                          : ts.duplicatesInCourse(duplicateCount))}
                     </p>
                   </div>
                   {newCount > 1 && (
@@ -542,7 +544,7 @@ export default function TopicSearchDialog({
                         setKept(kept.size === newCount ? new Set() : new Set(newKeys))
                       }
                     >
-                      {kept.size === newCount ? "Select none" : "Select all"}
+                      {kept.size === newCount ? ts.selectNone : ts.selectAll}
                     </Button>
                   )}
                 </div>
@@ -550,8 +552,8 @@ export default function TopicSearchDialog({
                   {newCount === 0 ? (
                     <p className="rounded-md bg-hestia-bg/60 px-3 py-2.5 text-sm text-hestia-text-muted">
                       {duplicateCount > 0
-                        ? "Nothing new: every sub-skill found on these pages already exists in the course."
-                        : "Nothing new was found on these pages."}
+                        ? ts.nothingNewAllExist
+                        : ts.nothingNew}
                     </p>
                   ) : (
                     <div className="flex flex-col gap-4">
@@ -567,7 +569,7 @@ export default function TopicSearchDialog({
                         <section className="flex flex-col gap-2">
                           {(proposal.skills?.length ?? 0) > 0 && (
                             <h4 className="text-sm font-semibold text-hestia-text">
-                              Directly under the topic
+                              {ts.directlyUnderTopic}
                             </h4>
                           )}
                           <ul className="flex flex-col gap-2">
@@ -593,11 +595,11 @@ export default function TopicSearchDialog({
                     }}
                     disabled={createMutation.isPending}
                   >
-                    Back to pages
+                    {ts.backToPages}
                   </Button>
                   <div className="flex gap-2">
                     <Button variant="neutral" onClick={onClose} disabled={createMutation.isPending}>
-                      Cancel
+                      {t.common.cancel}
                     </Button>
                     <Button
                       onClick={() => createMutation.mutate()}
@@ -606,10 +608,10 @@ export default function TopicSearchDialog({
                       {createMutation.isPending ? (
                         <>
                           <Spinner />
-                          Creating…
+                          {ts.creating}
                         </>
                       ) : (
-                        `Create topic with ${kept.size} sub-skill${kept.size === 1 ? "" : "s"}`
+                        ts.createTopic(kept.size)
                       )}
                     </Button>
                   </div>

@@ -1,4 +1,5 @@
 import type { TreeNode } from "../../lib/goals.ts";
+import { getT } from "../../i18n/index.ts";
 
 // Box geometry, kept in sync with the boxes' Tailwind classes so the SVG connectors can be drawn
 // from the layout alone (no DOM measuring): w-40 = 10rem, w-56 = 14rem, w-60 = 15rem and
@@ -53,7 +54,8 @@ export type MapCreation = {
   cancel: () => void;
 };
 
-export const LOOSE_GROUP_LABEL = "Additional sub-skills";
+/** The name of the box gathering a topic's loose goals, in the current language. */
+export const looseGroupLabel = () => getT().map.topicMap.looseGroup;
 
 /** The first row's box gathering the topic's goals that sit in no skill. */
 export function isLooseGroup(node: TreeNode) {

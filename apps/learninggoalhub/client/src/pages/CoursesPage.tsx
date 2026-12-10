@@ -13,6 +13,8 @@ import ConfirmDialog from "../components/ConfirmDialog.tsx";
 import { RowAction } from "../components/GoalInlineEditing.tsx";
 import { extractionPhaseLabel, extractionPhaseShortLabel } from "../lib/extraction.ts";
 import { requestError } from "../lib/requestError.ts";
+import { getLocale } from "../i18n/index.ts";
+import { useI18n } from "../hooks/use-language.tsx";
 
 /**
  * Heights the page size is worked out from: a course row and the column-name row (each with its
@@ -28,6 +30,8 @@ const MAX_PAGE_SIZE = 50;
 export default function CoursesPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { t } = useI18n();
+  const tc = t.courses.coursesPage;
   const [createOpen, setCreateOpen] = useState(false);
   // An error from a course creation that kept running after its dialog was closed.
   const [createError, setCreateError] = useState<string | null>(null);
@@ -64,7 +68,7 @@ export default function CoursesPage() {
       const { error, response } = await api.DELETE("/api/courses/{id}", {
         params: { path: { id } },
       });
-      if (error) throw requestError("Could not delete the course.", { error, response });
+      if (error) throw requestError(t.courses.course.deleteFailed, { error, response });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["courses"] });
@@ -79,7 +83,7 @@ export default function CoursesPage() {
         params: { query: { page, size: pageSize as number } },
       });
       if (error || !data) {
-        throw new Error("Could not load courses.");
+        throw new Error(tc.loadFailed);
       }
       return data;
     },
@@ -95,7 +99,7 @@ export default function CoursesPage() {
     queryFn: async () => {
       const result = await api.GET("/api/extractions/current");
       if (result.response.status === 204) return null;
-      if (result.error || !result.data) throw new Error("Could not load extraction progress.");
+      if (result.error || !result.data) throw new Error(tc.progressLoadFailed);
       return result.data;
     },
     refetchInterval: 1500,
@@ -124,7 +128,7 @@ export default function CoursesPage() {
       const result = await api.GET("/api/courses/{courseId}/extract/status", {
         params: { path: { courseId: reviewCourseId as string } },
       });
-      if (result.error) throw new Error("Could not load the extraction status.");
+      if (result.error) throw new Error(t.courses.course.statusLoadFailed);
       return result.data ?? null;
     },
     enabled: reviewCourseId != null,
@@ -162,7 +166,7 @@ export default function CoursesPage() {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl">
-          Your Courses{" "}
+          {tc.title}{" "}
           {courseCount != null && (
             <span className="text-hestia-text-muted">({courseCount})</span>
           )}
@@ -172,13 +176,13 @@ export default function CoursesPage() {
             onClick={() => setCreateOpen(true)}
             className="h-9 shrink-0"
             disabled={extractionRunning}
-            title={extractionRunning ? "Extraction running — one at a time" : undefined}
+            title={extractionRunning ? tc.oneAtATime : undefined}
           >
             <PlusIcon />
-            Add course
+            {tc.addCourse}
           </Button>
           {extractionRunning && (
-            <span className="text-xs text-hestia-text-muted">Extraction running — one at a time</span>
+            <span className="text-xs text-hestia-text-muted">{tc.oneAtATime}</span>
           )}
         </div>
       </div>
@@ -189,7 +193,7 @@ export default function CoursesPage() {
           className="flex items-center justify-between gap-3 rounded-xl border border-hestia-danger bg-hestia-surface px-4 py-3 text-sm text-hestia-danger"
         >
           <span>{createError}</span>
-          <Button variant="ghost" size="icon-sm" onClick={() => setCreateError(null)} aria-label="Dismiss">
+          <Button variant="ghost" size="icon-sm" onClick={() => setCreateError(null)} aria-label={tc.dismiss}>
             <svg
               viewBox="0 0 20 20"
               fill="none"
@@ -206,7 +210,7 @@ export default function CoursesPage() {
 
       <div ref={listRef} className="overflow-hidden rounded-xl border border-hestia-border bg-hestia-surface shadow-sm">
         {coursesQuery.isLoading && (
-          <p className="px-6 py-6 text-sm text-hestia-text-muted">Loading courses…</p>
+          <p className="px-6 py-6 text-sm text-hestia-text-muted">{tc.loading}</p>
         )}
         {coursesQuery.isError && (
           <p className="px-6 py-6 text-sm text-hestia-danger">
@@ -215,19 +219,19 @@ export default function CoursesPage() {
         )}
         {coursesQuery.isSuccess && courses.length === 0 && (
           <div className="px-6 py-12 text-center">
-            <p className="text-sm text-hestia-text-muted">No courses yet.</p>
+            <p className="text-sm text-hestia-text-muted">{tc.empty}</p>
             <Button
               onClick={() => setCreateOpen(true)}
               className="mt-3 h-9"
               disabled={extractionRunning}
-              title={extractionRunning ? "Extraction running — one at a time" : undefined}
+              title={extractionRunning ? tc.oneAtATime : undefined}
             >
               <PlusIcon />
-              Create your first course
+              {tc.createFirst}
             </Button>
             {extractionRunning && (
               <p className="mt-2 text-xs text-hestia-text-muted">
-                Extraction running — one at a time
+                {tc.oneAtATime}
               </p>
             )}
           </div>
@@ -236,14 +240,14 @@ export default function CoursesPage() {
           <ul>
             <li className="flex items-center border-b border-hestia-border bg-[color-mix(in_srgb,var(--hestia-text)_4%,var(--hestia-surface))] px-4 py-2 text-xs font-semibold text-hestia-text-muted">
               <span className="mr-2 w-5 shrink-0" aria-hidden />
-              <div className="grid flex-1 grid-cols-[1fr_4.5rem_4.5rem_4.5rem_7rem_7rem_3rem] gap-4">
-                <span>Course</span>
-                <span className="text-right">Docs</span>
-                <span className="text-right">Topics</span>
-                <span className="text-right">Skills</span>
-                <span>Status</span>
-                <span className="text-right">Created</span>
-                <span className="sr-only">Actions</span>
+              <div className="grid flex-1 grid-cols-[1fr_4.5rem_4.5rem_5.5rem_7rem_7rem_3rem] gap-4">
+                <span>{tc.columns.course}</span>
+                <span className="text-right">{tc.columns.docs}</span>
+                <span className="text-right">{tc.columns.topics}</span>
+                <span className="text-right">{tc.columns.skills}</span>
+                <span>{tc.columns.status}</span>
+                <span className="text-right">{tc.columns.created}</span>
+                <span className="sr-only">{tc.columns.actions}</span>
               </div>
             </li>
             {courses.map((course, index) => {
@@ -267,7 +271,7 @@ export default function CoursesPage() {
                       onClick={() => toggleExpanded(course.id)}
                       aria-expanded={expanded}
                       aria-controls={`course-docs-${course.id}`}
-                      aria-label={`${expanded ? "Hide" : "Show"} documents for ${course.name}`}
+                      aria-label={tc.toggleDocuments(expanded, course.name ?? "")}
                       className="mr-2 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-hestia-text-muted transition hover:bg-hestia-primary-muted hover:text-hestia-text"
                     >
                       <svg
@@ -291,13 +295,13 @@ export default function CoursesPage() {
                         }
                       }}
                       aria-haspopup={isExtracting || extractionProblem ? "dialog" : undefined}
-                      className="grid flex-1 grid-cols-[1fr_4.5rem_4.5rem_4.5rem_7rem_7rem_3rem] items-center gap-4 self-stretch text-sm"
+                      className="grid flex-1 grid-cols-[1fr_4.5rem_4.5rem_5.5rem_7rem_7rem_3rem] items-center gap-4 self-stretch text-sm"
                     >
                       <span className="font-medium text-hestia-text">
                         {course.name}
                         {course.personal && (
                           <span className="ml-2 rounded border border-hestia-border px-1.5 py-0.5 text-xs font-normal text-hestia-text-muted">
-                            personal
+                            {tc.personal}
                           </span>
                         )}
                       </span>
@@ -327,7 +331,7 @@ export default function CoursesPage() {
                             <span
                               className="h-1.5 w-full overflow-hidden rounded-full bg-hestia-primary-muted"
                               role="progressbar"
-                              aria-label="Extraction progress"
+                              aria-label={tc.progress}
                               aria-valuemin={0}
                               aria-valuemax={100}
                               aria-valuenow={currentExtraction?.percent ?? 0}
@@ -354,7 +358,7 @@ export default function CoursesPage() {
                     {/* Revealed on hover or keyboard focus, like the Topic tree table's row actions. */}
                     <span className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-0.5 rounded-md border border-hestia-border bg-hestia-surface p-0.5 opacity-0 shadow-sm transition focus-within:opacity-100 group-hover:opacity-100">
                       <RowAction
-                        label="Rename course"
+                        label={t.courses.course.renameCourse}
                         onClick={() => setRenameCourse(course)}
                         className="hover:bg-hestia-primary-muted hover:text-hestia-text"
                       >
@@ -363,7 +367,7 @@ export default function CoursesPage() {
                       {/* The personal catch-all course holds the instructor's own goals; it cannot be deleted. */}
                       {!course.personal && (
                         <RowAction
-                          label="Delete course"
+                          label={t.courses.course.deleteCourse}
                           onClick={() => {
                             deleteMutation.reset();
                             setCourseToDelete(course);
@@ -388,14 +392,14 @@ export default function CoursesPage() {
       </div>
 
       {totalPages > 1 && (
-        <nav className="flex items-center justify-between gap-4" aria-label="Course list pages">
+        <nav className="flex items-center justify-between gap-4" aria-label={tc.pages}>
           <Button
             variant="neutral"
             size="md"
             onClick={() => setPage(page - 1)}
             disabled={page === 0}
           >
-            ← Previous
+            {tc.previous}
           </Button>
           <ul className="flex items-center gap-1">
             {pageItems(page, totalPages).map((item, index) => (
@@ -409,7 +413,7 @@ export default function CoursesPage() {
                     variant={item === page ? "primary" : "ghost"}
                     size="sm"
                     className="min-w-8 tabular-nums"
-                    aria-label={`Page ${item + 1}`}
+                    aria-label={tc.page(item + 1)}
                     aria-current={item === page ? "page" : undefined}
                     onClick={() => setPage(item)}
                   >
@@ -425,7 +429,7 @@ export default function CoursesPage() {
             onClick={() => setPage(page + 1)}
             disabled={page >= totalPages - 1}
           >
-            Next →
+            {tc.next}
           </Button>
         </nav>
       )}
@@ -438,9 +442,9 @@ export default function CoursesPage() {
       )}
       {courseToDelete?.id != null && (
         <ConfirmDialog
-          title="Delete course?"
-          message={`This permanently removes "${courseToDelete.name}" and all of its learning goals, together with every session and exam filed under it in Workshopper and ExamLense. This cannot be undone.`}
-          confirmLabel={deleteMutation.isPending ? "Deleting…" : "Delete course"}
+          title={t.courses.course.deleteTitle}
+          message={t.courses.course.deleteMessage(courseToDelete.name ?? "")}
+          confirmLabel={deleteMutation.isPending ? t.courses.course.deleting : t.courses.course.deleteCourse}
           busy={deleteMutation.isPending}
           error={deleteMutation.isError ? (deleteMutation.error as Error).message : undefined}
           onConfirm={() => deleteMutation.mutate(courseToDelete.id as string)}
@@ -457,7 +461,7 @@ export default function CoursesPage() {
           statusUnavailable={extractionStatusQuery.isError}
           error={
             extractionStatusQuery.data?.status === "FAILED"
-              ? extractionStatusQuery.data.error ?? "Extraction failed."
+              ? extractionStatusQuery.data.error ?? t.courses.course.extractionFailed
               : null
           }
           courseId={reviewCourseId}
@@ -526,23 +530,24 @@ function StatusBadge({
   goalCount: number;
   extractionStatus?: CourseSummary["extractionStatus"];
 }) {
+  const status = useI18n().t.courses.coursesPage.status;
   let label: string;
   let className: string;
   // Same chip shape and tints as the Topic tree table's tier chips.
   if (extractionStatus === "FAILED" || extractionStatus === "RUNNING") {
-    label = extractionStatus === "FAILED" ? "Failed" : "Interrupted";
+    label = extractionStatus === "FAILED" ? status.failed : status.interrupted;
     className =
       "border-transparent bg-[color-mix(in_srgb,var(--hestia-danger)_12%,var(--hestia-surface))] text-hestia-danger";
   } else if (goalCount > 0) {
-    label = "Analyzed";
+    label = status.analyzed;
     className =
       "border-transparent bg-[color-mix(in_srgb,var(--hestia-primary)_14%,var(--hestia-surface))] text-hestia-primary";
   } else if (documentCount > 0) {
-    label = "Ready";
+    label = status.ready;
     className =
       "border-transparent bg-[color-mix(in_srgb,var(--hestia-accent)_15%,var(--hestia-surface))] text-hestia-accent";
   } else {
-    label = "Empty";
+    label = status.empty;
     className = "border-hestia-border text-hestia-text-muted";
   }
   return (
@@ -556,7 +561,7 @@ function StatusBadge({
 
 function formatDate(iso?: string): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString(undefined, {
+  return new Date(iso).toLocaleDateString(getLocale(), {
     year: "numeric",
     month: "short",
     day: "numeric",

@@ -6,6 +6,8 @@ import Button from "./Button.tsx";
 import { RowAction } from "./GoalInlineEditing.tsx";
 import { DOCUMENT_KIND_LABEL } from "../lib/documents.ts";
 import { requestError } from "../lib/requestError.ts";
+import { getLocale } from "../i18n/index.ts";
+import { useI18n } from "../hooks/use-language.tsx";
 
 /**
  * Inline list of a course's uploaded documents with their kind and inline rename. Rendered under
@@ -17,6 +19,7 @@ import { requestError } from "../lib/requestError.ts";
  */
 export default function CourseDocuments({ courseId }: { courseId: string }) {
   const queryClient = useQueryClient();
+  const { t } = useI18n();
   const [editingId, setEditingId] = useState<number | null>(null);
 
   const documentsQuery = useQuery({
@@ -25,7 +28,7 @@ export default function CourseDocuments({ courseId }: { courseId: string }) {
       const { data, error } = await api.GET("/api/courses/{courseId}/documents", {
         params: { path: { courseId } },
       });
-      if (error || !data) throw new Error("Could not load the documents.");
+      if (error || !data) throw new Error(t.courses.documents.loadFailed);
       return data;
     },
   });
@@ -42,7 +45,7 @@ export default function CourseDocuments({ courseId }: { courseId: string }) {
             JSON.stringify({ displayName: body?.displayName ?? null }),
         },
       );
-      if (error) throw requestError("Could not rename the document.", { error, response });
+      if (error) throw requestError(t.courses.documents.renameFailed, { error, response });
     },
     onSuccess: async () => {
       // Goal sources carry the document's name, so the goal views would keep showing the old one.
@@ -61,7 +64,7 @@ export default function CourseDocuments({ courseId }: { courseId: string }) {
     // Topic tree table puts under an opened topic.
     <div className="border-t border-hestia-border/60 bg-hestia-bg/60 shadow-[inset_0_8px_10px_-10px_rgba(0,0,0,0.25)]">
       {documentsQuery.isLoading && (
-        <p className="py-2.5 pl-11 text-sm text-hestia-text-muted">Loading…</p>
+        <p className="py-2.5 pl-11 text-sm text-hestia-text-muted">{t.courses.course.loading}</p>
       )}
       {documentsQuery.isError && (
         <p className="py-2.5 pl-11 text-sm text-hestia-danger">
@@ -70,7 +73,7 @@ export default function CourseDocuments({ courseId }: { courseId: string }) {
       )}
       {!documentsQuery.isLoading && !documentsQuery.isError && documents.length === 0 && (
         <p className="py-2.5 pl-11 text-sm text-hestia-text-muted">
-          No documents uploaded for this course.
+          {t.courses.documents.none}
         </p>
       )}
       {documents.length > 0 && (
@@ -125,6 +128,7 @@ function DocumentRow({
   onCancel: () => void;
   onSave: (displayName: string | null) => void;
 }) {
+  const { t } = useI18n();
   const shown = document.displayName ?? document.filename ?? "";
   const [draft, setDraft] = useState(shown);
   useEffect(() => {
@@ -133,7 +137,7 @@ function DocumentRow({
   }, [editing]);
 
   const uploaded = document.uploadedAt
-    ? new Date(document.uploadedAt).toLocaleDateString(undefined, {
+    ? new Date(document.uploadedAt).toLocaleDateString(getLocale(), {
         year: "numeric",
         month: "short",
         day: "numeric",
@@ -169,17 +173,17 @@ function DocumentRow({
                 onClick={() => onSave(null)}
                 className="text-xs text-hestia-text-muted underline transition hover:text-hestia-text disabled:opacity-50"
               >
-                Reset to filename
+                {t.courses.documents.resetToFilename}
               </button>
             ) : (
               <span />
             )}
             <div className="flex gap-2">
               <Button variant="neutral" onClick={onCancel} disabled={busy}>
-                Cancel
+                {t.common.cancel}
               </Button>
               <Button type="submit" disabled={!canSave}>
-                {busy ? "Saving…" : "Save"}
+                {busy ? t.courses.course.saving : t.common.save}
               </Button>
             </div>
           </div>
@@ -220,14 +224,14 @@ function DocumentRow({
           </span>
           <span
             className="whitespace-nowrap text-right text-sm text-hestia-text-muted"
-            title={uploaded ? `Uploaded ${uploaded}` : undefined}
+            title={uploaded ? t.courses.documents.uploaded(uploaded) : undefined}
           >
             {uploaded}
           </span>
           <span className="flex justify-end opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
             <span className="flex rounded-md border border-hestia-border bg-hestia-surface p-0.5 shadow-sm">
               <RowAction
-                label={`Rename ${shown}`}
+                label={t.courses.documents.rename(shown)}
                 onClick={onEdit}
                 className="hover:bg-hestia-primary-muted hover:text-hestia-text"
               >

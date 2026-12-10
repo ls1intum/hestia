@@ -1,5 +1,6 @@
 import type { ExtractionStatus } from "../../api/client.ts";
 import { EXTRACTION_PHASES } from "../../lib/extraction.ts";
+import { useI18n } from "../../hooks/use-language.tsx";
 import { PhaseTick } from "./PhaseTick.tsx";
 
 /** The run in flight: a progress bar and the pipeline's phases, the current one counting sessions. */
@@ -10,6 +11,7 @@ export function RunProgress({
   status?: ExtractionStatus;
   statusUnavailable: boolean;
 }) {
+  const { t } = useI18n();
   const total = status?.total ?? 0;
   const completed = status?.completed ?? 0;
   const percent = status?.percent ?? 0;
@@ -67,7 +69,7 @@ export function RunProgress({
       </ol>
       {statusUnavailable && (
         <p className="text-sm text-hestia-danger">
-          Cannot reach the server for the progress. Still trying…
+          {t.extraction.progress.statusUnavailable}
         </p>
       )}
     </div>

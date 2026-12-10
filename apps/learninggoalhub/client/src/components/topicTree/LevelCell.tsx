@@ -1,6 +1,7 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import AnchoredPopover from "../AnchoredPopover.tsx";
-import { titleCase } from "../../lib/goals.ts";
+import { levelLabel, titleCase } from "../../lib/goals.ts";
+import { useI18n } from "../../hooks/use-language.tsx";
 import { toEnum, LEVEL_SCALES, type LevelScale } from "./model.ts";
 import { LevelPips } from "./Chips.tsx";
 
@@ -26,14 +27,16 @@ export function LevelCell({
   /** Receives the API enum value of the chosen step. */
   onSelect: (value: string) => void;
 }) {
+  const { t } = useI18n();
   const meta = LEVEL_SCALES[scale];
-  const term = value ? titleCase(value) : null;
+  // The ladder is keyed by title-cased English terms; the name shown follows the UI language.
   const ladder = Object.keys(meta.desc);
-  const index = term == null ? -1 : ladder.indexOf(term);
+  const index = value ? ladder.indexOf(titleCase(value)) : -1;
+  const term = value ? levelLabel(scale, value) : null;
   const reading = term && (
     <span
       className="flex min-w-0 items-center gap-1"
-      aria-label={`${meta.label} level ${index + 1} of ${ladder.length}: ${term}`}
+      aria-label={t.tree.level.reading(meta.label, index + 1, ladder.length, term)}
     >
       <LevelPips index={index} steps={ladder.length} />
       <span className="truncate" aria-hidden="true">{term}</span>
@@ -51,7 +54,7 @@ export function LevelCell({
       <button
         type="button"
         aria-expanded={open}
-        title={term ? `${meta.label}: ${term}` : `Set the ${meta.label} level`}
+        title={term ? `${meta.label}: ${term}` : t.tree.level.setTitle(meta.label)}
         onClick={(e) => {
           e.stopPropagation();
           onToggle();
@@ -63,7 +66,7 @@ export function LevelCell({
             : "border border-dashed border-hestia-border text-hestia-text-muted hover:border-hestia-primary hover:text-hestia-primary"
         }`}
       >
-        {reading || "Set"}
+        {reading || t.tree.level.set}
       </button>
       {open && (
         <AnchoredPopover
@@ -93,7 +96,7 @@ export function LevelCell({
                   <LevelPips index={i} steps={ladder.length} />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium text-hestia-text">{step}</span>
+                  <span className="block text-sm font-medium text-hestia-text">{levelLabel(scale, toEnum(step))}</span>
                   <span className="block text-xs leading-snug text-hestia-text-muted">
                     {meta.desc[step as keyof typeof meta.desc]}
                   </span>

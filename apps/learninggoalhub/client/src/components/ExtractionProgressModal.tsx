@@ -6,6 +6,7 @@ import iconDark from "../assets/logos/icon-dark.svg";
 import Button from "./Button.tsx";
 import TopicSearchDialog from "./TopicSearchDialog.tsx";
 import { useFocusTrap } from "../lib/useFocusTrap.ts";
+import { useI18n } from "../hooks/use-language.tsx";
 import { RunFailure } from "./extractionProgress/RunFailure.tsx";
 import { RunProgress } from "./extractionProgress/RunProgress.tsx";
 import { SkillReview } from "./extractionProgress/SkillReview.tsx";
@@ -42,6 +43,7 @@ export default function ExtractionProgressModal({
   reviewOnly = false,
   onClose,
 }: Props) {
+  const { t } = useI18n();
   const { resolved } = useTheme();
   const flame = resolved === "dark" ? iconDark : iconLight;
   // The topics folded open in the review, which start folded shut so the review opens on the
@@ -81,18 +83,18 @@ export default function ExtractionProgressModal({
   const running = !done && !failed;
 
   const title = done
-    ? "Review your skills"
+    ? t.extraction.modal.reviewTitle
     : failed
-      ? "Analysis failed"
-      : "Analyzing course materials";
+      ? t.extraction.modal.failedTitle
+      : t.extraction.modal.runningTitle;
   const subtitle = done
-    ? "Accept, rename or dismiss each skill we extracted, grouped by topic."
+    ? t.extraction.modal.reviewSubtitle
     : failed
       ? null
-      : "This runs once per upload. You can review and adjust everything afterwards.";
+      : t.extraction.modal.runningSubtitle;
 
   const closeButton = (
-    <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close">
+    <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label={t.common.close}>
       <svg
         viewBox="0 0 20 20"
         fill="none"

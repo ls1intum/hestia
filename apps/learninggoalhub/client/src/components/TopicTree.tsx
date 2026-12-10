@@ -10,6 +10,7 @@ import type { LearningGoal } from "../api/client.ts";
 import TopicSearchDialog from "./TopicSearchDialog.tsx";
 import Button from "./Button.tsx";
 import FilterPopover from "./FilterPopover.tsx";
+import { useI18n } from "../hooks/use-language.tsx";
 import TopicMap from "./TopicMap.tsx";
 import { isLooseGroupId, looseGroupId, looseGroupTopicId } from "./topicMap/layout.ts";
 import {
@@ -85,6 +86,7 @@ export default function TopicTree({
   ) => void;
   onDelete: (goal: LearningGoal) => void;
 }) {
+  const { t, language } = useI18n();
   const create = useGoalCreation(courseId);
   // The typed topic being looked up in the slides; the creation field stays open behind the dialog.
   const [finding, setFinding] = useState<string | null>(null);
@@ -95,7 +97,9 @@ export default function TopicTree({
     [effectiveGoals],
   );
   const rows = useMemo(() => flattenForest(forest), [forest]);
-  const flags = useMemo(() => levelFlags(forest), [forest]);
+  // The flags are sentences in the UI language, so they are built again when it changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const flags = useMemo(() => levelFlags(forest), [forest, language]);
   const topicCoverage = useMemo(
     () => new Map(forest.map((node) => [node.goal.id, coverageCounts(node)])),
     [forest],
@@ -385,8 +389,8 @@ export default function TopicTree({
     return (
       <p className="mx-auto w-full max-w-5xl rounded-xl border border-dashed border-hestia-border p-8 text-center text-sm text-hestia-text-muted">
         {exercisesOnly
-          ? "No Topic tree was created: this course has only exercises. Topics are named from lecture material, and none was uploaded."
-          : "No Topic tree was created during extraction for this course."}
+          ? t.tree.topicTree.noTreeExercisesOnly
+          : t.tree.topicTree.noTree}
       </p>
     );
   }
@@ -570,8 +574,8 @@ export default function TopicTree({
           depth === 0
             ? {
                 tier: 1 as const,
-                label: "Add topic",
-                placeholder: "Describe a topic…",
+                label: t.tree.topicTree.addTopic,
+                placeholder: t.tree.topicTree.describeTopic,
                 color: "var(--hestia-primary)",
               }
             : layout === "table" && parentRole != null
@@ -678,7 +682,7 @@ export default function TopicTree({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search goals…"
+            placeholder={t.tree.topicTree.searchPlaceholder}
             className="h-9 w-full rounded-md border border-hestia-border bg-hestia-surface pl-9 pr-3 text-sm text-hestia-text transition placeholder:text-hestia-text-muted focus:border-hestia-primary focus:shadow-[0_0_0_3px_var(--hestia-primary-muted)] focus:outline-none"
           />
         </label>
@@ -696,7 +700,7 @@ export default function TopicTree({
             }}
           >
             <FoldIcon collapse={allOpen} />
-            {allOpen ? "Collapse all" : "Expand all"}
+            {allOpen ? t.tree.topicTree.collapseAll : t.tree.topicTree.expandAll}
           </Button>
         )}
         <DisplayMenu
@@ -753,7 +757,7 @@ export default function TopicTree({
           <div
             // A treegrid, not a table: rows fold and take the focus.
             role="treegrid"
-            aria-label="Topic tree"
+            aria-label={t.tree.topicTree.label}
             style={{ minWidth: columns.tableMinWidth }}
           >
             <div
@@ -836,7 +840,7 @@ export default function TopicTree({
                     aria-colspan={columns.visibleColumns.length}
                     className="p-8 text-center text-sm text-hestia-text-muted"
                   >
-                    No goals match the current filters.
+                    {t.tree.topicTree.noMatches}
                   </div>
                 </div>
               )}

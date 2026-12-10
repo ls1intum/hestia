@@ -20,15 +20,15 @@ async function startCreating(page: import("@playwright/test").Page, name: string
 test("the first upload asks once to confirm that it holds no personal data", async ({ page }) => {
   const first = uniqueName("First");
   await startCreating(page, first);
-  const notice = page.getByRole("dialog", { name: "Keine personenbezogenen Daten hochladen" });
+  const notice = page.getByRole("dialog", { name: "Do not upload personal data" });
   await expect(notice).toBeVisible();
   // Cancelling creates nothing; the dialog stays open with its staged files.
-  await notice.getByRole("button", { name: "Abbrechen" }).click();
+  await notice.getByRole("button", { name: "Cancel" }).click();
   await expect(notice).toBeHidden();
 
   await page.getByRole("dialog", { name: "Create course" }).getByRole("button", { name: /Create course/ }).click();
   await expect(notice).toBeVisible();
-  const confirm = notice.getByRole("button", { name: "Bestätigen und hochladen" });
+  const confirm = notice.getByRole("button", { name: "Confirm and upload" });
   await expect(confirm).toBeDisabled();
   await notice.getByRole("checkbox").check();
   await confirm.click();

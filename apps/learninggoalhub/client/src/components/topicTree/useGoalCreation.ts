@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client.ts";
 import { createTopic } from "../../lib/createTopic.ts";
+import { getT } from "../../i18n/index.ts";
 import type { MapCreation } from "../topicMap/layout.ts";
 import type { CreationState, CreationTier } from "./model.ts";
 
@@ -29,8 +30,8 @@ export function useGoalCreation(courseId: string) {
       if (!result.data) {
         throw new Error(
           result.response.status === 409
-            ? "Knowledge nodes cannot have children."
-            : "Could not add the goal.",
+            ? getT().tree.creation.knowledgeNoChildren
+            : getT().tree.creation.addFailed,
         );
       }
       return result.data;

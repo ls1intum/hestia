@@ -7,6 +7,8 @@ import { RowAction } from "./GoalInlineEditing.tsx";
 import { useFocusTrap } from "../lib/useFocusTrap.ts";
 import { requestError } from "../lib/requestError.ts";
 import { ensureUploadConfirmed } from "../lib/privacy.ts";
+import { getT } from "../i18n/index.ts";
+import { useI18n } from "../hooks/use-language.tsx";
 
 // The server accepts PDFs only: the source viewer, quote highlights and bookmark sessions all
 // read the PDF itself. Kept in sync with the hint shown in the drop zone.
@@ -19,13 +21,6 @@ const ACCEPT_LABEL = "PDF";
  * use fixed milestones so the bar always moves forward instead of reaching 100% and restarting.
  */
 type Step = "creating" | "uploading" | "processing" | "starting";
-
-const STEP_LABEL: Record<Step, string> = {
-  creating: "Creating course…",
-  uploading: "Uploading materials…",
-  processing: "Processing materials…",
-  starting: "Starting analysis…",
-};
 
 /**
  * Create a course, stage + upload its materials, then start extraction before returning to the
@@ -40,6 +35,8 @@ export default function CreateCourseDialog({
   onBackgroundError: (message: string) => void;
 }) {
   const queryClient = useQueryClient();
+  const { t } = useI18n();
+  const td = t.courses.createDialog;
 
   const [name, setName] = useState("");
   // Lectures and exercises are staged apart: the kind is the instructor's choice, never guessed.
@@ -108,7 +105,7 @@ export default function CreateCourseDialog({
             figuresEnabled,
           },
         });
-        if (error || !data?.id) throw requestError("Could not create the course.", { error, response });
+        if (error || !data?.id) throw requestError(td.createFailed, { error, response });
         courseId = data.id;
         setCreatedCourseId(courseId);
         // The row shows up straight away, so closing the dialog mid-upload still leaves the course
@@ -130,7 +127,7 @@ export default function CreateCourseDialog({
       queryClient.invalidateQueries({ queryKey: ["extraction-current"] });
       if (!closed.current) onClose();
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Could not create the course.";
+      const message = e instanceof Error ? e.message : td.createFailed;
       if (closed.current) {
         onBackgroundError(message);
       } else {
@@ -175,7 +172,7 @@ export default function CreateCourseDialog({
       className="fixed inset-0 z-50 focus:outline-none"
       role="dialog"
       aria-modal="true"
-      aria-label="Create course"
+      aria-label={td.title}
     >
       {/* An opaque scrim rather than the goal modal's backdrop-blur: blurring the courses list
           through this layer costs a repaint of the whole table on every frame, which measured out
@@ -198,16 +195,16 @@ export default function CreateCourseDialog({
           {/* The header spans both columns, so the close button never rides on one of them. */}
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 flex-col gap-1">
-              <h2 className="text-2xl">Create course</h2>
+              <h2 className="text-2xl">{td.title}</h2>
               <p className="text-sm text-hestia-text-muted">
-                Upload your materials and we'll extract learning goals automatically.
+                {td.intro}
               </p>
             </div>
             <Button
               variant="ghost"
               size="icon-sm"
               onClick={onClose}
-              aria-label="Close"
+              aria-label={t.common.close}
             >
               <svg
                 viewBox="0 0 20 20"
@@ -233,12 +230,12 @@ export default function CreateCourseDialog({
                   htmlFor="course-name"
                   className="text-xs font-semibold text-hestia-text-muted"
                 >
-                  Course title
+                  {td.courseTitle}
                 </label>
                 <input
                   id="course-name"
                   className="h-9 w-full rounded-md border border-hestia-border bg-hestia-surface px-3 text-sm text-hestia-text transition focus:border-hestia-primary focus:shadow-[0_0_0_3px_var(--hestia-primary-muted)] focus:outline-none placeholder:text-hestia-text-muted"
-                  placeholder="e.g. Introduction to Data Science"
+                  placeholder={td.titlePlaceholder}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   maxLength={255}
@@ -252,7 +249,7 @@ export default function CreateCourseDialog({
                   htmlFor="output-language"
                   className="text-xs font-semibold text-hestia-text-muted"
                 >
-                  Output language
+                  {td.outputLanguage}
                 </label>
                 <select
                   id="output-language"
@@ -261,19 +258,18 @@ export default function CreateCourseDialog({
                   disabled={createdCourseId != null}
                   className="h-9 w-full rounded-md border border-hestia-border bg-hestia-surface px-3 text-sm text-hestia-text transition focus:border-hestia-primary focus:shadow-[0_0_0_3px_var(--hestia-primary-muted)] focus:outline-none cursor-pointer px-2.5"
                 >
-                  <option value="">Same as the materials</option>
+                  <option value="">{td.sameAsMaterials}</option>
                   <option value="de">Deutsch</option>
                   <option value="en">English</option>
                 </select>
                 <span className="text-xs text-hestia-text-muted">
-                  Learning goals are written in the language of your uploaded materials unless you
-                  pick one here.
+                  {td.outputLanguageHint}
                 </span>
               </div>
 
               <div className="flex flex-col gap-2 p-4">
                 <span className="text-xs font-semibold text-hestia-text-muted">
-                  Slide images
+                  {td.slideImages}
                 </span>
                 <label className="flex cursor-pointer items-start gap-2 text-sm">
                   <input
@@ -285,10 +281,10 @@ export default function CreateCourseDialog({
                   />
                   <span className="flex flex-col gap-0.5">
                     <span className="font-medium text-hestia-text">
-                      Analyse slide images and diagrams
+                      {td.analyseImages}
                     </span>
                     <span className="text-xs text-hestia-text-muted">
-                      This makes extraction noticeably slower.
+                      {td.slower}
                     </span>
                   </span>
                 </label>
@@ -299,13 +295,13 @@ export default function CreateCourseDialog({
                 {step && (
                   <div>
                     <div className="flex items-center justify-between gap-3 text-sm text-hestia-text-muted">
-                      <span aria-live="polite">{STEP_LABEL[step]}</span>
+                      <span aria-live="polite">{td.steps[step]}</span>
                       <span className="tabular-nums">{progressPercent}%</span>
                     </div>
                     <div
                       className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-hestia-primary-muted"
                       role="progressbar"
-                      aria-label={STEP_LABEL[step]}
+                      aria-label={td.steps[step]}
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={progressPercent}
@@ -319,26 +315,25 @@ export default function CreateCourseDialog({
                 )}
                 {noLecture && staged.EXERCISE.length > 0 && (
                   <p className="text-sm text-hestia-text-muted">
-                    Exercises are placed onto the topics named from the lectures. Add at least one
-                    lecture.
+                    {td.exercisesNeedLecture}
                   </p>
                 )}
                 {noLecture && staged.EXERCISE.length === 0 && trimmed && (
                   <p className="text-sm text-hestia-text-muted">
-                    Add at least one lecture PDF. The Topic tree is built from the lectures.
+                    {td.needLecture}
                   </p>
                 )}
                 {error && <p className="text-sm text-hestia-danger">{error}</p>}
                 <div className="flex items-center justify-between gap-3">
                   <Button variant="neutral" className="h-9" onClick={onClose}>
-                    {busy ? "Close" : "Cancel"}
+                    {busy ? t.common.close : t.common.cancel}
                   </Button>
                   <Button
                     type="submit"
                     className="h-9"
                     disabled={!trimmed || busy || noLecture}
                   >
-                    {busy ? "Creating…" : "Create course →"}
+                    {busy ? td.creating : td.submit}
                   </Button>
                 </div>
               </div>
@@ -351,16 +346,16 @@ export default function CreateCourseDialog({
             <div className="w-full min-w-0 lg:relative lg:flex-1">
               <div className="flex w-full min-w-0 flex-col gap-4 lg:absolute lg:inset-0 lg:min-h-0">
                 <MaterialsBox
-                  title="Lectures"
-                  hint="Slides, scripts and notes. Topics are named from these."
+                  title={td.lectures}
+                  hint={td.lecturesHint}
                   files={staged.LECTURE}
                   expand={staged.LECTURE.length > 0 || staged.EXERCISE.length === 0}
                   onAdd={(incoming) => addFiles("LECTURE", incoming)}
                   onRemove={(index) => removeFile("LECTURE", index)}
                 />
                 <MaterialsBox
-                  title="Exercises"
-                  hint="Exercise sheets, tutorials and assignments."
+                  title={td.exercises}
+                  hint={td.exercisesHint}
                   files={staged.EXERCISE}
                   expand={staged.EXERCISE.length > 0 || staged.LECTURE.length === 0}
                   onAdd={(incoming) => addFiles("EXERCISE", incoming)}
@@ -397,6 +392,7 @@ function MaterialsBox({
   onAdd: (incoming: FileList | null) => void;
   onRemove: (index: number) => void;
 }) {
+  const td = useI18n().t.courses.createDialog;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
   const [isDragging, setIsDragging] = useState(false);
@@ -414,7 +410,7 @@ function MaterialsBox({
         </span>
         {files.length > 0 && (
           <span className="shrink-0 text-xs tabular-nums text-hestia-text-muted">
-            {files.length} file{files.length === 1 ? "" : "s"} · {formatSize(totalBytes)}
+            {td.fileCount(files.length)} · {formatSize(totalBytes)}
           </span>
         )}
       </div>
@@ -425,7 +421,7 @@ function MaterialsBox({
         htmlFor={inputId}
         role="button"
         tabIndex={0}
-        aria-label={`Add ${title.toLowerCase()}`}
+        aria-label={td.add(title)}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
@@ -466,13 +462,13 @@ function MaterialsBox({
           <path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
         </svg>
         <span className={`text-sm font-medium text-hestia-text ${files.length > 0 ? "" : "mt-2"}`}>
-          Drag &amp; drop or <span className="text-hestia-primary">browse files</span>
+          {td.dropOr}<span className="text-hestia-primary">{td.browse}</span>
         </span>
         {files.length === 0 && (
           <>
             <span className="text-xs text-hestia-text-muted">{hint}</span>
             <span className="mt-1 text-xs text-hestia-text-muted">
-              Supported: {ACCEPT_LABEL} · Max 100 MB per file
+              {td.supported(ACCEPT_LABEL)}
             </span>
           </>
         )}
@@ -523,7 +519,7 @@ function MaterialsBox({
                 {formatSize(file.size)}
               </span>
               <RowAction
-                label={`Remove ${file.name}`}
+                label={td.remove(file.name)}
                 onClick={() => onRemove(index)}
                 className="shrink-0 hover:bg-hestia-danger hover:text-hestia-on-danger"
               >
@@ -545,7 +541,7 @@ async function notYetUploaded(
   const { data, error } = await api.GET("/api/courses/{courseId}/documents", {
     params: { path: { courseId } },
   });
-  if (error || !data) throw new Error("Course created, but its materials could not be checked.");
+  if (error || !data) throw new Error(getT().courses.createDialog.checkFailed);
   // By kind and name: a stored lecture must not hide an exercise sheet with the same filename.
   const stored = new Set(data.map((document) => `${document.kind}/${document.filename}`));
   return {
@@ -559,11 +555,8 @@ async function startExtraction(courseId: string): Promise<void> {
     params: { path: { courseId }, query: {} },
   });
   if (result.error || !result.data) {
-    throw new Error(
-      result.response.status === 409
-        ? "Course created, but another extraction is already running. Start it from the course once that one finishes."
-        : "Course created, but extraction could not be started.",
-    );
+    const td = getT().courses.createDialog;
+    throw new Error(result.response.status === 409 ? td.startConflict : td.startFailed);
   }
 }
 
@@ -636,9 +629,9 @@ function uploadBatch(
       else reject(uploadError(request));
     };
     request.onerror = () =>
-      reject(new Error("Course created, but the upload failed. Please check your connection."));
+      reject(new Error(getT().courses.createDialog.uploadNetwork));
     request.ontimeout = () =>
-      reject(new Error("Course created, but the upload timed out. Please try again."));
+      reject(new Error(getT().courses.createDialog.uploadTimeout));
     request.send(formData);
   });
 }
@@ -648,7 +641,8 @@ function uploadBatch(
  * change before retrying; a 5xx or an unreadable body falls back to the status code.
  */
 function uploadError(request: XMLHttpRequest): Error {
-  const fallback = `Course created, but the upload failed (HTTP ${request.status}).`;
+  const td = getT().courses.createDialog;
+  const fallback = td.uploadStatus(request.status);
   if (request.status < 400 || request.status >= 500) return new Error(fallback);
   let message: unknown;
   try {
@@ -657,7 +651,7 @@ function uploadError(request: XMLHttpRequest): Error {
     return new Error(fallback);
   }
   if (typeof message !== "string" || message.trim() === "") return new Error(fallback);
-  return new Error(`Course created, but the upload failed: ${message.trim()}`);
+  return new Error(td.uploadReason(message.trim()));
 }
 
 function formatSize(bytes: number): string {

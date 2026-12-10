@@ -21,6 +21,14 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${clientPort}/learninggoalhub/`,
     trace: "retain-on-failure",
+    // The suite reads the English UI; German is the default, so every page starts with English
+    // chosen (language.e2e.ts checks the default and the switch with a fresh browser state).
+    storageState: {
+      cookies: [],
+      origins: [
+        { origin: `http://localhost:${clientPort}`, localStorage: [{ name: "hestia-language", value: "en" }] },
+      ],
+    },
   },
   projects: [
     // The dev user confirms the upload notice once, so the other tests are not interrupted by it.

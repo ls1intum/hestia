@@ -9,6 +9,7 @@ import TreeCreationField from "../TreeCreationField.tsx";
 import { TopicHeader, SkillRow } from "./ReviewRows.tsx";
 import { reviewItemsOf } from "./review.ts";
 import { requestError } from "../../lib/requestError.ts";
+import { useI18n } from "../../hooks/use-language.tsx";
 
 /**
  * The skill review after a run: every topic with its skills to accept, rename or dismiss, a field to
@@ -34,6 +35,8 @@ export function SkillReview({
   onFindTopic: (text: string) => void;
   onDone: () => void;
 }) {
+  const { t } = useI18n();
+  const tr = t.extraction.review;
   const queryClient = useQueryClient();
   // The topic or skill whose dismissal waits for a second click.
   const [confirmingGoal, setConfirmingGoal] = useState<string | null>(null);
@@ -69,7 +72,7 @@ export function SkillReview({
           body: { status: vars.approved ? "APPROVED" : "PENDING" },
         },
     );
-      if (updateError) throw requestError("Could not update the skill.", { error: updateError, response });
+      if (updateError) throw requestError(tr.updateFailed, { error: updateError, response });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["goals", courseId] }),
   });
@@ -86,7 +89,7 @@ export function SkillReview({
           body: vars.accept ? { text: vars.text, status: "APPROVED" } : { text: vars.text },
         },
     );
-      if (updateError) throw requestError("Could not rename it.", { error: updateError, response });
+      if (updateError) throw requestError(tr.renameFailed, { error: updateError, response });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["goals", courseId] }),
   });
@@ -104,7 +107,7 @@ export function SkillReview({
         ),
     );
       if (results.some((result) => result.error)) {
-        throw new Error("Could not accept every skill of this topic.");
+        throw new Error(tr.acceptAllFailed);
     }
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["goals", courseId] }),
@@ -116,7 +119,7 @@ export function SkillReview({
         "/api/courses/{courseId}/learning-goals/{goalId}",
         { params: { path: { courseId: courseId as string, goalId } } },
     );
-      if (deleteError) throw requestError("Could not remove it.", { error: deleteError, response });
+      if (deleteError) throw requestError(tr.removeFailed, { error: deleteError, response });
     },
     onSuccess: async () => {
       setConfirmingGoal(null);
@@ -171,17 +174,9 @@ export function SkillReview({
               <path d="M10 8.5v3.5M10 14.2v.01" />
             </svg>
             <span>
-            {failedSessions === 1
-              ? "One session could not be analysed and contributed no skills. "
-              : failedSessions > 1
-                ? `${failedSessions} sessions could not be analysed and contributed no skills. `
-                : null}
-            {droppedOutcomes === 1
-              ? "One extracted skill or knowledge item failed validation and was left out. "
-              : droppedOutcomes > 1
-                ? `${droppedOutcomes} extracted skills or knowledge items failed validation and were left out. `
-                : null}
-            You can add anything that is missing afterwards in the table.
+            {failedSessions > 0 ? tr.sessionsFailed(failedSessions) : null}
+            {droppedOutcomes > 0 ? tr.droppedOutcomes(droppedOutcomes) : null}
+            {tr.addMissingLater}
             </span>
           </p>
         )}
@@ -190,11 +185,11 @@ export function SkillReview({
         <div className="flex flex-col overflow-hidden rounded-xl border border-hestia-border bg-hestia-surface shadow-sm">
           <div className="flex items-center justify-between gap-3 border-b border-hestia-border bg-[color-mix(in_srgb,var(--hestia-text)_4%,var(--hestia-surface))] px-4 py-2">
             <span className="text-xs font-semibold text-hestia-text-muted">
-              Skills by topic
+              {tr.skillsByTopic}
             </span>
             {skills.length > 0 && (
               <span className="tabular-nums text-xs text-hestia-text-muted">
-                {accepted} of {skills.length} accepted
+                {tr.acceptedCount(accepted, skills.length)}
               </span>
             )}
           </div>
@@ -203,7 +198,7 @@ export function SkillReview({
           <div className="max-h-[calc(100vh-22rem)] min-h-40 overflow-y-auto">
             {goalsQuery.isLoading && (
               <p className="px-4 py-6 text-center text-sm text-hestia-text-muted">
-                Loading skills…
+                {tr.loading}
               </p>
             )}
             {goalsQuery.isError && (
@@ -213,7 +208,7 @@ export function SkillReview({
             )}
             {!goalsQuery.isLoading && !goalsQuery.isError && topics.length === 0 && (
               <p className="px-4 py-6 text-center text-sm text-hestia-text-muted">
-                No skills were extracted for this course.
+                {tr.empty}
               </p>
             )}
             {topics.length > 0 && (
@@ -338,13 +333,12 @@ export function SkillReview({
             <div className="border-t border-hestia-border px-4 py-3">
               {/* Always open, so the three ways in are visible without clicking first. */}
               <p className="mb-2 text-sm text-hestia-text-muted">
-                <span className="font-semibold text-hestia-text">Missing a topic?</span>{" "}
-                Name it, then add it as is, generate its skills with AI, or find it in the
-                slides.
+                <span className="font-semibold text-hestia-text">{tr.missingTopic}</span>{" "}
+                {tr.missingTopicHint}
               </p>
               <TreeCreationField
                 value={newTopic}
-                placeholder="Name a topic that is missing…"
+                placeholder={tr.missingTopicPlaceholder}
                 autoFocus={false}
                 error={
                   createTopicMutation.isError
@@ -389,7 +383,7 @@ export function SkillReview({
           )}
           <div className="flex flex-wrap items-center justify-end gap-3">
             <Button className="h-9" onClick={onDone}>
-              Done
+              {tr.done}
             </Button>
           </div>
           </div>

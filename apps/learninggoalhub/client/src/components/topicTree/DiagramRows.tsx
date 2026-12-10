@@ -18,6 +18,7 @@ import {
 } from "./model.ts";
 import { TierDot, KindChip, SourceChip } from "./Chips.tsx";
 import { LevelCell } from "./LevelCell.tsx";
+import { useI18n } from "../../hooks/use-language.tsx";
 
 /**
  * The row that gathers a topic's goals in no skill. It is no goal: it has no number, levels or
@@ -44,6 +45,7 @@ export function LooseGroupRow({
   columns: AttributeKey[];
   onToggle: (id: string) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div
       role="row"
@@ -76,7 +78,7 @@ export function LooseGroupRow({
           />
           <button
             type="button"
-            aria-label={open ? "Collapse" : "Expand"}
+            aria-label={open ? t.tree.row.collapse : t.tree.row.expand}
             aria-expanded={open}
             onClick={(e) => {
               e.stopPropagation();
@@ -97,7 +99,7 @@ export function LooseGroupRow({
             </svg>
           </button>
           <span className="min-w-0 pt-px text-sm leading-relaxed text-hestia-text-muted">
-            <span className="italic">Additional sub-skills</span>
+            <span className="italic">{t.tree.row.additionalSubSkills}</span>
             {!open && <ChildPreview role="skill" items={items} fullWording={false} />}
           </span>
         </div>
@@ -123,6 +125,7 @@ export function ChildPreview({
   items: Row[];
   fullWording: boolean;
 }) {
+  const { t } = useI18n();
   if (role !== "topic") {
     const counts = new Map<TreeRole, number>();
     for (const item of items) counts.set(item.role, (counts.get(item.role) ?? 0) + 1);
@@ -147,7 +150,7 @@ export function ChildPreview({
           <span className="truncate">{displayedGoalLabel(child.goal, fullWording)}</span>
         </span>
       ))}
-      {rest > 0 && <span className="pl-3 text-hestia-text-muted/80">+{rest} more</span>}
+      {rest > 0 && <span className="pl-3 text-hestia-text-muted/80">{t.tree.row.more(rest)}</span>}
     </span>
   );
 }

@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import Button from "./Button.tsx";
+import { useI18n } from "../hooks/use-language.tsx";
 
 function Spinner() {
   return (
@@ -50,6 +51,7 @@ export default function TreeCreationField({
   /** Focuses the field on mount; off for a field that is always on screen. */
   autoFocus?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <form
       onSubmit={(event) => {
@@ -93,35 +95,35 @@ export default function TreeCreationField({
               onClick={onCancel}
               disabled={pending}
             >
-              Cancel
+              {t.common.cancel}
             </Button>
           )}
           {onFind && (
             <Button
               variant="neutral"
               size="sm"
-              title="Read the pages that teach it and create it with the sub-skills found there"
+              title={t.tree.creation.findTitle}
               onClick={onFind}
               disabled={value.trim() === "" || pending}
             >
-              Find in the slides
+              {t.tree.creation.find}
             </Button>
           )}
           {onGenerate && (
             <Button
               variant="neutral"
               size="sm"
-              title="Also write skills, sub-skills and knowledge beneath it with AI, without a source"
+              title={t.tree.creation.generateTitle}
               onClick={onGenerate}
               disabled={value.trim() === "" || pending}
             >
               {pending && generating ? (
                 <span className="flex items-center gap-1.5">
                   <Spinner />
-                  Generating…
+                  {t.tree.creation.generating}
                 </span>
               ) : (
-                "Generate with AI"
+                t.tree.creation.generate
               )}
             </Button>
           )}
@@ -133,10 +135,10 @@ export default function TreeCreationField({
             {pending && !generating ? (
               <span className="flex items-center gap-1.5">
                 <Spinner />
-                Adding…
+                {t.tree.creation.adding}
               </span>
             ) : (
-              "Add"
+              t.tree.creation.add
             )}
           </Button>
         </div>
