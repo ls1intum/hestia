@@ -41,6 +41,7 @@ import org.springframework.http.HttpStatus;
 class AiGradingServiceTest {
 
     private static final UUID EXAM = UUID.randomUUID();
+    private static final UUID RUN = UUID.randomUUID();
 
     private final TaskBlockRepository tasks = mock(TaskBlockRepository.class);
     private final AIAnswerRepository answers = mock(AIAnswerRepository.class);
@@ -52,7 +53,7 @@ class AiGradingServiceTest {
     private final GradeService gradeService =
         new GradeService(grades, answers, tasks, access, mock(CurrentUser.class), exams);
     private final AiGradingService service = new AiGradingService(
-        tasks, answers, grades, gradeService, gateway, jobs, access, mock(SseHub.class), Runnable::run);
+        tasks, answers, grades, gradeService, gateway, jobs, access, mock(SseHub.class), Runnable::run, exams);
 
     private TaskBlock task;
     private AIAnswer answer;
@@ -82,13 +83,15 @@ class AiGradingServiceTest {
         when(grades.findByExamId(EXAM)).thenReturn(List.of());
         when(grades.findByAnswerId(answer.getId())).thenReturn(Optional.empty());
         when(access.requireExaminationForWrite(EXAM)).thenReturn(exam);
+        when(exams.acquireAiGrading(eq(EXAM), any(), any(), any())).thenReturn(1);
+        when(exams.aiGradingStillCurrent(eq(EXAM), any())).thenReturn(true);
     }
 
     @Test
     void clampsTheScoreToTheTaskPointsAndRecordsRationaleAndJudge() {
         judgeSays(7.5, "Covers the purpose.");
 
-        service.run(EXAM, AiGradingService.judge(null), UUID.randomUUID());
+        service.run(EXAM, RUN, AiGradingService.judge(null), UUID.randomUUID());
 
         ArgumentCaptor<Grade> saved = ArgumentCaptor.forClass(Grade.class);
         verify(grades).save(saved.capture());
@@ -112,7 +115,7 @@ class AiGradingServiceTest {
     void theDefaultJudgeIsTumsLogosModel() {
         judgeSays(2, "Partly right.");
 
-        service.run(EXAM, AiGradingService.judge(null), UUID.randomUUID());
+        service.run(EXAM, RUN, AiGradingService.judge(null), UUID.randomUUID());
 
         ArgumentCaptor<LlmRequest> sent = ArgumentCaptor.forClass(LlmRequest.class);
         verify(gateway).chat(sent.capture());
@@ -138,7 +141,7 @@ class AiGradingServiceTest {
 
         // The run does not even ask the judge about it.
         when(grades.findByExamId(EXAM)).thenReturn(List.of(human));
-        service.run(EXAM, AiGradingService.judge(null), UUID.randomUUID());
+        service.run(EXAM, RUN, AiGradingService.judge(null), UUID.randomUUID());
         verify(gateway, never()).chat(any());
     }
 
@@ -151,7 +154,7 @@ class AiGradingServiceTest {
         when(grades.findByAnswerId(answer.getId())).thenReturn(Optional.of(ai));
         judgeSays(3, "Mostly right.");
 
-        service.run(EXAM, AiGradingService.judge(null), UUID.randomUUID());
+        service.run(EXAM, RUN, AiGradingService.judge(null), UUID.randomUUID());
 
         verify(grades).save(ai);
         assertThat(ai.getScore()).isEqualByComparingTo("3");
@@ -162,7 +165,7 @@ class AiGradingServiceTest {
         exam.setStatus("finished");
         judgeSays(4, "Full marks.");
 
-        service.run(EXAM, AiGradingService.judge(null), UUID.randomUUID());
+        service.run(EXAM, RUN, AiGradingService.judge(null), UUID.randomUUID());
 
         verify(grades, never()).save(any());
     }
@@ -210,7 +213,7 @@ class AiGradingServiceTest {
         task.setOptions(List.of(new AnswerOption("a", "Yes", true), new AnswerOption("b", "No", false)));
 
         assertThat(service.start(EXAM, null).tasks()).isZero();
-        service.run(EXAM, AiGradingService.judge(null), UUID.randomUUID());
+        service.run(EXAM, RUN, AiGradingService.judge(null), UUID.randomUUID());
         verify(gateway, never()).chat(any());
     }
 
@@ -220,9 +223,39 @@ class AiGradingServiceTest {
         task.setOptions(List.of(new AnswerOption("a", "Yes", false), new AnswerOption("b", "No", false)));
         judgeSays(4, "Matches the solution.");
 
-        service.run(EXAM, AiGradingService.judge(null), UUID.randomUUID());
+        service.run(EXAM, RUN, AiGradingService.judge(null), UUID.randomUUID());
 
         verify(gateway).chat(any());
+    }
+
+    @Test
+    void aSecondStartWhileARunHoldsTheExamIsRefused() {
+        when(exams.acquireAiGrading(eq(EXAM), any(), any(), any())).thenReturn(0);
+
+        assertThatThrownBy(() -> service.start(EXAM, null))
+            .isInstanceOf(ApiException.class)
+            .extracting(e -> ((ApiException) e).status()).isEqualTo(HttpStatus.CONFLICT);
+        verify(jobs, never()).admit(anyString(), anyString(), any(), any());
+        verify(gateway, never()).chat(any());
+    }
+
+    @Test
+    void aRunStopsCallingTheJudgeOnceItNoLongerHoldsTheExamAndReleasesIt() {
+        when(exams.aiGradingStillCurrent(eq(EXAM), any())).thenReturn(false);
+        judgeSays(4, "Full marks.");
+
+        service.run(EXAM, RUN, AiGradingService.judge(null), UUID.randomUUID());
+
+        verify(gateway, never()).chat(any());
+        verify(exams).releaseAiGrading(EXAM, RUN);
+    }
+
+    @Test
+    void aRefusedAdmissionReleasesTheExam() {
+        when(jobs.admit(anyString(), anyString(), any(), any())).thenThrow(new IllegalStateException("limit"));
+
+        assertThatThrownBy(() -> service.start(EXAM, null)).isInstanceOf(IllegalStateException.class);
+        verify(exams).releaseAiGrading(eq(EXAM), any());
     }
 
     private void judgeSays(Number score, String rationale) {

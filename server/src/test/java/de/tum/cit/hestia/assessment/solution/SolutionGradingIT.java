@@ -162,6 +162,30 @@ class SolutionGradingIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void oneAiGradingRunAtATimeAndAStaleOneIsTakenOver() throws Exception {
+        Examination exam = examination("grading");
+        OffsetDateTime now = OffsetDateTime.now();
+        java.util.UUID first = java.util.UUID.randomUUID();
+        assertThat(exams.acquireAiGrading(exam.getId(), first, now, now.minus(Examination.AI_GRADING_STALE_AFTER)))
+            .isEqualTo(1);
+        mvc.perform(get(API + exam.getId()).with(as("alice")))
+            .andExpect(jsonPath("$.ai_grading").value(true));
+
+        assertThat(exams.acquireAiGrading(exam.getId(), java.util.UUID.randomUUID(), now,
+            now.minus(Examination.AI_GRADING_STALE_AFTER))).isZero();
+        assertThat(exams.aiGradingStillCurrent(exam.getId(), first)).isTrue();
+
+        // Two hours later the first run counts as never finished and is taken over.
+        OffsetDateTime later = now.plusHours(2);
+        java.util.UUID second = java.util.UUID.randomUUID();
+        assertThat(exams.acquireAiGrading(exam.getId(), second, later, later.minus(Examination.AI_GRADING_STALE_AFTER)))
+            .isEqualTo(1);
+        assertThat(exams.aiGradingStillCurrent(exam.getId(), first)).isFalse();
+        assertThat(exams.releaseAiGrading(exam.getId(), first)).isZero();
+        assertThat(exams.releaseAiGrading(exam.getId(), second)).isEqualTo(1);
+    }
+
+    @Test
     void aiGradingNeedsTheGradingStatus() throws Exception {
         Examination exam = examination("draft");
 

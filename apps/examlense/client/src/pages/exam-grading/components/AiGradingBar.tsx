@@ -79,6 +79,7 @@ export const AiGradingBar = ({ exam }: { exam: Examination }) => {
     }, "AI grading could not be started.");
 
   const reading = exam.solution_status === "parsing";
+  const grading = exam.ai_grading === true;
   const status = exam.solution_file_url
     ? SOLUTION_STATUS[exam.solution_status ?? ""] ?? "Model solution uploaded"
     : "No model solution";
@@ -120,9 +121,11 @@ export const AiGradingBar = ({ exam }: { exam: Examination }) => {
           ))}
         </SelectContent>
       </Select>
-      <Button size="sm" className="h-7 text-xs" disabled={busy !== null || !judge} onClick={onGrade}>
-        {busy === "grade" ? <Loader2 size={12} className="mr-1 animate-spin" /> : <Sparkles size={12} className="mr-1" />}
-        Grade with AI
+      <Button size="sm" className="h-7 text-xs" disabled={busy !== null || grading || !judge} onClick={onGrade}>
+        {busy === "grade" || grading
+          ? <Loader2 size={12} className="mr-1 animate-spin" />
+          : <Sparkles size={12} className="mr-1" />}
+        {grading ? "AI grading…" : "Grade with AI"}
       </Button>
     </div>
   );

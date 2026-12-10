@@ -148,6 +148,8 @@ export interface Examination {
   solution_file_url?: string | null;
   solution_status?: "parsing" | "done" | "failed" | null;
   solution_error?: string | null;
+  /** An AI grading run is going on (one at a time per exam). */
+  ai_grading?: boolean;
   created_at: string;
   updated_at: string;
 }

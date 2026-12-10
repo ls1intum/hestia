@@ -12,6 +12,7 @@ import de.tum.cit.hestia.assessment.ai.SolverStrategy;
 import de.tum.cit.hestia.assessment.ai.StrategyModels;
 import de.tum.cit.hestia.assessment.error.ApiException;
 import de.tum.cit.hestia.assessment.examination.Examination;
+import de.tum.cit.hestia.assessment.examination.ExaminationRepository;
 import de.tum.cit.hestia.assessment.shared.Access;
 import de.tum.cit.hestia.assessment.sse.SseHub;
 import de.tum.cit.hestia.assessment.taskblock.AIAnswer;
@@ -21,6 +22,7 @@ import de.tum.cit.hestia.assessment.taskblock.TaskBlock;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
 import de.tum.cit.hestia.core.OrgContext;
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -29,6 +31,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -60,10 +63,12 @@ public class AiGradingService {
     private final Access access;
     private final SseHub sse;
     private final Executor executor;
+    private final ExaminationRepository exams;
 
     public AiGradingService(TaskBlockRepository tasks, AIAnswerRepository answers, GradeRepository grades,
                             GradeService gradeService, LlmGateway gateway, LlmJobs jobs, Access access, SseHub sse,
-                            @Qualifier("solverExecutor") Executor executor) {
+                            @Qualifier("solverExecutor") Executor executor, ExaminationRepository exams) {
+        this.exams = exams;
         this.tasks = tasks;
         this.answers = answers;
         this.grades = grades;
@@ -94,8 +99,18 @@ public class AiGradingService {
         if (gradable == 0) {
             return new Plan(judge.id(), 0);
         }
-        UUID jobId = jobs.admit(MODULE, PURPOSE, exam.getCourseId(), model);
-        dispatch(examId, judge, jobId);
+        UUID runId = UUID.randomUUID();
+        if (!acquire(examId, runId)) {
+            throw new ApiException(HttpStatus.CONFLICT, "AI grading is already running for this exam.");
+        }
+        UUID jobId;
+        try {
+            jobId = jobs.admit(MODULE, PURPOSE, exam.getCourseId(), model);
+        } catch (RuntimeException e) {
+            release(examId, runId);
+            throw e;
+        }
+        dispatch(examId, runId, judge, jobId);
         return new Plan(judge.id(), gradable);
     }
 
@@ -105,8 +120,9 @@ public class AiGradingService {
      */
     public void startAfterSolve(UUID examId, UUID solveJobId) {
         try {
-            if (!gradable(examId).isEmpty()) {
-                dispatch(examId, judge(null), solveJobId);
+            UUID runId = UUID.randomUUID();
+            if (!gradable(examId).isEmpty() && acquire(examId, runId)) {
+                dispatch(examId, runId, judge(null), solveJobId);
             }
         } catch (RuntimeException e) {
             log.warn("ai-grade[{}] could not start after the solve: {}", examId, e.toString());
@@ -117,8 +133,30 @@ public class AiGradingService {
         return SolverStrategies.resolve(id == null || id.isBlank() ? SolverStrategies.DEFAULT_ID : id);
     }
 
-    private void dispatch(UUID examId, SolverStrategy judge, UUID jobId) {
-        CompletableFuture.runAsync(OrgContext.wrap(() -> run(examId, judge, jobId)), executor);
+    /** One grading run per exam at a time; a run that never finished is taken over. */
+    private boolean acquire(UUID examId, UUID runId) {
+        OffsetDateTime now = OffsetDateTime.now();
+        boolean acquired = exams.acquireAiGrading(examId, runId, now, now.minus(Examination.AI_GRADING_STALE_AFTER)) > 0;
+        if (acquired) sse.examUpdated(examId);
+        return acquired;
+    }
+
+    private void release(UUID examId, UUID runId) {
+        try {
+            exams.releaseAiGrading(examId, runId);
+            sse.examUpdated(examId);
+        } catch (RuntimeException e) {
+            log.error("ai-grade[{}] could not release the exam: {}", examId, e.toString());
+        }
+    }
+
+    private void dispatch(UUID examId, UUID runId, SolverStrategy judge, UUID jobId) {
+        try {
+            CompletableFuture.runAsync(OrgContext.wrap(() -> run(examId, runId, judge, jobId)), executor);
+        } catch (RejectedExecutionException e) {
+            log.error("ai-grade[{}] could not be queued: {}", examId, e.toString());
+            release(examId, runId);
+        }
     }
 
     /** A task the judge can grade, with the answer it grades. */
@@ -152,7 +190,15 @@ public class AiGradingService {
             && t.getOptions().stream().anyMatch(AnswerOption::isCorrect);
     }
 
-    void run(UUID examId, SolverStrategy judge, UUID jobId) {
+    void run(UUID examId, UUID runId, SolverStrategy judge, UUID jobId) {
+        try {
+            grade(examId, runId, judge, jobId);
+        } finally {
+            release(examId, runId);
+        }
+    }
+
+    private void grade(UUID examId, UUID runId, SolverStrategy judge, UUID jobId) {
         int graded = 0;
         List<Item> items;
         try {
@@ -163,6 +209,11 @@ public class AiGradingService {
         }
         ModelRef model = StrategyModels.of(judge);
         for (Item item : items) {
+            // A re-solve, a finished exam or a run that took over makes the remaining calls pointless.
+            if (!exams.aiGradingStillCurrent(examId, runId)) {
+                log.info("ai-grade[{}] stopped: the exam is no longer being graded by this run", examId);
+                break;
+            }
             try {
                 LlmResponse res = gateway.chat(LlmRequest.of(MODULE, PURPOSE, JudgePrompts.userPrompt(item.task(), item.answer()))
                     .withModel(model)

@@ -78,6 +78,10 @@ public class Examination extends OrgScoped {
     @Column(name = "solution_started_at", insertable = false, updatable = false)
     private OffsetDateTime solutionStartedAt;
 
+    // The running AI grading (lock of AiGradingService), written only through ExaminationRepository.
+    @Column(name = "ai_grade_started_at", insertable = false, updatable = false)
+    private OffsetDateTime aiGradeStartedAt;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at")
     private OffsetDateTime createdAt;
@@ -126,6 +130,14 @@ public class Examination extends OrgScoped {
     public static final java.time.Duration SOLUTION_READ_STALE_AFTER = java.time.Duration.ofMinutes(30);
     public static final String SOLUTION_READ_INTERRUPTED =
         "Reading the model solution was interrupted. Please read it again.";
+
+    /** An AI grading run this old never finished (a restart) and is taken over by the next start. */
+    public static final java.time.Duration AI_GRADING_STALE_AFTER = java.time.Duration.ofMinutes(60);
+
+    /** An AI grading run holds the exam and has not gone stale. */
+    public boolean aiGradingRunning(OffsetDateTime now) {
+        return aiGradeStartedAt != null && !aiGradeStartedAt.isBefore(now.minus(AI_GRADING_STALE_AFTER));
+    }
 
     /** The read is still {@code parsing} but has been running for longer than a read ever takes. */
     public boolean solutionReadStale(OffsetDateTime now) {

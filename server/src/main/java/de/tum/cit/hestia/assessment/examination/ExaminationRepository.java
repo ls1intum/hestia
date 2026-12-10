@@ -123,6 +123,30 @@ public interface ExaminationRepository extends JpaRepository<Examination, UUID> 
     int finishSolutionParsing(@Param("id") UUID id, @Param("runId") UUID runId,
                               @Param("status") String status, @Param("error") String error);
 
+    /**
+     * Let AI grading run {@code runId} hold the exam while it is being graded; a run that started
+     * before {@code cutoff} never finished and is taken over. 0 when another run holds it.
+     */
+    @Modifying
+    @Transactional
+    @Query(nativeQuery = true, value = "update assessment.exams set ai_grade_run_id = :runId, "
+        + "ai_grade_started_at = :now where id = :id and status = 'grading' "
+        + "and (ai_grade_started_at is null or ai_grade_started_at < :cutoff)")
+    int acquireAiGrading(@Param("id") UUID id, @Param("runId") UUID runId,
+                         @Param("now") OffsetDateTime now, @Param("cutoff") OffsetDateTime cutoff);
+
+    /** Release the exam if AI grading run {@code runId} still holds it. */
+    @Modifying
+    @Transactional
+    @Query(nativeQuery = true, value = "update assessment.exams set ai_grade_run_id = null, "
+        + "ai_grade_started_at = null where id = :id and ai_grade_run_id = :runId")
+    int releaseAiGrading(@Param("id") UUID id, @Param("runId") UUID runId);
+
+    /** Whether run {@code runId} still holds the exam and the exam is still being graded. */
+    @Query(nativeQuery = true, value = "select count(*) > 0 from assessment.exams "
+        + "where id = :id and status = 'grading' and ai_grade_run_id = :runId")
+    boolean aiGradingStillCurrent(@Param("id") UUID id, @Param("runId") UUID runId);
+
     // Only mark failed while still evaluating, so a user cancel (which reverts the
     // exam to `ready`) isn't clobbered back to failed by a late sweep.
     @Modifying
