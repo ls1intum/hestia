@@ -20,7 +20,7 @@ services:
     # negotiation baseline is rejected by Docker Engine 29.x (min API 1.40) with
     # "client version 1.24 is too old", which breaks the Docker (label) provider.
     # Pinned by digest (v3.7.20, 2026-11-24); releases before v3.7.13 have CVE-2026-88007.
-    image: traefik:v3.7.20@sha256:8301d6f60957a422f98918aacf2b01482abde3e74ead3719aabdb7c64045fe28
+    image: traefik:v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
     container_name: hestia-traefik
     command:
       # Routing comes from container labels (Docker provider), but only for
