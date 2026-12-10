@@ -108,8 +108,8 @@ A change takes effect after the next deploy, or at once with `hc up -d hestia-se
 ### How a deploy works
 
 Every push to `main` runs the whole pipeline: tests, build of four images tagged
-`sha-<full commit hash>`, copy of the role script, deploy, smoke test. A failed test stops before
-any image is built. The deploy writes `.env` (with `IMAGE_TAG=sha-<commit>`), runs
+`sha-<full commit hash>`, image scan, copy of the role script, deploy, smoke test. A failed test
+stops before any image is built; a failed image scan stops before the deploy. The deploy writes `.env` (with `IMAGE_TAG=sha-<commit>`), runs
 `docker compose pull` and `up -d`; only containers whose image changed are recreated, Postgres and
 its volume stay. Flyway applies new migrations when the server starts.
 
@@ -131,6 +131,38 @@ Base images are pinned by digest (`server/Dockerfile`, `infra/compose.prod.yaml`
 a change is merged, pull and recreate on purpose: `hc pull && hc up -d` for the application, and for Traefik
 `cd /opt/hestia/traefik && sudo docker compose pull && sudo docker compose up -d`. A new Postgres
 minor version is a drop-in replacement, a new major version is not (do a dump and restore).
+
+### Image scan and SBOMs
+
+After the build, CI scans every image with Trivy (`.github/workflows/image-scan.yml`, job
+`scan-images` in "hestia CI/CD", job `scan` in "landing-page CI/CD"), also in pull requests. The
+scan
+
+- fails on a CRITICAL vulnerability for which a fixed version exists; the deploy then does not run,
+- lists all HIGH and CRITICAL findings, fixed or not, in the run's summary page (section "Trivy:
+  <image>") and in the job log, without failing,
+- writes a CycloneDX SBOM of the image (`hestia-<image>.cdx.json`), kept as a run artifact
+  `sbom-<image>` for 30 days.
+
+A published GitHub release gets the SBOMs of all five images (server, three clients, landing site)
+as release assets; the jobs `release-sboms` and `release-sbom` upload them.
+
+The scan only sees vulnerabilities known at build time. To check a running image again, re-run
+the scan job of its run or scan by hand: `trivy image ghcr.io/ls1intum/hestia/server:<tag>`.
+
+When the scan is red:
+
+1. Open the failed job; the last step lists the CRITICAL findings with package, installed and
+   fixed version.
+2. Fix it in a pull request: a new base image digest (Dockerfile; wait for or trigger the weekly
+   dependency update), a dependency bump (`build.gradle.kts`, `package.json`/`package-lock.json`),
+   or for an OS package a newer base image. Merge; the pipeline scans again and deploys.
+3. Only if the finding does not apply (code path not used, package only in a build stage) or no
+   usable fix exists yet: add the ID to `.trivyignore` with a comment (why, who, review date) in a
+   reviewed pull request. Remove the line once the fix is available.
+
+A red scan on a release blocks its Production deploy and its SBOMs; fix on `main` and publish a new
+release.
 
 ### Rollback
 
@@ -421,6 +453,7 @@ with `denied` or `unauthorized` when it expired.
 | A university is missing on `/saml2/discovery`, or the page shows only the first button | With `HESTIA_FEDERATION_ENABLED=true`: `sudo docker logs hestia-server \| grep -i federation`. "loaded ... N identity providers" is fine; "rejected or unreachable" means the VM cannot reach `HESTIA_FEDERATION_METADATA_URL` or the signature did not verify (new DFN signing certificate: replace `server/src/main/resources/federation/dfn-aai.pem` after checking its fingerprint on the DFN pages, release a new image). |
 | A user of another university gets "Login rejected" | `sudo docker logs hestia-server \| grep "SAML login rejected"`. "may not assert the organisation" means the identity provider sent a `schacHomeOrganization` or `eduPersonPrincipalName` outside its scopes in the federation metadata; that is for its operator to fix. A missing organisation means it released neither attribute; "no scoped user id" that it released no `eduPersonPrincipalName`/`subject-id`. "answers no authentication request" means the login was started at the identity provider, took longer than 15 minutes, or the browser dropped the cookie `HESTIA_SAML_NONCE` (plain HTTP instead of HTTPS, or a restart in between); start again from `/saml2/discovery`. |
 | After a restart all file links of ExamLense are broken | The signing key changed or was not persistent. `EXAMLENSE_FILES_SIGNING_SECRET` is required; the compose file refuses to start without it, so a hand-made `.env` is incomplete. |
+| Job `scan-images` red | A CRITICAL vulnerability with a fixed version in an image; see "Image scan and SBOMs" (section 3). |
 | `pull` says `denied` or `unauthorized` | GHCR login expired; see "GHCR access". |
 | Smoke test fails on `UseBASE64Intrinsics` | The server started without `-XX:-UseBASE64Intrinsics` (entrypoint changed). See the security note in section 2. |
 | Disk full | `df -h`, `sudo docker system df`. Prune images (`sudo docker image prune -f`), move old dumps off the VM. Never delete the Postgres volume. |

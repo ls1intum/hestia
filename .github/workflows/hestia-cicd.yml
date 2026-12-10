@@ -3,12 +3,15 @@ name: hestia CI/CD
 # The one pipeline of the Hestia application: all tests, then one server image and the three
 # client images, then (outside of PRs) the deployment, using the shared ls1intum reusable workflows.
 #
-#   PR                -> all tests + build images (pr-<N> tags), no deploy   [validation]
-#   push to main      -> all tests + build (sha-<commit>) + deploy to Staging + smoke check
-#   release published -> all tests + build (<tag>) + deploy to Production + smoke check
+#   PR                -> all tests + build images (pr-<N> and sha-<commit> tags) + image scan,
+#                        no deploy   [validation]
+#   push to main      -> all tests + build (sha-<commit>) + image scan + deploy to Staging + smoke
+#                        check
+#   release published -> all tests + build (<tag>) + image scan + SBOMs on the release + deploy to
+#                        Production + smoke check
 #                        (the Production environment's required reviewer approves first)
-#   workflow_dispatch -> all tests + build + deploy to the chosen environment (optionally an
-#                        existing image tag) + smoke check
+#   workflow_dispatch -> all tests + build + image scan of the image to deploy + deploy to the
+#                        chosen environment (optionally an existing image tag) + smoke check
 #   schedule (weekly) -> all tests on ubuntu-latest, no build, no deploy   [early warning]
 #
 # Every job runs on a pinned runner image (ubuntu-24.04) and the ls1intum reusable workflows are
@@ -24,7 +27,9 @@ name: hestia CI/CD
 # `Staging` and has a required reviewer, so the deploy waits for approval. The landing page reacts
 # to the same release (landing-page-cicd.yml).
 #
-# Images are only built once every test passes, so a red test never deploys. No job needs a real
+# Images are only built once every test passes, so a red test never deploys. Every built image is
+# scanned with Trivy (image-scan.yml) before the deploy: a CRITICAL vulnerability with a fixed
+# version stops the pipeline. A release gets a CycloneDX SBOM per image as a release asset. No job needs a real
 # model key: model calls in the tests are answered by fakes.
 #
 # Everything runs on GitHub-hosted runners. The VMs sit behind the LRZ VPN, so the deploy
@@ -210,13 +215,59 @@ jobs:
       docker-context: apps/${{ matrix.app }}/client
       tags: ${{ github.event_name == 'release' && github.event.release.tag_name || 'type=sha,format=long' }}
 
+  # Scans the image the deploy will use (the one this run built, or the existing tag a manual run
+  # names) for known vulnerabilities and writes its SBOM. See image-scan.yml.
+  scan-images:
+    needs: [build-server, build-clients]
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: server
+            sbom-name: server
+          - image: examlense/client
+            sbom-name: examlense-client
+          - image: learninggoalhub/client
+            sbom-name: learninggoalhub-client
+          - image: workshopper/client
+            sbom-name: workshopper-client
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/image-scan.yml
+    with:
+      image-name: ${{ github.repository }}/${{ matrix.image }}
+      image-tag: ${{ (github.event_name == 'release' && github.event.release.tag_name) || (github.event_name == 'workflow_dispatch' && inputs.image-tag) || format('sha-{0}', github.sha) }}
+      sbom-name: ${{ matrix.sbom-name }}
+
+  # Attaches the SBOM of every image to the GitHub release. The only job that may write to the
+  # repository's contents.
+  release-sboms:
+    needs: [scan-images]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: sbom-*
+          merge-multiple: true
+          path: sboms
+      - name: Upload the SBOMs to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" sboms/*.cdx.json --clobber --repo "$GITHUB_REPOSITORY"
+
   # copy-db-init, deploy and smoke-test share one deploy target: Production for a release or a
   # manual run that picks it, Staging otherwise.
   #
   # The deploy reusable copies only the compose file. The postgres container creates the two
   # database roles from infra/postgres/init on its first start, so that folder goes next to it.
   copy-db-init:
-    needs: [build-server, build-clients]
+    needs: [build-server, build-clients, scan-images]
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'release'
     runs-on: ubuntu-24.04
     environment: ${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'Production')) && 'Production' || 'Staging' }}
@@ -236,7 +287,7 @@ jobs:
           target: ${{ env.DEPLOY_PATH }}
 
   deploy:
-    needs: [build-server, build-clients, copy-db-init]
+    needs: [build-server, build-clients, scan-images, copy-db-init]
     # PRs only validate the build and the weekly run only tests; pushes to main deploy to Staging,
     # releases to Production, manual runs to the chosen environment.
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'release'
