@@ -24,19 +24,25 @@ provider (`OPENAI`, `ANTHROPIC`) and the model id Logos answered with. A route w
 Relayed calls use Logos' Chat Completions API with a forced function tool; PDFs go as `file` parts.
 Gemini has no route because Logos does not offer it; it runs only with `GEMINI_API_KEY`.
 
+A Logos model (`ModelRef.logos`, `Provider.LOGOS`) is called through Spring AI's chat client unless
+the request carries a tool: then it goes through the same Chat Completions path with a forced
+function tool. It stays non-external (no consent) and is logged as `LOGOS` like any other Logos call.
+ExamLense's open-source strategies (`gpt-oss-120b`, `qwen4-35b-a3b`, `qwen3.8-27b`) use this path.
+
 The provider host names appear only in `ai.internal` and the configuration.
 
 ## API
 
 - `LlmGateway.chat(LlmRequest)`: one call. The request names the calling `module`, a `purpose`, the
   core course if any, the job it belongs to, the model (`ModelRef`; default Logos model when
-  omitted), the prompt (`LlmContent`: text, images as data URLs, files) and, for the direct
-  providers, a tool that forces structured output. `LlmResponse` carries the text or the tool
+  omitted), the prompt (`LlmContent`: text, images as data URLs, files) and optionally a tool
+  that forces structured output (direct providers and Logos). `LlmResponse` carries the text or the tool
   arguments and the token usage.
 - `LlmJobs`: a job is one unit of work a person starts (read in an exam, let one model solve it),
   however many calls it takes. `check`/`admit` enforce per-user limits over a rolling 24 hours
-  (`hestia.ai.job-limits.<purpose>`, 0 = off; `exam-parse` 10 and `exam-solve` 30 by default, env
-  `HESTIA_AI_LIMIT_EXAM_PARSE` / `HESTIA_AI_LIMIT_EXAM_SOLVE`). Calls name their job, so tokens add up
+  (`hestia.ai.job-limits.<purpose>`, 0 = off; by default `exam-parse` 10, `exam-solve` 30,
+  `exam-solution` 10 and `exam-grade` 30, env `HESTIA_AI_LIMIT_EXAM_PARSE`, `HESTIA_AI_LIMIT_EXAM_SOLVE`,
+  `HESTIA_AI_LIMIT_EXAM_SOLUTION`, `HESTIA_AI_LIMIT_EXAM_GRADE`). Calls name their job, so tokens add up
   per job.
 - `ConsentApi`: the logged-in user's consent to external models (`ConsentScope.EXTERNAL_MODELS`):
   notice, status, grant, revoke.

@@ -233,6 +233,13 @@ Three things that surprise people:
   `task_grades.graded_by` reference core (`app_user`, `course`)**; every table has `org_id`
   with an RLS policy `org_isolation`.
 
+The model solution lives on `exams` (`solution_file_url`, `solution_status`
+`parsing|done|failed`, `solution_error`; V20). These columns are read-only on the `Examination`
+entity and written only by native updates in `ExaminationRepository`, so a whole-entity save
+(patch, status change) can never reset them. Its answers are written into `tasks.reference_answer`.
+`task_grades` carries `rationale` and `grader_model` (the judge's strategy id; null for a grade set
+by hand).
+
 `exams.status` is CHECK-constrained to `draft|parsing|failed|ready|evaluating|grading|finished`,
 mirrored in Java in `ExamController`. `updated_at` is trigger-maintained on `exams`, `sections`,
 `tasks`, `section_blocks`, and `task_grades` — `section_figures` and `task_answers` have only
@@ -241,13 +248,17 @@ mirrored in Java in `ExamController`. `updated_at` is trigger-maintained on `exa
 ## AI provider configuration
 
 Every model call goes through the `ai` module (`ai.LlmGateway`); assessment never talks to a
-provider itself. The three providers are external, so a user needs to have consented
-(`ConsentScope.EXTERNAL_MODELS`) before a parse or a solve starts (HTTP 428, body
+provider itself. By default every step runs on TUM Logos open-source models, which need no consent:
+parser `qwen4-35b-a3b` (`Qwen/Qwen4-35B-A3B`, vision), solver and judge `gpt-oss-120b`
+(`openai/gpt-oss-120b`, text only). The commercial strategies (GPT, Claude, Gemini) stay selectable;
+`GET /api/parser-models` and `/api/solver-models` mark them `external: true`, and the client lists
+the TUM models first. The commercial providers are external, so a user needs to have consented
+(`ConsentScope.EXTERNAL_MODELS`) before a parse, solve or grading run with one of them starts (HTTP 428, body
 `{"error": ..., "code": "CONSENT_REQUIRED"}`; the client asks, `POST /api/ai-consent`, retries).
 Consent is checked when the job is admitted on the request thread and again by the gateway on every
 call; if it is withdrawn mid-run, the run fails (not transient, nothing is sent). Jobs are limited per
-user over a rolling 24 hours: `HESTIA_AI_LIMIT_EXAM_PARSE` (10) and `HESTIA_AI_LIMIT_EXAM_SOLVE`
-(30), 0 = off; over the limit is HTTP 429 with `code: JOB_LIMIT_EXCEEDED`. There is no
+user over a rolling 24 hours: `HESTIA_AI_LIMIT_EXAM_PARSE` (10), `HESTIA_AI_LIMIT_EXAM_SOLVE`
+(30), `HESTIA_AI_LIMIT_EXAM_SOLUTION` (10) and `HESTIA_AI_LIMIT_EXAM_GRADE` (30), 0 = off; over the limit is HTTP 429 with `code: JOB_LIMIT_EXCEEDED`. There is no
 organisation-wide ceiling. A `RETIRED` strategy is refused by `StrategyModels` before any call (410,
 not transient).
 
@@ -280,14 +291,34 @@ Available models include Gemma / Mistral / Qwen, GPT, Claude, and Gemini entries
 
 The parser model is chosen entirely server-side — the client only triggers a parse
 (plus the fast-mode flag). `parse-exam-pdf` uses the default parser
-(`ParserStrategies.DEFAULT_ID` = `gemini-3.5-flash`) and, if that call fails
+(`ParserStrategies.DEFAULT_ID` = `qwen4-35b-a3b`). A Logos parser never falls back: a
+commercial fallback would send the exam to an external provider the user did not choose, so a
+failed Logos parse fails the exam. When a commercial parser was chosen and its call fails
 **transiently** (busy/429, unreachable/timeout, provider 5xx, or a missing/invalid
-key → 500 — see `AiExceptions.isTransient`), transparently retries the same PDF once
+key → 500 — see `AiExceptions.isTransient`), the same PDF is retried once
 with `ParserStrategies.FALLBACK_ID` (`gpt-5.5`), honoring the user's fast-mode choice.
-Non-transient failures (unstructured/malformed output, out-of-credits) are not retried.
-The fallback therefore requires a Logos route for `gpt-5.5` or a valid `OPENAI_API_KEY`. Exactly one `parse_metrics`
+Non-transient failures (unstructured/malformed output, out-of-credits) are not retried. Exactly one `parse_metrics`
 row is written per parse, stamped with the model that actually served; on a successful
 fallback the exam's `parser_model` is updated to the serving model too.
+
+### Model solution and AI grading
+
+1. `POST /api/exams/{id}/solution` (multipart `file`, PDF or .docx) stores the model solution
+   (`<org>/<examId>-solution.pdf`, replacing an earlier one) and resets its status.
+2. Reading it is a job with purpose `exam-solution`: `POST /api/exams/{id}/solution/parse` (202;
+   409 without a solution, before the exam is parsed or while a read runs) or automatically right
+   after a successful exam parse, as part of that parse job. The exam's parser model reads the
+   solution (rasterized pages or the PDF) and must call `submit_reference_answers`; each answer is
+   written to the task's `reference_answer`, unknown task ids are ignored. `solution_status` goes
+   `parsing → done|failed`; SSE `exam` tells the client.
+3. Grading is a job with purpose `exam-grade`: `POST /api/exams/{id}/ai-grade`, body optional
+   `{"judge_model": "<solver strategy id>"}` (default `gpt-oss-120b`), answers 202
+   `{ok, judge_model, tasks}`; 409 unless the exam is in `grading`. It also starts automatically
+   once a full solve moves the exam to `grading`, as part of that solve job, with the default
+   judge. The judge sees task, points, reference answer and the AI answer and must call
+   `submit_grade` (`score`, `rationale`); the score is clamped to `[0, points]`. Only tasks with
+   points, a reference answer and a current answer are graded; a grade a teacher set by hand is
+   never overwritten. Each grade records `rationale` and `grader_model`; SSE `progress` after each.
 
 ## Deploying
 
