@@ -36,8 +36,8 @@ for app in examlense learninggoalhub workshopper; do
   (
     cd "apps/$app/client"
     npm ci --no-audit --no-fund
+    npm run lint
     if [ "$app" = learninggoalhub ]; then
-      npm run lint
       npm run typecheck
     fi
     npm test

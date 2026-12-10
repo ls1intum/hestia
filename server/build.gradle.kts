@@ -13,6 +13,7 @@ extra["jackson-bom.version"] = libs.versions.jackson.get()
 extra["httpcore5.version"] = libs.versions.httpcore5.get()
 extra["httpclient5.version"] = libs.versions.httpclient5.get()
 extra["postgresql.version"] = libs.versions.postgresql.get()
+extra["netty.version"] = libs.versions.netty.get()
 
 dependencyManagement {
     imports {

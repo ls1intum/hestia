@@ -5,10 +5,14 @@ name: landing-page CI/CD
 # are unaffected. The landing page is a static frontend-only app — a single image, no
 # backend, no database.
 #
-#   PR                -> build image (pr-<N> tag), no deploy   [validation]
-#   push to main      -> build (sha-<commit>) + deploy to Staging
-#   release published -> build (<tag>)  + deploy to Production (approval gate via the env)
-#   workflow_dispatch -> build + deploy to the chosen environment/tag (manual)
+#   PR                -> lint + build image (pr-<N> tag) + image scan, no deploy   [validation]
+#   push to main      -> lint + build (sha-<commit>) + image scan + deploy to Staging
+#   release published -> lint + build (<tag>) + image scan + SBOM on the release + deploy to
+#                        Production (approval gate via the env)
+#   workflow_dispatch -> lint + build + image scan + deploy to the chosen environment/tag (manual)
+#
+# The image scan (image-scan.yml) fails on a CRITICAL vulnerability with a fixed version and so
+# stops the deploy; see infra/docs/operations-manual.md.
 #
 # Everything runs on GitHub-hosted runners. The VMs sit behind the LRZ VPN, so the deploy
 # reusable reaches them over SSH through the chair's shared deployment gateway/bastion
@@ -20,10 +24,12 @@ on:
     paths:
       - "apps/landing-page/**"
       - ".github/workflows/landing-page-cicd.yml"
+      - ".github/workflows/image-scan.yml"
   pull_request:
     paths:
       - "apps/landing-page/**"
       - ".github/workflows/landing-page-cicd.yml"
+      - ".github/workflows/image-scan.yml"
   release:
     types: [published]
   workflow_dispatch:
@@ -47,7 +53,23 @@ permissions:
   packages: write
 
 jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/landing-page
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22" # same as the Dockerfile
+          cache: npm
+          cache-dependency-path: apps/landing-page/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+
   build:
+    needs: [lint]
     uses: ls1intum/.github/.github/workflows/build-and-push-docker-image.yml@5f645f96873d8b8b3a9b2e52d06626c71377f7ac # main 2026-11-18
     with:
       image-name: ${{ github.repository }}/landing-site
@@ -55,8 +77,39 @@ jobs:
       docker-context: apps/landing-page
       tags: ${{ github.event_name == 'release' && github.event.release.tag_name || 'type=sha,format=long' }}
 
-  deploy:
+  # Scans the image the deploy will use and writes its SBOM. See image-scan.yml.
+  scan:
     needs: [build]
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/image-scan.yml
+    with:
+      image-name: ${{ github.repository }}/landing-site
+      image-tag: ${{ (github.event_name == 'release' && github.event.release.tag_name) || (github.event_name == 'workflow_dispatch' && inputs.image-tag) || format('sha-{0}', github.sha) }}
+      sbom-name: landing-site
+
+  # Attaches the SBOM to the GitHub release. The only job that may write to the repository's
+  # contents.
+  release-sbom:
+    needs: [scan]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: sbom-landing-site
+          path: sboms
+      - name: Upload the SBOM to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" sboms/*.cdx.json --clobber --repo "$GITHUB_REPOSITORY"
+
+  deploy:
+    needs: [build, scan]
     # PRs only validate the build; everything else deploys.
     if: github.event_name != 'pull_request'
     # Runs on a GitHub-hosted runner and SSHes to the VM through the chair's deployment

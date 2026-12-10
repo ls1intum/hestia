@@ -42,6 +42,10 @@ updates:
       npm:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    ignore:
+      # The Node types follow the Node line of the build image (below), not the newest Node.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: build
   # Base images pinned by digest (server Dockerfile, client Dockerfiles, compose files).
@@ -65,6 +69,11 @@ updates:
       node:
         patterns: ["node"]
         group-by: dependency-name
+    ignore:
+      # A new Node line (only even, LTS majors) is a deliberate change together with @types/node
+      # and the CI's setup-node; Dependabot would also offer odd, short-lived majors.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: build
   - package-ecosystem: docker-compose
@@ -74,5 +83,9 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    ignore:
+      # A new Postgres major needs a dump and restore (operations manual); done by hand.
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: build
