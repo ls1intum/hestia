@@ -119,14 +119,16 @@ final class OpenAiResponsesClient {
             try {
                 args = MAPPER.readValue(argsStr, new TypeReference<>() {});
             } catch (Exception e) {
-                String preview = argsStr.substring(0, Math.min(argsStr.length(), 200));
-                throw new AiExceptions.MalformedModelOutputException("OpenAI returned invalid JSON in tool args: " + preview);
+                // Only the length: the arguments are model output, i.e. exam content.
+                throw new AiExceptions.MalformedModelOutputException(
+                    "OpenAI returned invalid JSON in tool args (" + argsStr.length() + " chars)");
             }
             return new DirectProvider.ChatResponse(args, actualModel, providerName, parseUsage(root.get("usage")));
         } catch (AiExceptions.ProviderException e) {
             throw e;
         } catch (Exception e) {
-            throw new AiExceptions.MalformedModelOutputException("Failed to parse OpenAI response: " + e.getMessage());
+            // Only the error type: parser messages quote the model output, which is exam content.
+            throw new AiExceptions.MalformedModelOutputException("Failed to parse OpenAI response: " + e.getClass().getSimpleName());
         }
     }
 
