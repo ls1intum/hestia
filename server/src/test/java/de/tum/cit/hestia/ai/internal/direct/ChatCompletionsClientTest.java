@@ -91,4 +91,16 @@ class ChatCompletionsClientTest {
             "{\"choices\":[{\"message\":{\"tool_calls\":[{\"function\":{\"arguments\":\"{oops\"}}]}}]}", "m", "openai"))
             .isInstanceOf(AiExceptions.MalformedModelOutputException.class);
     }
+
+    /** Tool arguments carry exam content; an error message (which ends up in the log) must not. */
+    @Test
+    void brokenArgumentsAreNotQuotedInTheError() {
+        assertThatThrownBy(() -> ChatCompletionsClient.parseResponse(
+            "{\"choices\":[{\"message\":{\"tool_calls\":[{\"function\":{\"arguments\":\"{secret exam answer\"}}]}}]}",
+            "m", "openai"))
+            .isInstanceOf(AiExceptions.MalformedModelOutputException.class)
+            .hasMessageNotContaining("secret");
+        assertThatThrownBy(() -> ChatCompletionsClient.parseResponse("secret exam answer", "m", "openai"))
+            .hasMessageNotContaining("secret");
+    }
 }

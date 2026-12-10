@@ -112,14 +112,17 @@ final class ChatCompletionsClient {
             try {
                 args = MAPPER.readValue(argsStr, new TypeReference<>() {});
             } catch (Exception e) {
-                String preview = argsStr.substring(0, Math.min(argsStr.length(), 200));
-                throw new AiExceptions.MalformedModelOutputException("Logos returned invalid JSON in tool args: " + preview);
+                // The arguments are exam content (answers, solutions): never put them into a message that is logged.
+                throw new AiExceptions.MalformedModelOutputException(
+                    "Logos returned invalid JSON in tool args (" + argsStr.length() + " chars)");
             }
             return new DirectProvider.ChatResponse(args, actualModel, providerName, parseUsage(root.get("usage")));
         } catch (AiExceptions.ProviderException e) {
             throw e;
         } catch (Exception e) {
-            throw new AiExceptions.MalformedModelOutputException("Failed to parse Logos response: " + e.getMessage());
+            // A parser message can quote the response, i.e. exam content: name the error type only.
+            throw new AiExceptions.MalformedModelOutputException(
+                "Failed to parse Logos response (" + e.getClass().getSimpleName() + ")");
         }
     }
 
