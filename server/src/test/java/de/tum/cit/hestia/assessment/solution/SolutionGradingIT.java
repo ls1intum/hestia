@@ -116,7 +116,7 @@ class SolutionGradingIT extends AbstractIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isAccepted())
             .andExpect(jsonPath("$.tasks").value(0))
-            .andExpect(jsonPath("$.judge_model").value("gpt-oss-120b"));
+            .andExpect(jsonPath("$.judge_model").value("qwen4-35b-a3b"));
     }
 
     @Test

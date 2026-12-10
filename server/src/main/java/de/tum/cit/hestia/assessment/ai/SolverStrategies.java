@@ -11,23 +11,16 @@ import static de.tum.cit.hestia.assessment.ai.ProviderKind.RETIRED;
 
 public final class SolverStrategies {
 
-    /** TUM's open-source reasoning model on Logos: no consent needed, nothing leaves TUM. */
-    public static final String DEFAULT_ID = "gpt-oss-120b";
+    /**
+     * TUM's Qwen 4 on Logos: no consent needed, nothing leaves TUM. Chosen in the December 2026
+     * comparison of the TUM models (solves best, fastest, sees figures); re-checked monthly.
+     */
+    public static final String DEFAULT_ID = "qwen4-35b-a3b";
 
     private static final StrategyRegistry<SolverStrategy> REGISTRY =
         new StrategyRegistry<>(SolverStrategy::id, DEFAULT_ID);
 
     static {
-        REGISTRY.register(new SolverStrategy(
-            "gpt-oss-120b",
-            "GPT-OSS 120B (TUM)",
-            "Open-weight reasoning model served by TUM's Logos gateway; text only.",
-            "openai/gpt-oss-120b",
-            LOGOS,
-            false,
-            // Reasoning effort defaults to medium.
-            "medium"
-        ));
         REGISTRY.register(new SolverStrategy(
             "qwen4-35b-a3b",
             "Qwen 4 35B A3B (TUM)",
@@ -37,6 +30,16 @@ public final class SolverStrategies {
             true,
             // Not measured yet through Logos; recorded like Qwen 3.8, which answered without reasoning tokens.
             "off"
+        ));
+        REGISTRY.register(new SolverStrategy(
+            "gpt-oss-120b",
+            "GPT-OSS 120B (TUM)",
+            "Open-weight reasoning model served by TUM's Logos gateway; text only.",
+            "openai/gpt-oss-120b",
+            LOGOS,
+            false,
+            // Reasoning effort defaults to medium.
+            "medium"
         ));
         REGISTRY.register(new SolverStrategy(
             "qwen3.8-27b",

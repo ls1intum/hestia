@@ -38,7 +38,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Grades an exam's AI answers against the tasks' reference answers with an LLM judge (a model of
- * the solver catalog, TUM's {@code gpt-oss-120b} by default). One call per task with a current
+ * the solver catalog, TUM's {@code qwen4-35b-a3b} by default). One call per task with a current
  * answer, a reference answer and points; tasks a person already graded are left alone. Runs on the
  * solver pool and announces every grade over SSE ({@code progress}).
  */

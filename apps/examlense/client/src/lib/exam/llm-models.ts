@@ -122,17 +122,17 @@ export const parserModelLabel = (id: string): string =>
 
 export const SOLVER_MODELS: LlmModel[] = [
   {
-    id: "gpt-oss-120b",
-    label: "GPT-OSS 120B (TUM)",
-    description: "Open-weight reasoning model served by TUM's Logos gateway; text only.",
-    defaultThinking: "medium",
-    external: false,
-  },
-  {
     id: "qwen4-35b-a3b",
     label: "Qwen 4 35B A3B (TUM)",
     description: "Open-source vision model served by TUM's Logos gateway; sees figures.",
     defaultThinking: "off",
+    external: false,
+  },
+  {
+    id: "gpt-oss-120b",
+    label: "GPT-OSS 120B (TUM)",
+    description: "Open-weight reasoning model served by TUM's Logos gateway; text only.",
+    defaultThinking: "medium",
     external: false,
   },
   {
@@ -196,7 +196,7 @@ export const LEGACY_SOLVER_MODELS: LlmModel[] = [
   },
 ];
 
-export const DEFAULT_SOLVER_MODEL_ID = "gpt-oss-120b";
+export const DEFAULT_SOLVER_MODEL_ID = "qwen4-35b-a3b";
 
 export const solverModelLabel = (id: string): string =>
   SOLVER_MODELS.find((m) => m.id === id)?.label ??

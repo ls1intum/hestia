@@ -97,12 +97,12 @@ class StrategyRegistryTest {
 
     @Test
     void solverCatalogExposesActiveModelsInDisplayOrder() {
-        assertThat(SolverStrategies.DEFAULT_ID).isEqualTo("gpt-oss-120b");
+        assertThat(SolverStrategies.DEFAULT_ID).isEqualTo("qwen4-35b-a3b");
         assertThat(SolverStrategies.all())
             .extracting(SolverStrategy::id)
             .containsExactly(
-                "gpt-oss-120b",
                 "qwen4-35b-a3b",
+                "gpt-oss-120b",
                 "qwen3.8-27b",
                 "gemini-3.5-flash",
                 "gpt-5.5",

@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Grades", description = "Scores for AI answers — one grade per current answer, auto or manual.")
 public class AiGradingController {
 
-    /** {@code judge_model}: an id of the solver catalog; omitted means the default (TUM's gpt-oss-120b). */
+    /** {@code judge_model}: an id of the solver catalog; omitted means the default (TUM's qwen4-35b-a3b). */
     public record AiGradeRequest(String judge_model) {}
 
     private final AiGradingService service;
@@ -36,7 +36,7 @@ public class AiGradingController {
             person set is never overwritten. Grades arrive as `progress` events on \
             `GET /api/exams/{id}/events`.
 
-            The body is optional; `judge_model` is a solver-catalog id (default `gpt-oss-120b`). \
+            The body is optional; `judge_model` is a solver-catalog id (default `qwen4-35b-a3b`). \
             An external judge needs the user's consent.""")
     @ApiResponse(responseCode = "202", description = "Grading started, or nothing to grade.")
     @ApiResponse(responseCode = "403", description = "The caller may only read the exam's course.")
