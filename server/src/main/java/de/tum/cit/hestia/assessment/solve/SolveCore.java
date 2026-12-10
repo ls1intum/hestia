@@ -282,14 +282,16 @@ class SolveCore {
     }
 
     private static final java.util.regex.Pattern TASK_LABEL =
-        java.util.regex.Pattern.compile("^\\[?t?(\\d+)\\]?$", java.util.regex.Pattern.CASE_INSENSITIVE);
+        java.util.regex.Pattern.compile("^\\[?t(\\d+)\\]?$", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final java.util.regex.Pattern OPTION_LABEL =
         java.util.regex.Pattern.compile("^\\(?([a-z])\\)?$", java.util.regex.Pattern.CASE_INSENSITIVE);
 
     /**
      * The prompt labels tasks "[t1]", "[t2]" ... (by position) and options "a)", "b)" ... next to
      * their ids, and some models answer with the label instead of the id. Map such labels back onto
-     * the ids of {@code subset}; real ids and anything unknown pass through unchanged.
+     * the ids of {@code subset}; real ids and anything unknown pass through unchanged. Only the task
+     * label itself ("t3", "[t3]") is mapped, never a bare number, which may mean the exam's own
+     * numbering. When a task is answered twice (by label and by id), the first answer counts.
      */
     static List<Map<String, Object>> resolveLabels(
         List<Map<String, Object>> answers, List<Prompts.TaskBlockPromptInfo> subset
@@ -299,6 +301,7 @@ class SolveCore {
         Set<String> ids = new HashSet<>();
         for (Prompts.TaskBlockPromptInfo t : sorted) ids.add(t.id());
         List<Map<String, Object>> out = new ArrayList<>(answers.size());
+        Set<String> seen = new HashSet<>();
         for (Map<String, Object> raw : answers) {
             if (raw == null) continue;
             Map<String, Object> a = new java.util.HashMap<>(raw);
@@ -330,6 +333,7 @@ class SolveCore {
                 }
                 a.put("selected_option_ids", mapped);
             }
+            if (a.get("task_id") instanceof String id && !seen.add(id)) continue;
             out.add(a);
         }
         return out;

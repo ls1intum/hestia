@@ -43,6 +43,26 @@ class SolveLabelsTest {
         assertThat(resolved.get(1)).containsEntry("task_id", "t9");
     }
 
+    @Test
+    void aBareNumberIsNotTakenForATaskLabel() {
+        List<Map<String, Object>> resolved = SolveCore.resolveLabels(List.of(
+            Map.of("task_id", "2", "selected_option_ids", List.of(optB1))), subset);
+
+        assertThat(resolved.get(0)).containsEntry("task_id", "2");
+    }
+
+    @Test
+    void aTaskAnsweredByLabelAndByIdKeepsOnlyTheFirstAnswer() {
+        List<Map<String, Object>> resolved = SolveCore.resolveLabels(List.of(
+            Map.of("task_id", "t1", "selected_option_ids", List.of("b")),
+            Map.of("task_id", taskA, "selected_option_ids", List.of(optA1)),
+            Map.of("task_id", taskB, "selected_option_ids", List.of(optB2))), subset);
+
+        assertThat(resolved).hasSize(2);
+        assertThat(resolved.get(0)).containsEntry("task_id", taskA).containsEntry("selected_option_ids", List.of(optA2));
+        assertThat(resolved.get(1)).containsEntry("task_id", taskB);
+    }
+
     private static Prompts.TaskBlockPromptInfo task(String id, int position, String... optionIds) {
         List<Prompts.AnswerOptionPromptInfo> options = java.util.Arrays.stream(optionIds)
             .map(o -> new Prompts.AnswerOptionPromptInfo(o, "option " + o.substring(0, 4))).toList();
