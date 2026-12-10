@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import { COLUMNS } from "./columns.ts";
+import { useI18n } from "../../hooks/use-language.tsx";
 
 export function HeaderCell({
   column,
@@ -35,6 +36,7 @@ export function HeaderCell({
   onTogglePopover: () => void;
   popover: ReactNode;
 }) {
+  const { t } = useI18n();
   const label = (
     <span className="px-1 py-0.5 text-xs font-semibold text-hestia-text-muted">
       {column.label}
@@ -67,7 +69,7 @@ export function HeaderCell({
         onDrop();
       }}
       onDragEnd={onDragEnd}
-      title={onDragStart ? "Drag to move this column" : undefined}
+      title={onDragStart ? t.tree.header.dragToMove : undefined}
       className={`relative flex min-w-0 items-center py-2 ${column.key === "text" ? "px-2.5" : "px-2"} ${
         onDragStart ? "cursor-grab active:cursor-grabbing" : ""
       } ${dragged ? "opacity-40" : ""}`}
@@ -78,7 +80,7 @@ export function HeaderCell({
         <button
           type="button"
           onClick={onTogglePopover}
-          aria-label={`Filter ${column.label}`}
+          aria-label={t.tree.header.filter(column.label)}
           aria-expanded={popoverOpen}
           className={`flex h-5.5 w-5.5 items-center justify-center rounded-md transition hover:bg-hestia-text/5 ${
             filterActive
@@ -113,8 +115,8 @@ export function HeaderCell({
       <span
         role="separator"
         aria-orientation="vertical"
-        aria-label={`Resize ${column.label}`}
-        title="Drag to resize, double-click to reset"
+        aria-label={t.tree.header.resize(column.label)}
+        title={t.tree.header.resizeTitle}
         onMouseDown={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           e.preventDefault();

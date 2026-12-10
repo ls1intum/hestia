@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useI18n } from "../hooks/use-language.tsx";
 
 /** Icon button in a row's hover actions; keeps its click and keys away from the row itself. */
 export function RowAction({
@@ -51,6 +52,7 @@ export function RenameField({
   text: string;
   onDone: (text: string | null) => void;
 }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState(text);
   const ref = useRef<HTMLTextAreaElement>(null);
   // Enter and Escape unmount the field, which can blur it once more on the way out.
@@ -72,7 +74,7 @@ export function RenameField({
       ref={ref}
       value={draft}
       rows={1}
-      aria-label="Goal wording"
+      aria-label={t.tree.row.goalWording}
       onChange={(e) => setDraft(e.target.value)}
       onClick={(e) => e.stopPropagation()}
       onBlur={() => finish(true)}

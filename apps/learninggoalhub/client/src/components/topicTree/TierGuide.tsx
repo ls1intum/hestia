@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import AnchoredPopover from "../AnchoredPopover.tsx";
 import Button from "../Button.tsx";
 import type { TreeRole } from "../../lib/goals.ts";
 import { TierChip } from "./Chips.tsx";
 import { InfoIcon, DocumentIcon, GeneratedIcon } from "./icons.tsx";
+import { useI18n } from "../../hooks/use-language.tsx";
 
 /**
  * The toolbar's explanation of the four tiers: which are generated to organise the course and which
@@ -21,6 +22,8 @@ export function TierGuideMenu({
   onToggleOpen: () => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
+  const guide = t.tree.tierGuide;
   return (
     <div className="relative">
       <Button
@@ -33,7 +36,7 @@ export function TierGuideMenu({
         onClick={onToggleOpen}
       >
         <InfoIcon />
-        How to read this
+        {guide.button}
       </Button>
       {open && (
         <AnchoredPopover
@@ -41,41 +44,35 @@ export function TierGuideMenu({
           onClose={onClose}
           className="flex w-96 flex-col overflow-y-auto rounded-lg border border-hestia-border bg-hestia-surface p-4 shadow-lg"
         >
-          <div role="dialog" aria-label="How to read this table" className="flex flex-col gap-3 text-sm text-hestia-text">
+          <div role="dialog" aria-label={guide.dialog} className="flex flex-col gap-3 text-sm text-hestia-text">
             <p className="text-xs leading-snug">
-              Each topic breaks down into skills, sub-skills and knowledge, from broad to concrete.
+              {guide.intro}
             </p>
             <TierGuideGroup
               icon={<GeneratedIcon />}
-              heading="Generated to organise the course"
+              heading={guide.generatedHeading}
               tiers={[
-                ["topic", "A theme of the course. It has no quote and no Bloom or SOLO level."],
-                [
-                  "skill",
-                  "Names what a group of sub-skills adds up to, at least at their level. Hover its source to see which.",
-                ],
+                ["topic", guide.topic],
+                ["skill", guide.skill],
               ]}
             />
             <TierGuideGroup
               icon={<DocumentIcon />}
-              heading="From your course material"
+              heading={guide.materialHeading}
               tiers={[
-                ["subSkill", "Something students should be able to do, with the passage it was read from."],
-                ["knowledge", "A fact, term or concept a sub-skill relies on, also with its passage."],
+                ["subSkill", guide.subSkill],
+                ["knowledge", guide.knowledge],
               ]}
             />
             <ul className="flex flex-col gap-1.5 border-t border-hestia-border pt-3 text-xs leading-snug text-hestia-text-muted">
               <li>
-                <b className="font-semibold text-hestia-text">Source:</b> hover it to read the quote,
-                click it to open the page beside the table. An exam goal shows the exam task instead.
+                <b className="font-semibold text-hestia-text">{guide.sourceLabel}</b> {guide.sourceText}
               </li>
               <li>
-                <b className="font-semibold text-hestia-text">Coverage:</b> whether a sub-skill was found
-                in a lecture or an exercise, or derived from an exam task.
+                <b className="font-semibold text-hestia-text">{guide.coverageLabel}</b> {guide.coverageText}
               </li>
               <li>
-                <b className="font-semibold text-hestia-text">Kind:</b> Manual marks goals you added,
-                AI-inferred the ones the AI wrote beneath a topic you added. Neither has a source.
+                <b className="font-semibold text-hestia-text">{guide.kindLabel}</b> {guide.kindText}
               </li>
             </ul>
           </div>
@@ -114,16 +111,19 @@ export function TierGuideGroup({
 
 /** First-visit hint above the table; both of its actions fold it into the toolbar button. */
 export function TierGuideStrip({ onOpenGuide, onDismiss }: { onOpenGuide: () => void; onDismiss: () => void }) {
+  const { t } = useI18n();
+  const guide = t.tree.tierGuide;
   return (
     <div className="flex items-start gap-2.5 rounded-lg border border-[color-mix(in_srgb,var(--hestia-primary)_35%,transparent)] bg-hestia-primary-muted px-3 py-2.5 text-sm text-hestia-text">
       <span className="mt-0.5 text-hestia-primary">
         <InfoIcon />
       </span>
       <p className="min-w-0 flex-1 leading-snug">
-        <b className="font-semibold">Topics</b> and <b className="font-semibold">skills</b> are generated to
-        organise the course. <b className="font-semibold">Sub-skills</b> and{" "}
-        <b className="font-semibold">knowledge</b> come from your course material, each with the passage it
-        was read from.
+        {guide
+          .strip((text) => <b className="font-semibold">{text}</b>)
+          .map((part, i) => (
+            <Fragment key={i}>{part}</Fragment>
+          ))}
       </p>
       <div className="flex shrink-0 items-center gap-3">
         <button
@@ -131,14 +131,14 @@ export function TierGuideStrip({ onOpenGuide, onDismiss }: { onOpenGuide: () => 
           onClick={onOpenGuide}
           className="text-xs font-semibold text-hestia-primary transition hover:text-hestia-primary-hover"
         >
-          How to read this
+          {guide.button}
         </button>
         <button
           type="button"
           onClick={onDismiss}
           className="text-xs font-semibold text-hestia-primary transition hover:text-hestia-primary-hover"
         >
-          Got it
+          {guide.gotIt}
         </button>
       </div>
     </div>

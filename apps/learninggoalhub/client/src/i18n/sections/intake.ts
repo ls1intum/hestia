@@ -1,0 +1,198 @@
+/** Texts of the intake part of the client (see i18n/de.ts for which files belong here). */
+export const intakeDe = {
+  /** The logged-out screen on the intake path (App.tsx). */
+  login: {
+    heading: "Die nächste Veranstaltung beginnt mit der letzten",
+    text: "Melden Sie sich an, um die Unterlagen Ihrer letzten Durchführung hochzuladen.",
+    button: "Mit TUM-Kennung anmelden",
+  },
+  page: {
+    step: "Schritt 1",
+    heading: "Die nächste Veranstaltung beginnt mit der letzten",
+    intro:
+      "Laden Sie die Unterlagen Ihrer letzten Durchführung hoch: Folien, Modulbeschreibung, Klausur. Wir werten sie aus und melden uns mit den Ergebnissen bei Ihnen.",
+    thanks: "Vielen Dank!",
+    received: "Ihr Material ist angekommen. Wir melden uns, sobald die Auswertung vorliegt.",
+    uploadMore: "Weiteres Material hochladen",
+    courseLabel: "Welche Veranstaltung?",
+    optional: "(optional)",
+    coursePlaceholder: "z. B. Einführung in die Softwaretechnik, WS 2025/26",
+    filesLabel: "Ihre Unterlagen",
+    dropHint: "Dateien hierher ziehen oder",
+    chooseFiles: "Dateien auswählen",
+    limits: (maxFiles: number) =>
+      `Bis zu ${maxFiles} Dateien, je höchstens 50 MB, zusammen höchstens 200 MB. PDF, PowerPoint, Word, Excel, OpenDocument, ZIP, Text.`,
+    remove: "Entfernen",
+    removeFile: (name: string) => `${name} entfernen`,
+    research: "Forschung",
+    researchTitle: "Für die Forschung zur Verfügung stellen.",
+    researchText:
+      "HESTIA ist ein Forschungsvorhaben; Ihr Material hilft uns, das Werkzeug zu verbessern. Ergebnisse veröffentlichen wir nur so, dass Sie nicht erkennbar sind.",
+    replicationTitle: "Anonymisiert in einem Replikationspaket veröffentlichen.",
+    replicationText:
+      "Damit andere unsere Ergebnisse nachprüfen können, dürfen anonymisierte Daten aus Ihrem Material Teil eines veröffentlichten Replikationspakets werden.",
+    emailLabel: "E-Mail für die Auswertung",
+    noteLabel: "Was interessiert Sie?",
+    notePlaceholder: "z. B. Wie KI-fest ist meine Klausur?",
+    acceptBefore: "Ich akzeptiere die",
+    terms: "Nutzungsbedingungen",
+    acceptAfter:
+      ". Ich habe die nötigen Rechte am Material, und es enthält keine personenbezogenen Daten von Studierenden.",
+    loading: "Wird geladen …",
+    uploading: "Wird hochgeladen …",
+    upload: "Hochladen",
+    previous: "Bisher hochgeladen",
+    untitled: "Ohne Titel",
+    withdraw:
+      "Zustimmung widerrufen oder Material löschen lassen: eine formlose Nachricht an die im Impressum genannte Kontaktadresse genügt.",
+  },
+  /** Errors of lib/intake.ts. */
+  errors: {
+    terms: "Die Nutzungsbedingungen konnten nicht geladen werden.",
+    me: "Die Anmeldung konnte nicht geprüft werden.",
+    mine: "Ihre Einreichungen konnten nicht geladen werden.",
+    wrongType: (name: string) => `Dieser Dateityp wird nicht angenommen: ${name}`,
+    tooLarge: (name: string) => `Diese Datei ist größer als 50 MB: ${name}`,
+    tooMany: (max: number) => `Höchstens ${max} Dateien auf einmal.`,
+    tooLargeTotal: (size: string) =>
+      `Zusammen sind die Dateien ${size} groß, höchstens 200 MB pro Upload sind möglich. Bitte laden Sie einen Teil in einem zweiten Durchgang hoch.`,
+    termsChanged: "Die Nutzungsbedingungen haben sich geändert. Bitte laden Sie die Seite neu.",
+    uploadTooLarge:
+      "Der Upload ist zu groß: höchstens 50 MB je Datei und 200 MB insgesamt. Bitte laden Sie einen Teil in einem zweiten Durchgang hoch.",
+    unsupportedType: "Ein Dateityp wird nicht angenommen.",
+    rateLimited:
+      "Sie haben in den letzten 24 Stunden schon die höchste Zahl an Uploads erreicht. Bitte versuchen Sie es später wieder.",
+    uploadFailed: "Das Hochladen ist fehlgeschlagen.",
+  },
+  uploadConfirmation: {
+    title: "Keine personenbezogenen Daten hochladen",
+    saveFailed: "Die Bestätigung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+    confirm: "Bestätigen und hochladen",
+  },
+  inactivity: {
+    title: "Willkommen zurück",
+    text: (lastSeen: string, warned: string, days: number) =>
+      `Sie hatten sich seit dem ${lastSeen} nicht mehr angemeldet. Am ${warned} haben wir Ihr Konto zur Löschung vorgemerkt, weil Konten nach ${days} Tagen ohne Anmeldung mit ihren Inhalten gelöscht werden. Mit dieser Anmeldung beginnt die Frist neu; Ihr Konto und Ihre Inhalte bleiben erhalten.`,
+    ok: "Verstanden",
+  },
+  feedbackAdmin: {
+    title: "Rückmeldungen",
+    adminsOnly: "Diese Seite ist nur für Plattform-Admins.",
+    status: "Status",
+    statusNew: "Neu",
+    statusDone: "Erledigt",
+    statusRejected: "Abgelehnt",
+    all: "Alle",
+    loading: "Lädt …",
+    loadFailed: "Die Liste konnte nicht geladen werden.",
+    changeFailed: "Der Status konnte nicht geändert werden.",
+    empty: "Keine Rückmeldungen.",
+    bug: "Fehler",
+    wish: "Wunsch",
+    page: "Seite",
+    course: "Kurs",
+    browser: "Browser",
+    email: "E-Mail",
+    emailDeleted: "(wird beim Schließen gelöscht)",
+    done: "Erledigt",
+    reject: "Ablehnen",
+    reopen: "Wieder öffnen",
+  },
+};
+
+export const intakeEn: typeof intakeDe = {
+  login: {
+    heading: "Your next course starts with your last one",
+    text: "Log in to upload the materials from the last time you taught your course.",
+    button: "Log in with your TUM ID",
+  },
+  page: {
+    step: "Step 1",
+    heading: "Your next course starts with your last one",
+    intro:
+      "Upload the materials from the last time you taught your course: slides, module description, exam. We analyze them and get back to you with the results.",
+    thanks: "Thank you!",
+    received: "Your materials have arrived. We will get back to you as soon as the analysis is ready.",
+    uploadMore: "Upload more materials",
+    courseLabel: "Which course?",
+    optional: "(optional)",
+    coursePlaceholder: "e.g. Introduction to Software Engineering, winter term 2025/26",
+    filesLabel: "Your materials",
+    dropHint: "Drag files here or",
+    chooseFiles: "Choose files",
+    limits: (maxFiles: number) =>
+      `Up to ${maxFiles} files, at most 50 MB each and 200 MB in total. PDF, PowerPoint, Word, Excel, OpenDocument, ZIP, text.`,
+    remove: "Remove",
+    removeFile: (name: string) => `Remove ${name}`,
+    research: "Research",
+    researchTitle: "Make available for research.",
+    researchText:
+      "HESTIA is a research project; your materials help us improve the tool. We only publish results in a way that does not identify you.",
+    replicationTitle: "Publish anonymized in a replication package.",
+    replicationText:
+      "So that others can verify our results, anonymized data from your materials may become part of a published replication package.",
+    emailLabel: "Email for the results",
+    noteLabel: "What are you interested in?",
+    notePlaceholder: "e.g. How AI-proof is my exam?",
+    acceptBefore: "I accept the",
+    terms: "terms of use",
+    acceptAfter: ". I hold the necessary rights to the materials, and they contain no personal data of students.",
+    loading: "Loading …",
+    uploading: "Uploading …",
+    upload: "Upload",
+    previous: "Uploaded so far",
+    untitled: "Untitled",
+    withdraw:
+      "To withdraw your consent or have your materials deleted, an informal message to the contact address given in the imprint is enough.",
+  },
+  errors: {
+    terms: "The terms of use could not be loaded.",
+    me: "Your login could not be checked.",
+    mine: "Your submissions could not be loaded.",
+    wrongType: (name: string) => `This file type is not accepted: ${name}`,
+    tooLarge: (name: string) => `This file is larger than 50 MB: ${name}`,
+    tooMany: (max: number) => `At most ${max} files at a time.`,
+    tooLargeTotal: (size: string) =>
+      `Together the files are ${size}; at most 200 MB per upload are possible. Please upload some of them in a second round.`,
+    termsChanged: "The terms of use have changed. Please reload the page.",
+    uploadTooLarge:
+      "The upload is too large: at most 50 MB per file and 200 MB in total. Please upload some of the files in a second round.",
+    unsupportedType: "A file type is not accepted.",
+    rateLimited: "You have already reached the maximum number of uploads for the last 24 hours. Please try again later.",
+    uploadFailed: "The upload failed.",
+  },
+  uploadConfirmation: {
+    title: "Do not upload personal data",
+    saveFailed: "The confirmation could not be saved. Please try again.",
+    confirm: "Confirm and upload",
+  },
+  inactivity: {
+    title: "Welcome back",
+    text: (lastSeen: string, warned: string, days: number) =>
+      `You had not logged in since ${lastSeen}. On ${warned} we marked your account for deletion, because accounts are deleted together with their content after ${days} days without a login. This login restarts the period; your account and your content are kept.`,
+    ok: "Got it",
+  },
+  feedbackAdmin: {
+    title: "Feedback",
+    adminsOnly: "This page is for platform admins only.",
+    status: "Status",
+    statusNew: "New",
+    statusDone: "Done",
+    statusRejected: "Rejected",
+    all: "All",
+    loading: "Loading …",
+    loadFailed: "The list could not be loaded.",
+    changeFailed: "The status could not be changed.",
+    empty: "No feedback.",
+    bug: "Bug",
+    wish: "Request",
+    page: "Page",
+    course: "Course",
+    browser: "Browser",
+    email: "Email",
+    emailDeleted: "(deleted when closed)",
+    done: "Done",
+    reject: "Reject",
+    reopen: "Reopen",
+  },
+};

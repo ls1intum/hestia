@@ -1,6 +1,7 @@
 import { API_PREFIX, api, csrfHeaders } from "../api/client.ts";
 import type { Schemas } from "../api/client.ts";
 import { requestError } from "./requestError.ts";
+import { getLocale, getT } from "../i18n/index.ts";
 
 export type IntakeTerms = Schemas["TermsResponse"];
 export type IntakeMe = Schemas["MeResponse"];
@@ -21,19 +22,19 @@ const MULTIPART_RESERVE_BYTES = 1024 * 1024;
 
 export async function fetchTerms(): Promise<IntakeTerms> {
   const result = await api.GET("/api/intake/terms");
-  if (!result.data) throw requestError("Die Nutzungsbedingungen konnten nicht geladen werden.", result);
+  if (!result.data) throw requestError(getT().intake.errors.terms, result);
   return result.data;
 }
 
 export async function fetchMe(): Promise<IntakeMe> {
   const result = await api.GET("/api/intake/me");
-  if (!result.data) throw requestError("Die Anmeldung konnte nicht geprüft werden.", result);
+  if (!result.data) throw requestError(getT().intake.errors.me, result);
   return result.data;
 }
 
 export async function fetchMine(): Promise<IntakeSubmission[]> {
   const result = await api.GET("/api/intake/submissions");
-  if (!result.data) throw requestError("Ihre Einreichungen konnten nicht geladen werden.", result);
+  if (!result.data) throw requestError(getT().intake.errors.mine, result);
   return result.data;
 }
 
@@ -86,30 +87,32 @@ export async function submit(form: SubmissionForm): Promise<IntakeSubmission> {
 
 /** Why the chosen files cannot be uploaded, or null when they can. */
 export function fileSelectionError(files: File[]): string | null {
+  const e = getT().intake.errors;
   const wrongType = files.find((f) => !hasAcceptedExtension(f.name));
-  if (wrongType) return `Dieser Dateityp wird nicht angenommen: ${wrongType.name}`;
+  if (wrongType) return e.wrongType(wrongType.name);
   const tooLarge = files.find((f) => f.size > MAX_FILE_BYTES);
-  if (tooLarge) return `Diese Datei ist größer als 50 MB: ${tooLarge.name}`;
-  if (files.length > MAX_FILES) return `Höchstens ${MAX_FILES} Dateien auf einmal.`;
+  if (tooLarge) return e.tooLarge(tooLarge.name);
+  if (files.length > MAX_FILES) return e.tooMany(MAX_FILES);
   const total = files.reduce((sum, f) => sum + f.size, 0);
   if (total > MAX_TOTAL_BYTES - MULTIPART_RESERVE_BYTES) {
-    return `Zusammen sind die Dateien ${formatBytes(total)} groß, höchstens 200 MB pro Upload sind möglich. Bitte laden Sie einen Teil in einem zweiten Durchgang hoch.`;
+    return e.tooLargeTotal(formatBytes(total));
   }
   return null;
 }
 
 export function uploadFailure(status: number): string {
+  const e = getT().intake.errors;
   switch (status) {
     case 409:
-      return "Die Nutzungsbedingungen haben sich geändert. Bitte laden Sie die Seite neu.";
+      return e.termsChanged;
     case 413:
-      return "Der Upload ist zu groß: höchstens 50 MB je Datei und 200 MB insgesamt. Bitte laden Sie einen Teil in einem zweiten Durchgang hoch.";
+      return e.uploadTooLarge;
     case 415:
-      return "Ein Dateityp wird nicht angenommen.";
+      return e.unsupportedType;
     case 429:
-      return "Sie haben in den letzten 24 Stunden schon die höchste Zahl an Uploads erreicht. Bitte versuchen Sie es später wieder.";
+      return e.rateLimited;
     default:
-      return "Das Hochladen ist fehlgeschlagen.";
+      return e.uploadFailed;
   }
 }
 
@@ -146,5 +149,5 @@ export function hasAcceptedExtension(name: string): boolean {
 
 export function formatDate(iso: string | undefined): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+  return new Date(iso).toLocaleString(getLocale(), { dateStyle: "medium", timeStyle: "short" });
 }

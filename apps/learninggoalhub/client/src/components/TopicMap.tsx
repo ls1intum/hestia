@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { LearningGoal } from "../api/client.ts";
+import { useI18n } from "../hooks/use-language.tsx";
 import { TREE_ROLE_META, type TreeNode } from "../lib/goals.ts";
 import {
   BOX_W,
@@ -12,7 +13,7 @@ import {
   rowWidth,
   childCentres,
   ghostReserve,
-  LOOSE_GROUP_LABEL,
+  looseGroupLabel,
   isLooseGroup,
   looseGroupId,
   canDrill,
@@ -64,6 +65,8 @@ export default function TopicMap({
   /** The goal's attributes in the table's visible columns, shown beneath a box's wording. */
   attributesOf: (node: TreeNode) => ReactNode;
 }) {
+  const { t } = useI18n();
+  const tm = t.map.topicMap;
   const actions = { editingId, onStartEdit, onEndEdit, onDelete };
   // The focus path: a box in the first row, then one of its sub-skills.
   const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -84,7 +87,7 @@ export default function TopicMap({
     loose.length > 0
       ? [
           ...skills,
-          { goal: { id: looseGroupId(topic.goal.id!), text: LOOSE_GROUP_LABEL }, role: "skill", children: loose },
+          { goal: { id: looseGroupId(topic.goal.id!), text: looseGroupLabel() }, role: "skill", children: loose },
         ]
       : skills;
   const focused =
@@ -329,9 +332,17 @@ export default function TopicMap({
   const padRight =
     EDGE_W + Math.max(0, ...rows.map((row) => row.half + row.centre - canvasHalf));
 
-  const ghost = (label: string, color: string, tier: 2 | 3 | 4, key: string, parentId: string) => (
+  const ghost = (
+    label: string,
+    placeholder: string,
+    color: string,
+    tier: 2 | 3 | 4,
+    key: string,
+    parentId: string,
+  ) => (
     <CreationGhost
       label={label}
+      placeholder={placeholder}
       color={color}
       active={creation.activeKey === key}
       value={creation.value}
@@ -363,7 +374,7 @@ export default function TopicMap({
             />
             <CreationRow
               reserve={firstReserve}
-              ghost={ghost("New skill", TREE_ROLE_META.skill.color, 2, firstKey, topic.goal.id!)}
+              ghost={ghost(tm.newSkill, tm.describeSkill, TREE_ROLE_META.skill.color, 2, firstKey, topic.goal.id!)}
             >
               {firstRow.map((child, i) => {
                 const isFocused = focused != null && child.goal.id === focused.goal.id;
@@ -434,12 +445,12 @@ export default function TopicMap({
                               <circle cx="10" cy="10" r="7.25" />
                               <path d="M10 9v4.5M10 6.5v.01" />
                             </svg>
-                            Add sub-skills under a skill, or add a new skill first.
+                            {tm.looseGroupHint}
                           </p>
                         )
                       : secondTier === 3
-                      ? ghost("New sub-skill", TREE_ROLE_META.subSkill.color, 3, secondKey, focused.goal.id!)
-                      : ghost("New knowledge", TREE_ROLE_META.knowledge.color, 4, secondKey, focused.goal.id!)
+                      ? ghost(tm.newSubSkill, tm.describeSubSkill, TREE_ROLE_META.subSkill.color, 3, secondKey, focused.goal.id!)
+                      : ghost(tm.newKnowledge, tm.describeKnowledge, TREE_ROLE_META.knowledge.color, 4, secondKey, focused.goal.id!)
                   }
                 >
                   {focused.children.map((child, i) => {
@@ -490,7 +501,7 @@ export default function TopicMap({
                     />
                     <CreationRow
                       reserve={thirdReserve}
-                      ghost={ghost("New knowledge", TREE_ROLE_META.knowledge.color, 4, thirdKey, subFocused.goal.id!)}
+                      ghost={ghost(tm.newKnowledge, tm.describeKnowledge, TREE_ROLE_META.knowledge.color, 4, thirdKey, subFocused.goal.id!)}
                     >
                       {subFocused.children.map((leaf, i) => (
                         <div

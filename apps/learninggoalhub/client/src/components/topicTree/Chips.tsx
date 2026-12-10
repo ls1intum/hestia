@@ -10,6 +10,8 @@ import {
 } from "../../lib/goals.ts";
 import { isGrouping, tierRailColor, kindLabel, type Row } from "./model.ts";
 import { GeneratedIcon } from "./icons.tsx";
+import { useI18n } from "../../hooks/use-language.tsx";
+import { getLocale } from "../../i18n/index.ts";
 
 /**
  * Says which topics no exercise practises. This is a statement about the material, not a fault in
@@ -17,10 +19,11 @@ import { GeneratedIcon } from "./icons.tsx";
  * a warning. Every other topic leaves the cell empty.
  */
 export function TopicCoverage({ coverage }: { coverage: CoverageCounts }) {
+  const { t } = useI18n();
   const known = coverage.total - coverage.unknown;
   if (known === 0 || coverage.practised > 0) return null;
   return (
-    <Chip tone="neutral" title={`None of its ${known} sub-skills comes from an exercise`}>
+    <Chip tone="neutral" title={t.tree.chips.noExercisesTitle(known)}>
       <svg
         viewBox="0 0 20 20"
         fill="none"
@@ -34,7 +37,7 @@ export function TopicCoverage({ coverage }: { coverage: CoverageCounts }) {
         <circle cx="10" cy="10" r="7.25" />
         <path d="M10 9.25v4.25M10 6.6v.01" />
       </svg>
-      No exercises
+      {t.tree.chips.noExercises}
     </Chip>
   );
 }
@@ -89,6 +92,7 @@ export function SourceChip({
   open: boolean;
   onOpen: (trigger: HTMLElement) => void;
 }) {
+  const { t } = useI18n();
   if (row.goal.examTask) return <ExamTaskChip task={row.goal.examTask} />;
   const source = row.goal.sources?.[0];
   if (!source) {
@@ -98,7 +102,7 @@ export function SourceChip({
   }
   // The document names the source; the session is where in the course it sits. A session named
   // exactly like its file (one lecture per PDF) would only repeat the label, so it is left out.
-  const documentLabel = source.displayName || source.filename || "Source document";
+  const documentLabel = source.displayName || source.filename || t.tree.chips.sourceDocument;
   const sessionLabel = row.session && row.session !== documentLabel ? row.session : null;
   // A figure source rests on the AI's description of a slide image rather than on quoted text.
   const figure = source.evidenceKind === "FIGURE";
@@ -109,7 +113,7 @@ export function SourceChip({
       content={
         <div className="flex flex-col gap-2.5 text-xs text-hestia-text">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-hestia-accent">
-            {figure ? "From a figure in your course material" : "From your course material"}
+            {figure ? t.tree.chips.fromFigure : t.tree.chips.fromMaterial}
           </p>
           {quote && (
             <p className="line-clamp-6 border-l-[3px] border-[color-mix(in_srgb,var(--hestia-accent)_25%,transparent)] pl-2.5 leading-snug">
@@ -118,7 +122,7 @@ export function SourceChip({
           )}
           {figure && source.figureDescription && (
             <p className="line-clamp-6 border-l-[3px] border-[color-mix(in_srgb,var(--hestia-accent)_25%,transparent)] pl-2.5 leading-snug">
-              <span className="text-hestia-text-muted">AI description: </span>
+              <span className="text-hestia-text-muted">{t.tree.chips.aiDescription}</span>
               {source.figureDescription}
             </p>
           )}
@@ -127,10 +131,10 @@ export function SourceChip({
               <span className="flex min-w-0">
                 <span className="truncate">{documentLabel}</span>
                 {source.page != null && (
-                  <span className="shrink-0 whitespace-pre tabular-nums"> · p. {source.page}</span>
+                  <span className="shrink-0 whitespace-pre tabular-nums"> · {t.tree.chips.page(source.page)}</span>
                 )}
               </span>
-              {sessionLabel && <span className="block truncate">Session: {sessionLabel}</span>}
+              {sessionLabel && <span className="block truncate">{t.tree.chips.session}: {sessionLabel}</span>}
             </span>
           </div>
         </div>
@@ -140,7 +144,7 @@ export function SourceChip({
         type="button"
         disabled={disabled}
         aria-pressed={open}
-        aria-label={`Source: ${documentLabel}${source.page != null ? `, page ${source.page}` : ""}`}
+        aria-label={t.tree.chips.sourceAria(documentLabel, source.page ?? undefined)}
         onClick={(e) => {
           e.stopPropagation();
           onOpen(e.currentTarget);
@@ -164,7 +168,7 @@ export function SourceChip({
               strokeLinecap="round"
               strokeLinejoin="round"
               role="img"
-              aria-label="Figure source"
+              aria-label={t.tree.chips.figureSource}
               className="h-3.5 w-3.5 shrink-0"
             >
               <rect x="3" y="4" width="14" height="12" rx="2" />
@@ -174,12 +178,12 @@ export function SourceChip({
           )}
           <span className="min-w-0 truncate">{documentLabel}</span>
           {source.page != null && (
-            <span className="shrink-0 tabular-nums">· p. {source.page}</span>
+            <span className="shrink-0 tabular-nums">· {t.tree.chips.page(source.page)}</span>
           )}
         </span>
         {sessionLabel && (
           <span className="max-w-full truncate">
-            Session: {sessionLabel}
+            {t.tree.chips.session}: {sessionLabel}
           </span>
         )}
       </button>
@@ -193,14 +197,17 @@ export function SourceChip({
  * exam is told apart by the day it was submitted.
  */
 export function ExamTaskChip({ task }: { task: ExamTask }) {
+  const { t } = useI18n();
   const exam = task.submittedAt
-    ? `Exam of ${new Date(task.submittedAt).toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      })}`
-    : "Exam";
-  const taskLabel = task.taskNumber != null ? `Task ${task.taskNumber}` : "Task";
+    ? t.tree.chips.examOf(
+        new Date(task.submittedAt).toLocaleDateString(getLocale(), {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        }),
+      )
+    : t.tree.chips.exam;
+  const taskLabel = t.tree.chips.task(task.taskNumber ?? undefined);
   const context = task.context?.trim();
   return (
     <InfoTooltip
@@ -208,7 +215,7 @@ export function ExamTaskChip({ task }: { task: ExamTask }) {
       content={
         <div className="flex flex-col gap-2.5 text-xs text-hestia-text">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-hestia-accent">
-            From an exam task
+            {t.tree.chips.fromExamTask}
           </p>
           {task.text && (
             <p className="line-clamp-6 border-l-[3px] border-[color-mix(in_srgb,var(--hestia-accent)_25%,transparent)] pl-2.5 leading-snug">
@@ -217,7 +224,7 @@ export function ExamTaskChip({ task }: { task: ExamTask }) {
           )}
           {context && (
             <p className="line-clamp-4 leading-snug text-hestia-text-muted">
-              <span className="font-medium">Context: </span>
+              <span className="font-medium">{t.tree.chips.context}</span>
               {context}
             </p>
           )}
@@ -230,7 +237,7 @@ export function ExamTaskChip({ task }: { task: ExamTask }) {
     >
       <span
         tabIndex={0}
-        aria-label={`Source: ${exam}, ${taskLabel}`}
+        aria-label={t.tree.chips.examSourceAria(exam, taskLabel)}
         // Reading the task is not a click on the row it sits in.
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
@@ -252,6 +259,7 @@ export const GENERATED_FROM_SHOWN = 6;
  * way back to the slides; a topic has nothing so direct to point at, so it stays a plain label.
  */
 export function GeneratedChip({ members, inline = false }: { members?: Row[]; inline?: boolean }) {
+  const { t } = useI18n();
   const chip = (
     <span
       className={`flex max-w-full min-w-0 rounded-md border border-dashed border-hestia-text-muted/60 px-1.5 py-0.5 text-left ${
@@ -260,11 +268,11 @@ export function GeneratedChip({ members, inline = false }: { members?: Row[]; in
     >
       <span className="flex shrink-0 items-center gap-1">
         <GeneratedIcon />
-        Generated
+        {t.tree.chips.generated}
       </span>
       {members != null && members.length > 0 && (
         <span className="min-w-0 truncate">
-          from {members.length} {tierNoun("subSkill", members.length)}
+          {t.tree.chips.generatedFromCount(members.length, tierNoun("subSkill", members.length))}
         </span>
       )}
     </span>
@@ -276,17 +284,17 @@ export function GeneratedChip({ members, inline = false }: { members?: Row[]; in
       content={
         <div className="flex flex-col gap-2 text-xs text-hestia-text">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-hestia-text-muted">
-            Generated from
+            {t.tree.chips.generatedFrom}
           </p>
           <ul className="flex flex-col gap-1">
             {members.slice(0, GENERATED_FROM_SHOWN).map((member) => {
               const source = member.goal.sources?.[0];
               const where = source
-                ? `${source.displayName || source.filename || ""}${source.page != null ? ` · p. ${source.page}` : ""}`
+                ? `${source.displayName || source.filename || ""}${source.page != null ? ` · ${t.tree.chips.page(source.page)}` : ""}`
                 : member.goal.creationProvenance === "USER_CREATED"
-                  ? "Manual"
+                  ? t.goals.kind.MANUAL
                   : member.goal.creationProvenance === "WIZARD_AI_SUBTREE"
-                    ? "AI-inferred"
+                    ? t.goals.kind.AI_INFERRED
                     : "";
               return (
                 <li key={member.id} className="flex min-w-0 flex-col">
@@ -298,7 +306,7 @@ export function GeneratedChip({ members, inline = false }: { members?: Row[]; in
           </ul>
           {members.length > GENERATED_FROM_SHOWN && (
             <p className="text-hestia-text-muted">
-              +{members.length - GENERATED_FROM_SHOWN} more
+              {t.tree.row.more(members.length - GENERATED_FROM_SHOWN)}
             </p>
           )}
         </div>

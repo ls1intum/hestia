@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type ExtractionStatus } from "../../api/client.ts";
 import Button from "../Button.tsx";
+import { useI18n } from "../../hooks/use-language.tsx";
 
 /**
  * A failed run: what failed, and a retry. A run that failed only while building the tree, with its
@@ -17,6 +18,8 @@ export function RunFailure({
   courseId?: string | null;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
+  const tf = t.extraction.failure;
   const queryClient = useQueryClient();
   const treeOnlyRetry = status?.status === "FAILED"
     && status.phase === "SYNTHESIZING"
@@ -25,7 +28,7 @@ export function RunFailure({
 
   const retryMutation = useMutation({
     mutationFn: async () => {
-      if (courseId == null) throw new Error("Course is unavailable.");
+      if (courseId == null) throw new Error(tf.courseUnavailable);
       const result = treeOnlyRetry
         ? await api.POST("/api/courses/{courseId}/competency-tree", {
             params: { path: { courseId }, query: { force: false } },
@@ -36,10 +39,10 @@ export function RunFailure({
       if (result.error || !result.data) {
         throw new Error(
           result.response.status === 409
-            ? "Another extraction or tree rebuild is already running. Please wait."
+            ? tf.alreadyRunning
             : treeOnlyRetry
-              ? "Could not rebuild the Topic tree. The extracted goals are still saved."
-              : "Could not restart the extraction.",
+              ? tf.treeRetryFailed
+              : tf.restartFailed,
       );
     }
     },
@@ -59,10 +62,8 @@ export function RunFailure({
       <div className="rounded-lg bg-[color-mix(in_srgb,var(--hestia-danger)_12%,var(--hestia-surface))] px-3 py-3 text-sm text-hestia-danger">
         <p className="font-medium">
           {failedSessions > 0
-            ? failedSessions === 1
-              ? "One session could not be analysed. No partial Topic tree was saved."
-              : `${failedSessions} sessions could not be analysed. No partial Topic tree was saved.`
-            : error ?? "Extraction failed."}
+            ? tf.sessionsFailed(failedSessions)
+            : error ?? tf.extractionFailed}
         </p>
         {failedSessionNames.length > 0 && (
           <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
@@ -77,7 +78,7 @@ export function RunFailure({
       )}
       <div className="flex justify-end gap-2">
         <Button variant="neutral" className="h-9" onClick={onClose}>
-          Close
+          {t.common.close}
         </Button>
         <Button
           className="h-9"
@@ -85,8 +86,8 @@ export function RunFailure({
           disabled={retryMutation.isPending || courseId == null}
         >
           {retryMutation.isPending
-            ? treeOnlyRetry ? "Rebuilding tree…" : "Retrying…"
-            : treeOnlyRetry ? "Retry Topic tree" : "Retry extraction"}
+            ? treeOnlyRetry ? tf.rebuildingTree : tf.retrying
+            : treeOnlyRetry ? tf.retryTree : tf.retryExtraction}
         </Button>
       </div>
     </div>

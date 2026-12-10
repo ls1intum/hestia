@@ -2,6 +2,8 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Button from "./Button.tsx";
 import MarkdownText from "./MarkdownText.tsx";
 import { useFocusTrap } from "../lib/useFocusTrap.ts";
+import { useI18n } from "../hooks/use-language.tsx";
+import { getLocale } from "../i18n/index.ts";
 import {
   acknowledgeInactivityNotices,
   confirmUploads,
@@ -44,6 +46,7 @@ function Overlay({ titleId, onCancel, children }: { titleId: string; onCancel?: 
  * of others; the confirmation is recorded in core and counts for all three tools.
  */
 export function UploadConfirmationDialog() {
+  const { t } = useI18n();
   const titleId = useId();
   const [notice, setNotice] = useState<UploadConfirmation | null>(null);
   const [checked, setChecked] = useState(false);
@@ -80,13 +83,13 @@ export function UploadConfirmationDialog() {
       finish(true);
     } catch {
       setBusy(false);
-      setError("Die Bestätigung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.");
+      setError(t.intake.uploadConfirmation.saveFailed);
     }
   };
 
   return (
     <Overlay titleId={titleId} onCancel={busy ? undefined : () => finish(false)}>
-      <h3 id={titleId} className="text-lg text-hestia-text">Keine personenbezogenen Daten hochladen</h3>
+      <h3 id={titleId} className="text-lg text-hestia-text">{t.intake.uploadConfirmation.title}</h3>
       <div className="mt-3 text-sm leading-relaxed text-hestia-text-muted">
         <MarkdownText text={notice.text} />
       </div>
@@ -103,23 +106,24 @@ export function UploadConfirmationDialog() {
       {error && <p className="mt-3 text-sm text-hestia-danger">{error}</p>}
       <div className="mt-6 flex justify-end gap-2">
         <Button variant="neutral" onClick={() => finish(false)} disabled={busy}>
-          Abbrechen
+          {t.common.cancel}
         </Button>
         <Button variant="primary" onClick={() => void confirm()} disabled={busy || !checked}>
-          Bestätigen und hochladen
+          {t.intake.uploadConfirmation.confirm}
         </Button>
       </div>
     </Overlay>
   );
 }
 
-const date = (iso: string) => new Date(iso).toLocaleDateString("de-DE");
+const date = (iso: string) => new Date(iso).toLocaleDateString(getLocale());
 
 /**
  * After a login: if the account was warned for inactivity while the user was away, says so once.
  * The login itself has already reset the deletion period.
  */
 export function InactivityNoticeDialog() {
+  const { t } = useI18n();
   const titleId = useId();
   const [notice, setNotice] = useState<InactivityNotice | null>(null);
 
@@ -138,16 +142,13 @@ export function InactivityNoticeDialog() {
 
   return (
     <Overlay titleId={titleId} onCancel={close}>
-      <h3 id={titleId} className="text-lg text-hestia-text">Willkommen zurück</h3>
+      <h3 id={titleId} className="text-lg text-hestia-text">{t.intake.inactivity.title}</h3>
       <p className="mt-2 text-sm leading-relaxed text-hestia-text-muted">
-        Sie hatten sich seit dem {date(notice.lastSeenAt)} nicht mehr angemeldet. Am {date(notice.warnedAt)} haben
-        wir Ihr Konto zur Löschung vorgemerkt, weil Konten nach {notice.deleteAfterDays} Tagen ohne Anmeldung mit
-        ihren Inhalten gelöscht werden. Mit dieser Anmeldung beginnt die Frist neu; Ihr Konto und Ihre Inhalte
-        bleiben erhalten.
+        {t.intake.inactivity.text(date(notice.lastSeenAt), date(notice.warnedAt), notice.deleteAfterDays)}
       </p>
       <div className="mt-6 flex justify-end">
         <Button variant="primary" onClick={close}>
-          Verstanden
+          {t.intake.inactivity.ok}
         </Button>
       </div>
     </Overlay>

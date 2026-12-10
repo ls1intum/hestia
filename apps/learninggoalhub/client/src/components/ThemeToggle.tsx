@@ -1,16 +1,19 @@
 import { useTheme } from "../theme/context.ts";
+import { useI18n } from "../hooks/use-language.tsx";
 
 /** Sun/moon toggle that flips between light and dark, reflecting the currently resolved theme. */
 export default function ThemeToggle() {
   const { resolved, toggle } = useTheme();
   const isDark = resolved === "dark";
+  const { t } = useI18n();
+  const label = isDark ? t.common.lightMode : t.common.darkMode;
 
   return (
     <button
       type="button"
       onClick={toggle}
-      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      aria-label={label}
+      title={label}
       className="inline-flex h-9 w-9 items-center justify-center rounded-md text-hestia-text transition-colors hover:bg-hestia-primary-muted"
     >
       {isDark ? (

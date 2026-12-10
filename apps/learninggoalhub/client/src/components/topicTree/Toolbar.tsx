@@ -4,6 +4,7 @@ import Button from "../Button.tsx";
 import type { AttributeKey, ColumnKey, ColumnPrefs, Layout } from "./model.ts";
 import { COLUMN_BY_KEY, ATTRIBUTE_KEYS } from "./columns.ts";
 import { DiagramIcon, TableIcon, SlidersIcon } from "./icons.tsx";
+import { useI18n } from "../../hooks/use-language.tsx";
 
 /**
  * Toolbar menu choosing which attribute columns the grid shows. The learning-goal column is listed
@@ -32,6 +33,7 @@ export function DisplayMenu({
   onToggleHidden: (key: AttributeKey) => void;
   onReset: () => void;
 }) {
+  const { t } = useI18n();
   const customised =
     prefs.hidden.length > 0 ||
     Object.keys(prefs.widths).length > 0 ||
@@ -46,9 +48,9 @@ export function DisplayMenu({
         onClick={onToggleOpen}
       >
         <SlidersIcon />
-        Display
+        {t.tree.display.button}
         {prefs.hidden.length > 0 && (
-          <span className="text-xs text-hestia-text-muted">({prefs.hidden.length} hidden)</span>
+          <span className="text-xs text-hestia-text-muted">{t.tree.display.hidden(prefs.hidden.length)}</span>
         )}
         <svg
           viewBox="0 0 20 20"
@@ -69,13 +71,13 @@ export function DisplayMenu({
           onClose={onClose}
           className="flex w-64 flex-col gap-3 rounded-lg border border-hestia-border bg-hestia-surface p-3 shadow-lg"
         >
-          <div role="dialog" aria-label="Display options" className="flex min-h-0 flex-1 flex-col gap-3">
+          <div role="dialog" aria-label={t.tree.display.dialog} className="flex min-h-0 flex-1 flex-col gap-3">
             <div>
-              <p className="mb-1.5 text-xs font-semibold text-hestia-text-muted">Goal names</p>
+              <p className="mb-1.5 text-xs font-semibold text-hestia-text-muted">{t.tree.display.goalNames}</p>
               <WordingSwitch full={fullWording} onChange={onChangeWording} />
             </div>
             <div className="flex min-h-0 flex-col">
-              <p className="mb-1 text-xs font-semibold text-hestia-text-muted">Columns</p>
+              <p className="mb-1 text-xs font-semibold text-hestia-text-muted">{t.tree.display.columns}</p>
               <div className="-mx-1.5 min-h-0 flex-1 overflow-y-auto">
                 {(["text", ...prefs.order] as ColumnKey[]).map((key) => {
                   const locked = key === "text";
@@ -99,7 +101,7 @@ export function DisplayMenu({
                 })}
               </div>
               <p className="mt-1.5 text-xs leading-snug text-hestia-text-muted">
-                Drag a header to move its column, or its right edge to resize it.
+                {t.tree.display.hint}
               </p>
             </div>
             <div className="flex justify-between gap-2 border-t border-hestia-border pt-2">
@@ -109,14 +111,14 @@ export function DisplayMenu({
                 disabled={!customised}
                 className="text-xs font-semibold text-hestia-primary transition hover:text-hestia-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Reset columns
+                {t.tree.display.reset}
               </button>
               <button
                 type="button"
                 onClick={onClose}
                 className="text-xs font-semibold text-hestia-primary transition hover:text-hestia-primary-hover"
               >
-                Done
+                {t.tree.display.done}
               </button>
             </div>
           </div>
@@ -138,14 +140,15 @@ export function LayoutSwitch({
   layout: Layout;
   onChange: (layout: Layout) => void;
 }) {
+  const { t } = useI18n();
   const options: { key: Layout; label: string; icon: ReactNode }[] = [
-    { key: "table", label: "Table", icon: <TableIcon /> },
-    { key: "diagram", label: "Diagram", icon: <DiagramIcon /> },
+    { key: "table", label: t.tree.layout.table, icon: <TableIcon /> },
+    { key: "diagram", label: t.tree.layout.diagram, icon: <DiagramIcon /> },
   ];
   return (
     <div
       role="tablist"
-      aria-label="Tree layout"
+      aria-label={t.tree.layout.label}
       className="inline-flex h-9 gap-0.5 rounded-md border border-hestia-border bg-hestia-surface p-[3px]"
     >
       {options.map((option) => {
@@ -180,14 +183,15 @@ export function WordingSwitch({
   full: boolean;
   onChange: (full: boolean) => void;
 }) {
+  const { t } = useI18n();
   const options = [
-    { full: false, label: "Short" },
-    { full: true, label: "Full" },
+    { full: false, label: t.tree.display.short },
+    { full: true, label: t.tree.display.full },
   ];
   return (
     <div
       role="radiogroup"
-      aria-label="Goal names"
+      aria-label={t.tree.display.goalNames}
       className="flex h-8 gap-0.5 rounded-md border border-hestia-border bg-hestia-surface p-[3px]"
     >
       {options.map((option) => {

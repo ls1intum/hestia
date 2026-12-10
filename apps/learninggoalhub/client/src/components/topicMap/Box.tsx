@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { LearningGoal } from "../../api/client.ts";
+import { useI18n } from "../../hooks/use-language.tsx";
 import { RenameField, RowAction } from "../GoalInlineEditing.tsx";
 import { RoleBadge, AiInferredBadge, ManualBadge } from "../GoalBadges.tsx";
 import {
@@ -65,6 +66,7 @@ export function Box({
   /** The goal's attributes in the table's visible columns. */
   attributes: ReactNode;
 }) {
+  const { t } = useI18n();
   const meta = TREE_ROLE_META[node.role];
   const outline = group ? "var(--hestia-text-muted)" : meta.color;
   const editing = actions.editingId === node.goal.id;
@@ -132,14 +134,14 @@ export function Box({
         // Revealed on hover (or keyboard focus) like a table row's, floating over the box's corner.
         <span className="absolute right-1.5 top-1.5 z-[1] flex items-center gap-0.5 rounded-md border border-hestia-border bg-hestia-surface p-0.5 opacity-0 shadow-sm transition focus-within:opacity-100 group-hover:opacity-100">
           <RowAction
-            label="Rename goal"
+            label={t.map.topicMap.renameGoal}
             onClick={() => actions.onStartEdit(node.goal)}
             className="hover:bg-hestia-primary-muted hover:text-hestia-text"
           >
             <path d="M13.5 3.5l3 3L7 16l-3.7.7L4 13z" />
           </RowAction>
           <RowAction
-            label="Delete goal"
+            label={t.map.topicMap.deleteGoal}
             onClick={() => actions.onDelete(node.goal)}
             className="hover:bg-hestia-danger hover:text-hestia-on-danger"
           >

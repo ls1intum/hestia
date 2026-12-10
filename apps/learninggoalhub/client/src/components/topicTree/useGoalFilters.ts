@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { COLUMNS } from "./columns.ts";
+import { useI18n } from "../../hooks/use-language.tsx";
 import {
   BLOOM_ORDER,
   COVERAGE_ORDER,
@@ -38,6 +39,7 @@ export type FilterChip = {
  * only while the same filter holds.
  */
 export function useGoalFilters(rows: Row[], byId: Map<string, Row>) {
+  const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Record<FilterKey, Set<string>>>(noFilters);
 
@@ -176,8 +178,8 @@ export function useGoalFilters(rows: Row[], byId: Map<string, Row>) {
   const activeChips: FilterChip[] = [];
   if (search.trim())
     activeChips.push({
-      label: "Search",
-      value: `“${search.trim()}”`,
+      label: t.tree.filters.search,
+      value: t.tree.filters.searchValue(search.trim()),
       count: matchCount,
       onRemove: () => setSearch(""),
     });

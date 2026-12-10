@@ -1,3 +1,4 @@
+import { getT } from "../../i18n/index.ts";
 import type { AttributeKey, ColumnKey, ColumnPrefs, FilterKey } from "./model.ts";
 
 export const COLUMN_PREFS_KEY = "learninggoalhub.competencyTable.columns";
@@ -7,21 +8,23 @@ export const MIN_GOAL_COLUMN_WIDTH = 160;
 
 export const COLUMNS: {
   key: ColumnKey;
-  label: string;
-  /** Starting width in pixels; the learning-goal column also takes all the free space until resized. */
+  /** Follows the UI language. */
+  readonly label: string;
+  /** Starting width in pixels, wide enough for the German labels (Teilfertigkeit, KI-erschlossen);
+   * the learning-goal column also takes all the free space until resized. */
   width: number;
   /** The attributes the column's funnel filters on; Source offers both its document and session. */
   filterKeys?: FilterKey[];
 }[] = [
-  { key: "text", label: "Learning goal", width: 240 },
-  { key: "role", label: "Tier", width: 80, filterKeys: ["role"] },
-  { key: "coverage", label: "Coverage", width: 120, filterKeys: ["coverage"] },
-  { key: "kind", label: "Kind", width: 84, filterKeys: ["kind"] },
-  { key: "bloom", label: "Bloom", width: 132, filterKeys: ["bloom"] },
-  { key: "solo", label: "SOLO", width: 156, filterKeys: ["solo"] },
+  { key: "text", get label() { return getT().tree.columns.text; }, width: 240 },
+  { key: "role", get label() { return getT().tree.columns.role; }, width: 112, filterKeys: ["role"] },
+  { key: "coverage", get label() { return getT().tree.columns.coverage; }, width: 120, filterKeys: ["coverage"] },
+  { key: "kind", get label() { return getT().tree.columns.kind; }, width: 112, filterKeys: ["kind"] },
+  { key: "bloom", get label() { return getT().tree.columns.bloom; }, width: 132, filterKeys: ["bloom"] },
+  { key: "solo", get label() { return getT().tree.columns.solo; }, width: 156, filterKeys: ["solo"] },
   {
     key: "source",
-    label: "Source",
+    get label() { return getT().tree.columns.source; },
     width: 168,
     filterKeys: ["document", "session"],
   },

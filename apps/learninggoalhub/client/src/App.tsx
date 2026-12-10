@@ -9,6 +9,7 @@ import FeedbackAdminPage from "./pages/FeedbackAdminPage.tsx";
 import { INTAKE_PATH, rememberReturn, takeReturn } from "./lib/intake.ts";
 import { InactivityNoticeDialog, UploadConfirmationDialog } from "./components/PrivacyDialogs.tsx";
 import { FeedbackButton, type FeedbackClasses } from "./components/FeedbackButton.tsx";
+import { useI18n } from "./hooks/use-language.tsx";
 
 const FEEDBACK_CLASSES: FeedbackClasses = {
   button:
@@ -27,6 +28,9 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const onIntake = location.pathname.startsWith(INTAKE_PATH);
+  // Consuming the language here renders the whole app again when it changes, so labels read
+  // through getT() outside components follow as well.
+  const { t } = useI18n();
 
   useEffect(() => {
     const handleUnauthorized = () => setIsAuthenticated(false);
@@ -48,15 +52,15 @@ export default function App() {
         <div className="flex h-full flex-col items-center justify-center pt-24 text-center">
           {onIntake ? (
             <>
-              <h1 className="mb-2 text-2xl font-bold">Die nächste Veranstaltung beginnt mit der letzten</h1>
+              <h1 className="mb-2 text-2xl font-bold">{t.intake.login.heading}</h1>
               <p className="mb-6 max-w-md text-hestia-text-muted">
-                Melden Sie sich an, um die Unterlagen Ihrer letzten Durchführung hochzuladen.
+                {t.intake.login.text}
               </p>
             </>
           ) : (
             <>
-              <h1 className="mb-2 text-2xl font-bold">Welcome to LearningGoalHub</h1>
-              <p className="mb-6 text-hestia-text-muted">Please log in to view and manage your courses.</p>
+              <h1 className="mb-2 text-2xl font-bold">{t.common.login.heading}</h1>
+              <p className="mb-6 text-hestia-text-muted">{t.common.login.text}</p>
             </>
           )}
           <a
@@ -64,7 +68,7 @@ export default function App() {
             onClick={() => rememberReturn(location.pathname)}
             className="inline-flex items-center rounded-md bg-hestia-primary px-4 py-2 text-sm font-medium text-hestia-on-primary hover:bg-hestia-primary-muted transition-colors"
           >
-            {onIntake ? "Mit TUM-Kennung anmelden" : "Log in with TUM"}
+            {onIntake ? t.intake.login.button : t.common.login.button}
           </a>
         </div>
       </Layout>
@@ -86,6 +90,7 @@ export default function App() {
         tool="LEARNINGGOALHUB"
         courseId={matchPath("/courses/:courseId", location.pathname)?.params.courseId}
         classes={FEEDBACK_CLASSES}
+        texts={t.common.feedback}
       />
     </Layout>
   );

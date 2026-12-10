@@ -10,19 +10,23 @@ import Button from "../components/Button.tsx";
 import { fetchAllGoals } from "../lib/fetchGoals.ts";
 import NotFoundPage from "./NotFoundPage.tsx";
 import { requestError } from "../lib/requestError.ts";
+import { useI18n } from "../hooks/use-language.tsx";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function CoursePage() {
   const { courseId: courseIdParam } = useParams();
+  const { t } = useI18n();
   // Only a UUID reaches the server; "/courses/abc" is a plain not-found.
-  if (!UUID.test(courseIdParam ?? "")) return <NotFoundPage message="There is no such course." />;
+  if (!UUID.test(courseIdParam ?? "")) return <NotFoundPage message={t.courses.coursePage.noSuchCourse} />;
   return <CourseView key={courseIdParam} courseId={courseIdParam!} />;
 }
 
 function CourseView({ courseId }: { courseId: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { t } = useI18n();
+  const tp = t.courses.coursePage;
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [goalToDelete, setGoalToDelete] = useState<LearningGoal | null>(null);
@@ -37,7 +41,7 @@ function CourseView({ courseId }: { courseId: string }) {
       });
       // null, not an error: a missing course is an answer, so it is neither retried nor shown as a failure.
       if (response.status === 404) return null;
-      if (error || !data) throw new Error("Could not load the course.");
+      if (error || !data) throw new Error(tp.loadFailed);
       return data;
     },
   });
@@ -72,7 +76,7 @@ function CourseView({ courseId }: { courseId: string }) {
       const result = await api.GET("/api/courses/{courseId}/extract/status", {
         params: { path: { courseId } },
       });
-      if (result.error) throw new Error("Could not load the extraction status.");
+      if (result.error) throw new Error(t.courses.course.statusLoadFailed);
       return result.data ?? null;
     },
     // Also read for the review, which reports what the run that built the tree left out.
@@ -94,7 +98,7 @@ function CourseView({ courseId }: { courseId: string }) {
       const { error } = await api.POST("/api/courses/{id}/skills-reviewed", {
         params: { path: { id: courseId } },
       });
-      if (error) throw new Error("Could not record the skill review as done. It will be offered again.");
+      if (error) throw new Error(tp.markReviewedFailed);
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: ["course", courseId] });
@@ -110,8 +114,8 @@ function CourseView({ courseId }: { courseId: string }) {
       if (result.error || !result.data) {
         throw new Error(
           result.response.status === 409
-            ? "Another extraction is already running. Start this one once it finishes."
-            : "Could not start the analysis.",
+            ? tp.startConflict
+            : tp.startFailed,
         );
       }
     },
@@ -129,7 +133,7 @@ function CourseView({ courseId }: { courseId: string }) {
       const { error, response } = await api.DELETE("/api/courses/{id}", {
         params: { path: { id: courseId } },
       });
-      if (error) throw requestError("Could not delete the course.", { error, response });
+      if (error) throw requestError(t.courses.course.deleteFailed, { error, response });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["courses"] });
@@ -154,7 +158,7 @@ function CourseView({ courseId }: { courseId: string }) {
           body,
         },
       );
-      if (error) throw requestError("Could not update the learning goal.", { error, response });
+      if (error) throw requestError(tp.updateGoalFailed, { error, response });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["goals", courseId] });
@@ -167,7 +171,7 @@ function CourseView({ courseId }: { courseId: string }) {
         "/api/courses/{courseId}/learning-goals/{goalId}",
         { params: { path: { courseId, goalId } } },
       );
-      if (error) throw requestError("Could not delete the learning goal.", { error, response });
+      if (error) throw requestError(tp.deleteGoalFailed, { error, response });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["goals", courseId] });
@@ -195,10 +199,10 @@ function CourseView({ courseId }: { courseId: string }) {
   const goals: LearningGoal[] = useMemo(() => goalsQuery.data ?? [], [goalsQuery.data]);
 
   if (courseQuery.data === null) {
-    return <NotFoundPage message="This course does not exist or was deleted." />;
+    return <NotFoundPage message={tp.notFound} />;
   }
 
-  const courseName = courseQuery.data?.name ?? "Course";
+  const courseName = courseQuery.data?.name ?? tp.fallbackName;
   return (
     <div className="flex flex-col gap-4">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
@@ -229,10 +233,10 @@ function CourseView({ courseId }: { courseId: string }) {
         {extractionProblem && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hestia-danger/40 bg-hestia-danger/10 px-4 py-3 text-sm text-hestia-text">
             <span>
-              The latest extraction did not finish, so this course may not contain a complete Topic tree.
+              {tp.extractionProblem}
             </span>
             <Button size="sm" onClick={() => setExtractionModalOpen(true)}>
-              View error and retry
+              {tp.viewErrorRetry}
             </Button>
           </div>
         )}
@@ -240,11 +244,10 @@ function CourseView({ courseId }: { courseId: string }) {
         {extractionNotStarted && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hestia-border bg-hestia-surface px-4 py-3 text-sm text-hestia-text">
             <span>
-              {course.documentCount === 1 ? "1 document" : `${course.documentCount} documents`}{" "}
-              uploaded, not analysed yet.
+              {tp.notAnalysed(course.documentCount ?? 0)}
             </span>
             <Button size="sm" onClick={() => startMutation.mutate()} disabled={startMutation.isPending}>
-              {startMutation.isPending ? "Starting…" : "Start analysis"}
+              {startMutation.isPending ? tp.starting : tp.startAnalysis}
             </Button>
           </div>
         )}
@@ -261,7 +264,7 @@ function CourseView({ courseId }: { courseId: string }) {
             statusUnavailable={extractionStatusQuery.isError}
             error={
               extractionStatusQuery.data?.status === "FAILED"
-                ? extractionStatusQuery.data.error ?? "Extraction failed."
+                ? extractionStatusQuery.data.error ?? t.courses.course.extractionFailed
                 : null
             }
             courseId={courseId}
@@ -278,10 +281,10 @@ function CourseView({ courseId }: { courseId: string }) {
 
         {confirmDelete && (
           <ConfirmDialog
-            title="Delete course?"
-            message={`This permanently removes "${courseName}" and all of its learning goals, together with every session and exam filed under it in Workshopper and ExamLense. This cannot be undone.`}
+            title={t.courses.course.deleteTitle}
+            message={t.courses.course.deleteMessage(courseName)}
             confirmLabel={
-              deleteMutation.isPending ? "Deleting…" : "Delete course"
+              deleteMutation.isPending ? t.courses.course.deleting : t.courses.course.deleteCourse
             }
             busy={deleteMutation.isPending}
             onConfirm={() => deleteMutation.mutate()}
@@ -291,10 +294,10 @@ function CourseView({ courseId }: { courseId: string }) {
 
         {goalToDelete && (
           <ConfirmDialog
-            title="Delete learning goal?"
-            message={`This permanently removes "${goalToDelete.text}" and everything beneath it in the Topic tree, together with their sources and relationships. This cannot be undone.`}
+            title={tp.deleteGoalTitle}
+            message={tp.deleteGoalMessage(goalToDelete.text ?? "")}
             confirmLabel={
-              deleteGoalMutation.isPending ? "Deleting…" : "Delete goal"
+              deleteGoalMutation.isPending ? t.courses.course.deleting : tp.deleteGoal
             }
             busy={deleteGoalMutation.isPending}
             error={
@@ -312,7 +315,7 @@ function CourseView({ courseId }: { courseId: string }) {
 
         {/* States */}
         {goalsQuery.isLoading && (
-          <p className="text-sm text-hestia-text-muted">Loading…</p>
+          <p className="text-sm text-hestia-text-muted">{t.courses.course.loading}</p>
         )}
         {goalsQuery.isError && (
           <p className="text-sm text-hestia-danger">
@@ -321,7 +324,7 @@ function CourseView({ courseId }: { courseId: string }) {
         )}
         {!goalsQuery.isLoading && goals.length === 0 && (
           <p className="rounded-xl border border-dashed border-hestia-border p-8 text-center text-sm text-hestia-text-muted">
-            No learning goals yet for this course.
+            {tp.noGoals}
           </p>
         )}
       </div>
@@ -368,6 +371,8 @@ function CourseMenu({
   onReview?: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useI18n();
+  const tp = t.courses.coursePage;
   const [open, setOpen] = useState(false);
   const ref = useDismissable<HTMLDivElement>(open, () => setOpen(false));
 
@@ -379,7 +384,7 @@ function CourseMenu({
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="More actions"
+        aria-label={tp.moreActions}
       >
         <svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
           <circle cx="10" cy="4" r="1.6" />
@@ -414,7 +419,7 @@ function CourseMenu({
                 <path d="M4 5h12M4 10h12M4 15h7" />
                 <path d="M14 15l1.5 1.5L18 14" />
               </svg>
-              Review skills
+              {tp.reviewSkills}
             </button>
           )}
           <a
@@ -435,7 +440,7 @@ function CourseMenu({
               <path d="M10 3v9m0 0l-3-3m3 3l3-3" />
               <path d="M4 15v2h12v-2" />
             </svg>
-            Export CSV
+            {tp.exportCsv}
           </a>
           <button
             type="button"
@@ -457,7 +462,7 @@ function CourseMenu({
             >
               <path d="M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10" />
             </svg>
-            Delete course
+            {t.courses.course.deleteCourse}
           </button>
         </div>
       )}
