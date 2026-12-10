@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -87,7 +88,8 @@ class SolutionParseServiceTest {
     @Test
     void sendsTheTaskListAndThePageImagesToTheLogosParserWithTheForcedTool() {
         when(gateway.chat(any())).thenReturn(answer(List.of(
-            Map.of("task_id", TASK_A.toString(), "reference_answer", "final"))));
+            Map.of("task_id", TASK_A.toString(), "reference_answer", "final"),
+            Map.of("task_id", TASK_B.toString(), "reference_answer", "also final"))));
 
         service.run(EXAM, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
 
@@ -97,10 +99,29 @@ class SolutionParseServiceTest {
         assertThat(request.model().provider()).isEqualTo(Provider.LOGOS);
         assertThat(request.model().external()).isFalse();
         assertThat(request.purpose()).isEqualTo("exam-solution");
+        assertThat(request.temperature()).isEqualTo(0.0);
         assertThat(request.tool().name()).isEqualTo("submit_reference_answers");
         List<LlmContent.ContentPart> parts = ((LlmContent.MultipartContent) request.user()).parts();
         assertThat(((LlmContent.TextPart) parts.getFirst()).text()).contains("id=" + TASK_A, "points=2");
         assertThat(parts).filteredOn(p -> p instanceof LlmContent.ImageUrlPart).hasSize(2);
+    }
+
+    @Test
+    void tasksTheModelSkippedAreAskedForOnceMoreOnTheirOwn() {
+        when(gateway.chat(any()))
+            .thenReturn(answer(List.of(Map.of("task_id", TASK_A.toString(), "reference_answer", "first"))))
+            .thenReturn(answer(List.of(Map.of("task_id", TASK_B.toString(), "reference_answer", "second"))));
+
+        service.run(EXAM, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
+
+        ArgumentCaptor<LlmRequest> sent = ArgumentCaptor.forClass(LlmRequest.class);
+        verify(gateway, times(2)).chat(sent.capture());
+        String retryTasks = ((LlmContent.TextPart) ((LlmContent.MultipartContent) sent.getAllValues().get(1).user())
+            .parts().getFirst()).text();
+        assertThat(retryTasks).contains("id=" + TASK_B).doesNotContain("id=" + TASK_A);
+        verify(tasks).updateReferenceAnswer(TASK_A, EXAM, "first");
+        verify(tasks).updateReferenceAnswer(TASK_B, EXAM, "second");
+        verify(exams).finishSolutionParsing(EXAM, "done", null);
     }
 
     @Test

@@ -24,6 +24,7 @@ import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
 import de.tum.cit.hestia.core.OrgContext;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -168,16 +169,13 @@ public class SolutionParseService {
                 finish(examId, ERR_NO_TASKS);
                 return;
             }
-            LlmResponse res = gateway.chat(LlmRequest.of(MODULE, PURPOSE, content(strategy, taskList, pdf))
-                .withModel(StrategyModels.of(strategy))
-                .withSystem(SolutionPrompts.SYSTEM_PROMPT)
-                .withTool(new LlmContent.Tool(SolutionPrompts.TOOL_NAME, SolutionPrompts.TOOL_DESCRIPTION,
-                    SolutionPrompts.schema()))
-                .inJob(jobId));
-
-            Set<UUID> ids = new HashSet<>();
-            taskList.forEach(t -> ids.add(t.getId()));
-            Map<UUID, String> answers = SolutionPrompts.referenceAnswers(res.toolArgs(), ids);
+            Map<UUID, String> answers = read(strategy, taskList, pdf, jobId);
+            // Models skip tasks now and then on a long task list. Ask once more for the tasks still
+            // without an answer, on their own, so a skip does not cost those tasks their reference.
+            List<TaskBlock> missing = taskList.stream().filter(t -> !answers.containsKey(t.getId())).toList();
+            if (!missing.isEmpty() && missing.size() < taskList.size()) {
+                answers.putAll(read(strategy, missing, pdf, jobId));
+            }
             int written = 0;
             for (Map.Entry<UUID, String> a : answers.entrySet()) {
                 written += tasks.updateReferenceAnswer(a.getKey(), examId, a.getValue());
@@ -198,6 +196,20 @@ public class SolutionParseService {
             log.error("solution[{}] failed", examId, e);
             finish(examId, ERR_UNEXPECTED);
         }
+    }
+
+    /** One model call for {@code taskList}: the reference answers it found, by task id. */
+    private Map<UUID, String> read(ParserStrategy strategy, List<TaskBlock> taskList, byte[] pdf, UUID jobId) {
+        LlmResponse res = gateway.chat(LlmRequest.of(MODULE, PURPOSE, content(strategy, taskList, pdf))
+            .withModel(StrategyModels.of(strategy))
+            .withSystem(SolutionPrompts.SYSTEM_PROMPT)
+            .withTool(new LlmContent.Tool(SolutionPrompts.TOOL_NAME, SolutionPrompts.TOOL_DESCRIPTION,
+                SolutionPrompts.schema()))
+            .withTemperature(0.0)
+            .inJob(jobId));
+        Set<UUID> ids = new HashSet<>();
+        taskList.forEach(t -> ids.add(t.getId()));
+        return new HashMap<>(SolutionPrompts.referenceAnswers(res.toolArgs(), ids));
     }
 
     private LlmContent.UserContent content(ParserStrategy strategy, List<TaskBlock> taskList, byte[] pdf) {
