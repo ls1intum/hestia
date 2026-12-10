@@ -84,6 +84,14 @@ class CourseMembersIT {
     }
 
     @Test
+    void metricsAreRefusedOnTheApplicationPort() throws Exception {
+        mvc.perform(get("/actuator/prometheus")).andExpect(status().isUnauthorized());
+        HestiaPrincipal alice = TestLogin.login(identities, uniA, "alice");
+        mvc.perform(get("/actuator/prometheus").with(authentication(new HestiaAuthentication(alice))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void writesWithoutCsrfTokenAreRefused() throws Exception {
         UUID course = courseOfAlice();
         HestiaPrincipal alice = TestLogin.login(identities, uniA, "alice");

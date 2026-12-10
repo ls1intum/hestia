@@ -98,16 +98,30 @@ services:
       CORS_ALLOWED_ORIGINS: https://${APP_HOST}
       # assessment: uploaded files live on a named volume (survives redeploys).
       STORAGE_LOCAL_BASE_PATH: /app/data/storage
+      # Actuator (health, Prometheus metrics) on its own port, which no nginx or Traefik routes.
+      # /actuator/prometheus answers only with "Authorization: Bearer $HESTIA_METRICS_TOKEN"
+      # (unset: 401); health stays open, without details.
+      MANAGEMENT_SERVER_PORT: 8081
+      HESTIA_METRICS_TOKEN: ${HESTIA_METRICS_TOKEN:-}
+      # Written by the backup container after each complete backup; read for the gauge
+      # hestia_backup_last_success_timestamp_seconds.
+      HESTIA_BACKUP_STATUS_FILE: /app/backup-status/last-success
+    # The management port for the central Prometheus (pull). Opt-in: without METRICS_BIND only
+    # the VM itself reaches it; on the VM set METRICS_BIND to the host address the central
+    # monitoring scrapes (the firewall limits it to the monitoring's address).
+    ports:
+      - "${METRICS_BIND:-127.0.0.1}:${METRICS_PORT:-8081}:8081"
     volumes:
       - storage:/app/data
       - /opt/hestia/secrets/saml:/app/certs:ro
+      - backup-status:/app/backup-status:ro
     depends_on:
       postgres:
         condition: service_healthy
-    # Actuator health covers the database connection. The start period leaves room for boot
-    # (Flyway, Tika); the CI smoke test waits on this status after a deploy.
+    # Readiness on the management port covers the database connection. The start period leaves
+    # room for boot (Flyway, Tika); the CI smoke test waits on this status after a deploy.
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8081/actuator/health/readiness || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -204,6 +218,8 @@ services:
   # Keeps BACKUP_KEEP_DAYS days. Same image as postgres, so pg_dump matches. A successful run
   # writes `last-success`; the healthcheck turns unhealthy when it is older than 26 hours. An
   # off-VM system copies the whole directory, so the run must finish before that copy starts.
+  # A copy of `last-success` goes to the volume `backup-status`, the only thing of the backups the
+  # server sees (metric for the central backup alert).
   # Run one backup by hand: docker exec hestia-backup sh /tmp/backup.sh
   backup:
     image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
@@ -219,6 +235,7 @@ services:
     volumes:
       - ${BACKUP_DIR:-/opt/hestia/backups/hestia}:/backups
       - storage:/storage:ro
+      - backup-status:/status
     depends_on:
       postgres:
         condition: service_healthy
@@ -237,6 +254,7 @@ services:
           mv "$$dump.partial" "$$dump"
           mv "$$files.partial" "$$files"
           date -Iseconds > /backups/last-success
+          cp /backups/last-success /status/last-success
           echo "backup written: $$dump $$files"
           find /backups -name 'hestia-*' -mtime +"$$BACKUP_KEEP_DAYS" -delete
         else
@@ -245,6 +263,8 @@ services:
           exit 1
         fi
         SCRIPT
+        # The status volume may be new or behind; start it from the backup directory.
+        cp /backups/last-success /status/last-success 2>/dev/null || true
         # First start or a missed day: back up right away instead of waiting for BACKUP_AT.
         if [ -z "$$(find /backups/last-success -mmin -1560 2>/dev/null)" ]; then
           sh /tmp/backup.sh
@@ -273,3 +293,4 @@ networks:
 volumes:
   postgres-data:
   storage:
+  backup-status:

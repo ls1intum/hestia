@@ -9,6 +9,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Arrays;
@@ -16,13 +18,18 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.context.WebServerInitializedEvent;
 import org.springframework.boot.web.servlet.ServletContextInitializer;
+import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -34,6 +41,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
@@ -54,6 +62,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * documents (if enabled). Admin only: ExamLense's admin and parse-metrics endpoints. Everything
  * else needs a login; without one the answer is 401, never a redirect. CSRF protection is on: the
  * clients echo the {@code XSRF-TOKEN} cookie in the {@code X-XSRF-TOKEN} header.
+ *
+ * <p>Actuator: the chain also guards the management port (Spring Boot registers it there too).
+ * Only on a separate management port ({@code management.server.port}, the deployments' 8081) are
+ * the Prometheus metrics served, and only with the bearer token {@code hestia.metrics.token}; on the
+ * application port every actuator endpoint but health is refused.
  */
 @Configuration
 @EnableWebSecurity
@@ -140,7 +153,9 @@ class CoreSecurityConfig {
             @Value("${app.ratelimit.trusted-proxy-hops:2}") int trustedProxyHops,
             @Value("${hestia.rate-limit.login-starts:30}") int loginStartLimit,
             @Value("${hestia.rate-limit.login-window:1m}") Duration loginStartWindow,
-            @Value("${app.cors.allowed-origins:}") String assessmentCorsOrigins) throws Exception {
+            @Value("${app.cors.allowed-origins:}") String assessmentCorsOrigins,
+            @Value("${hestia.metrics.token:}") String metricsToken,
+            ManagementPort managementPort) throws Exception {
 
         LlmRateLimitFilter llmRateLimit = new LlmRateLimitFilter(
                 LLM_REQUESTS, llmRequestLimit, llmRequestWindow, Clock.systemUTC());
@@ -162,9 +177,14 @@ class CoreSecurityConfig {
                 .csrfTokenRepository(SpaCsrf.repository(deployed()))
                 .csrfTokenRequestHandler(new SpaCsrf.RequestHandler()))
             .addFilterAfter(new SpaCsrf.CookieFilter(), BasicAuthenticationFilter.class)
-            .authorizeHttpRequests(auth -> auth
+            .authorizeHttpRequests(auth -> {
+                auth
+                // Central monitoring scrapes the metrics on the management port, with the token
+                .requestMatchers(managementPort.matcher("/actuator/prometheus")).access(bearerToken(metricsToken))
                 // Container healthcheck, post-deploy smoke check, the modules' own health endpoints
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                // Metrics and any other actuator endpoint: never on the application port, even with a login
+                .requestMatchers("/actuator", "/actuator/**").denyAll()
                 .requestMatchers(HttpMethod.GET, "/examlense/api/healthz", "/workshopper/api/workshop/health").permitAll()
                 // Central IT fetches the service provider metadata to register us; it must stay open.
                 .requestMatchers("/saml2/service-provider-metadata/**").permitAll()
@@ -178,7 +198,8 @@ class CoreSecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/examlense/**").permitAll()
                 // Cross-user surfaces of ExamLense: platform admins only
                 .requestMatchers("/examlense/api/admin/**", "/examlense/api/parse-metrics").hasRole("ADMIN")
-                .anyRequest().authenticated())
+                .anyRequest().authenticated();
+            })
             .saml2Login(saml2 -> saml2
                 .relyingPartyRegistrationRepository(registrations)
                 .authenticationConverter(new FederatedTokenConverter(registrations, authenticationRequests))
@@ -203,6 +224,47 @@ class CoreSecurityConfig {
             http.addFilterBefore(new DevAuthFilter(identities, devLoginImpersonation()), AnonymousAuthenticationFilter.class);
         }
         return http.build();
+    }
+
+    @Bean
+    ManagementPort managementPort() {
+        return new ManagementPort();
+    }
+
+    /**
+     * The port of a separate management server ({@code management.server.port}), once it runs. Its
+     * requests are told apart by the port they arrived on (the socket's, not the Host header).
+     */
+    static final class ManagementPort implements ApplicationListener<WebServerInitializedEvent> {
+
+        private volatile int port = -1;
+
+        @Override
+        public void onApplicationEvent(WebServerInitializedEvent event) {
+            if ("management".equals(event.getApplicationContext().getServerNamespace())) {
+                port = event.getWebServer().getPort();
+            }
+        }
+
+        /** Matches {@code path} only on the management port; never without a separate one. */
+        RequestMatcher matcher(String path) {
+            RequestMatcher onPath = PATHS.matcher(path);
+            return request -> port > 0 && request.getLocalPort() == port && onPath.matches(request);
+        }
+    }
+
+    /**
+     * Grants a request that carries {@code Authorization: Bearer <token>}; with no token configured,
+     * none. Compared in constant time.
+     */
+    static AuthorizationManager<RequestAuthorizationContext> bearerToken(String token) {
+        byte[] expected = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+        boolean configured = token != null && !token.isBlank();
+        return (authentication, context) -> {
+            String header = context.getRequest().getHeader(HttpHeaders.AUTHORIZATION);
+            return new AuthorizationDecision(configured && header != null
+                    && MessageDigest.isEqual(expected, header.getBytes(StandardCharsets.UTF_8)));
+        };
     }
 
     /**

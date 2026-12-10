@@ -121,6 +121,14 @@ hestia:
     refresh: ${HESTIA_FEDERATION_REFRESH:6h}
     # Label of the first, prominent button on /saml2/discovery (the configured registration "tum").
     home-label: ${HESTIA_FEDERATION_HOME_LABEL:TUM}
+  metrics:
+    # Bearer token for /actuator/prometheus on the management port. Unset: the metrics answer 401.
+    token: ${HESTIA_METRICS_TOKEN:}
+  backup:
+    # The file the backup container writes after each complete backup (one ISO-8601 time). Read for
+    # the gauge hestia_backup_last_success_timestamp_seconds (0 while it is missing); unset (local
+    # runs), the gauge is left out.
+    status-file: ${HESTIA_BACKUP_STATUS_FILE:}
   privacy:
     upload-confirmation:
       # Uploads are refused (428 UPLOAD_CONFIRMATION_REQUIRED) until the user confirmed once that
@@ -150,8 +158,45 @@ springdoc:
   swagger-ui:
     enabled: ${API_DOCS_ENABLED:false}
 
+# Actuator: health and Prometheus metrics (request rate, errors, latency, JVM). The deployments
+# (infra/compose.prod.yaml) move it to its own port with MANAGEMENT_SERVER_PORT=8081, which no nginx
+# or Traefik routes; there /actuator/prometheus needs the bearer token HESTIA_METRICS_TOKEN and
+# health stays open without details (CoreSecurityConfig). On the application port (local runs,
+# tests) only health is open; the metrics are refused there.
 management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+      # /actuator/health/liveness and /actuator/health/readiness; readiness includes the database.
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  metrics:
+    distribution:
+      # Latency as a histogram with a few fixed buckets (http_server_requests_seconds_bucket), so
+      # percentiles can be computed centrally without many series per endpoint.
+      slo:
+        "[http.server.requests]": 50ms,100ms,250ms,500ms,1s,2500ms,5s,10s,30s
+
+# Deployments log one JSON object per line (Elastic Common Schema), for central log collection;
+# local runs and tests keep the readable format. Staging and Production are the deploy targets
+# compose.prod.yaml sets as profile (Production also as its group member prod).
+---
+spring:
+  config:
+    activate:
+      on-profile: "Staging | Production | prod"
+logging:
+  structured:
+    format:
+      console: ecs
+    ecs:
+      service:
+        environment: ${HESTIA_DEPLOY_TARGET:}
