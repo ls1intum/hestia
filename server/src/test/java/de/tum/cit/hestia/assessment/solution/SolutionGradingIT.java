@@ -1,0 +1,155 @@
+package de.tum.cit.hestia.assessment.solution;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import de.tum.cit.hestia.assessment.AbstractIntegrationTest;
+import de.tum.cit.hestia.assessment.examination.Examination;
+import de.tum.cit.hestia.assessment.examination.ExaminationRepository;
+import de.tum.cit.hestia.assessment.grading.Grade;
+import de.tum.cit.hestia.assessment.grading.GradeRepository;
+import de.tum.cit.hestia.assessment.grading.GradeService;
+import de.tum.cit.hestia.assessment.taskblock.AIAnswer;
+import de.tum.cit.hestia.assessment.taskblock.AIAnswerRepository;
+import de.tum.cit.hestia.assessment.taskblock.TaskBlock;
+import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * The model-solution upload, the start of its read and the start of AI grading against the real
+ * schema (V20): only someone who may change the exam can use them, and the solution columns survive
+ * whole-entity saves of the exam.
+ */
+@AutoConfigureMockMvc
+class SolutionGradingIT extends AbstractIntegrationTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired ExaminationRepository exams;
+    @Autowired TaskBlockRepository tasks;
+    @Autowired AIAnswerRepository answers;
+    @Autowired GradeRepository grades;
+    @Autowired GradeService gradeService;
+
+    private static final String API = "/examlense/api/exams/";
+
+    private Examination examination(String status) {
+        Examination e = new Examination();
+        e.setCreatedBy(userId("alice"));
+        e.setCourseId(courseOf("alice"));
+        e.setSource("pdf");
+        e.setStatus(status);
+        return exams.save(e);
+    }
+
+    private static MockMultipartFile pdf() {
+        return new MockMultipartFile("file", "solution.pdf", "application/pdf", "%PDF-1.4 solution".getBytes());
+    }
+
+    @Test
+    void theOwnerUploadsASolutionAndItSurvivesAnExamSave() throws Exception {
+        Examination exam = examination("parsing");
+
+        mvc.perform(multipart(API + exam.getId() + "/solution").file(pdf()).with(as("alice")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.storage_path").value(orgId() + "/" + exam.getId() + "-solution.pdf"));
+
+        // A whole-entity save (here: the editor's PATCH) must not wipe the solution columns.
+        mvc.perform(patch(API + exam.getId()).with(as("alice"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"Renamed\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(get(API + exam.getId()).with(as("alice")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.solution_file_url").value(orgId() + "/" + exam.getId() + "-solution.pdf"))
+            .andExpect(jsonPath("$.solution_status").doesNotExist());
+    }
+
+    @Test
+    void anotherUserCannotUploadOrReadOrGrade() throws Exception {
+        Examination exam = examination("grading");
+
+        mvc.perform(multipart(API + exam.getId() + "/solution").file(pdf()).with(as("mallory")))
+            .andExpect(status().isNotFound());
+        mvc.perform(post(API + exam.getId() + "/solution/parse").with(as("mallory")))
+            .andExpect(status().isNotFound());
+        mvc.perform(post(API + exam.getId() + "/ai-grade").with(as("mallory")))
+            .andExpect(status().isNotFound());
+        assertThat(exams.findById(exam.getId()).orElseThrow().getSolutionFileUrl()).isNull();
+    }
+
+    @Test
+    void readingNeedsAnUploadedSolutionAndAParsedExam() throws Exception {
+        Examination exam = examination("draft");
+        mvc.perform(post(API + exam.getId() + "/solution/parse").with(as("alice")))
+            .andExpect(status().isConflict());
+
+        mvc.perform(multipart(API + exam.getId() + "/solution").file(pdf()).with(as("alice")))
+            .andExpect(status().isOk());
+        // Never parsed (parsed_at null): the read starts by itself after the parse.
+        mvc.perform(post(API + exam.getId() + "/solution/parse").with(as("alice")))
+            .andExpect(status().isConflict());
+    }
+
+    @Test
+    void aiGradingNeedsTheGradingStatus() throws Exception {
+        Examination exam = examination("draft");
+
+        mvc.perform(post(API + exam.getId() + "/ai-grade").with(as("alice")))
+            .andExpect(status().isConflict());
+
+        exam.setStatus("grading");
+        exam.setParsedAt(OffsetDateTime.now());
+        exams.save(exam);
+        // Nothing has a reference answer: accepted, nothing to grade.
+        mvc.perform(post(API + exam.getId() + "/ai-grade").with(as("alice"))
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isAccepted())
+            .andExpect(jsonPath("$.tasks").value(0))
+            .andExpect(jsonPath("$.judge_model").value("gpt-oss-120b"));
+    }
+
+    @Test
+    void anAiGradeIsStoredWithRationaleAndJudgeAndListed() throws Exception {
+        Examination exam = examination("grading");
+        TaskBlock task = new TaskBlock();
+        task.setExamId(exam.getId());
+        task.setPosition(0);
+        task.setType("text");
+        task.setPoints(BigDecimal.valueOf(4));
+        task.setReferenceAnswer("A three-digit code.");
+        task = tasks.save(task);
+        AIAnswer answer = new AIAnswer();
+        answer.setTaskId(task.getId());
+        answer.setExamId(exam.getId());
+        answer.setProvider("logos");
+        answer.setModel("openai/gpt-oss-120b");
+        answer = answers.save(answer);
+
+        assertThat(gradeService.recordAiGrade(task.getId(), answer.getId(), new BigDecimal("2.50"),
+            "Half right.", "gpt-oss-120b")).isTrue();
+
+        mvc.perform(get(API + exam.getId() + "/grades").with(as("alice")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].auto_graded").value(true))
+            .andExpect(jsonPath("$[0].rationale").value("Half right."))
+            .andExpect(jsonPath("$[0].grader_model").value("gpt-oss-120b"));
+
+        // A teacher's override becomes a manual grade, which the judge then leaves alone.
+        Grade grade = grades.findByAnswerId(answer.getId()).orElseThrow();
+        grade.setAutoGraded(false);
+        grades.save(grade);
+        assertThat(gradeService.recordAiGrade(task.getId(), answer.getId(), BigDecimal.ZERO, "No.", "gpt-oss-120b"))
+            .isFalse();
+    }
+}

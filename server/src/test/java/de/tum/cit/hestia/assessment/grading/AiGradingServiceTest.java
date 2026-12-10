@@ -1,0 +1,206 @@
+package de.tum.cit.hestia.assessment.grading;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import de.tum.cit.hestia.ai.LlmGateway;
+import de.tum.cit.hestia.ai.LlmJobs;
+import de.tum.cit.hestia.ai.LlmRequest;
+import de.tum.cit.hestia.ai.LlmResponse;
+import de.tum.cit.hestia.ai.Provider;
+import de.tum.cit.hestia.assessment.ai.SolverStrategies;
+import de.tum.cit.hestia.assessment.error.ApiException;
+import de.tum.cit.hestia.assessment.examination.Examination;
+import de.tum.cit.hestia.assessment.examination.ExaminationRepository;
+import de.tum.cit.hestia.assessment.shared.Access;
+import de.tum.cit.hestia.assessment.sse.SseHub;
+import de.tum.cit.hestia.assessment.taskblock.AIAnswer;
+import de.tum.cit.hestia.assessment.taskblock.AIAnswerRepository;
+import de.tum.cit.hestia.assessment.taskblock.TaskBlock;
+import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
+import de.tum.cit.hestia.core.CurrentUser;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
+
+/** The AI judge: clamps scores, never overrides a person's grade, and writes only while grading. */
+class AiGradingServiceTest {
+
+    private static final UUID EXAM = UUID.randomUUID();
+
+    private final TaskBlockRepository tasks = mock(TaskBlockRepository.class);
+    private final AIAnswerRepository answers = mock(AIAnswerRepository.class);
+    private final GradeRepository grades = mock(GradeRepository.class);
+    private final ExaminationRepository exams = mock(ExaminationRepository.class);
+    private final LlmGateway gateway = mock(LlmGateway.class);
+    private final LlmJobs jobs = mock(LlmJobs.class);
+    private final Access access = mock(Access.class);
+    private final GradeService gradeService =
+        new GradeService(grades, answers, tasks, access, mock(CurrentUser.class), exams);
+    private final AiGradingService service = new AiGradingService(
+        tasks, answers, grades, gradeService, gateway, jobs, access, mock(SseHub.class), Runnable::run);
+
+    private TaskBlock task;
+    private AIAnswer answer;
+    private Examination exam;
+
+    @BeforeEach
+    void setUp() {
+        exam = new Examination();
+        exam.setId(EXAM);
+        exam.setStatus("grading");
+        task = new TaskBlock();
+        task.setExamId(EXAM);
+        task.setType("text");
+        task.setPrompt("Explain what an HTTP status code is.");
+        task.setPoints(BigDecimal.valueOf(4));
+        task.setReferenceAnswer("A three-digit code that summarises the result of a request.");
+        answer = new AIAnswer();
+        answer.setTaskId(task.getId());
+        answer.setExamId(EXAM);
+        answer.setAnswerText("It tells the client how the request went.");
+
+        when(tasks.findByExamIdOrderByPositionAsc(EXAM)).thenReturn(List.of(task));
+        when(tasks.findByIdForUpdate(task.getId())).thenReturn(Optional.of(task));
+        when(answers.findByExamId(EXAM)).thenReturn(List.of(answer));
+        when(answers.findByTaskId(task.getId())).thenReturn(Optional.of(answer));
+        when(exams.findById(EXAM)).thenReturn(Optional.of(exam));
+        when(grades.findByExamId(EXAM)).thenReturn(List.of());
+        when(grades.findByAnswerId(answer.getId())).thenReturn(Optional.empty());
+        when(access.requireExaminationForWrite(EXAM)).thenReturn(exam);
+    }
+
+    @Test
+    void clampsTheScoreToTheTaskPointsAndRecordsRationaleAndJudge() {
+        judgeSays(7.5, "Covers the purpose.");
+
+        service.run(EXAM, AiGradingService.judge(null), UUID.randomUUID());
+
+        ArgumentCaptor<Grade> saved = ArgumentCaptor.forClass(Grade.class);
+        verify(grades).save(saved.capture());
+        Grade grade = saved.getValue();
+        assertThat(grade.getScore()).isEqualByComparingTo("4");
+        assertThat(grade.isAutoGraded()).isTrue();
+        assertThat(grade.getRationale()).isEqualTo("Covers the purpose.");
+        assertThat(grade.getGraderModel()).isEqualTo(SolverStrategies.DEFAULT_ID);
+        assertThat(grade.getGradedBy()).isNull();
+    }
+
+    @Test
+    void scoresAreClampedAtZeroAndUnreadableScoresSkipped() {
+        assertThat(JudgePrompts.score(-2, BigDecimal.valueOf(4))).isEqualByComparingTo("0");
+        assertThat(JudgePrompts.score("2.5", BigDecimal.valueOf(4))).isEqualByComparingTo("2.5");
+        assertThat(JudgePrompts.score("lots", BigDecimal.valueOf(4))).isNull();
+        assertThat(JudgePrompts.score(null, BigDecimal.valueOf(4))).isNull();
+    }
+
+    @Test
+    void theDefaultJudgeIsTumsLogosModel() {
+        judgeSays(2, "Partly right.");
+
+        service.run(EXAM, AiGradingService.judge(null), UUID.randomUUID());
+
+        ArgumentCaptor<LlmRequest> sent = ArgumentCaptor.forClass(LlmRequest.class);
+        verify(gateway).chat(sent.capture());
+        assertThat(sent.getValue().model().provider()).isEqualTo(Provider.LOGOS);
+        assertThat(sent.getValue().purpose()).isEqualTo("exam-grade");
+        assertThat(sent.getValue().tool().name()).isEqualTo("submit_grade");
+        assertThat(((de.tum.cit.hestia.ai.LlmContent.TextContent) sent.getValue().user()).text())
+            .contains("maximum points: 4", "Reference answer:", task.getReferenceAnswer(), answer.getAnswerText());
+    }
+
+    @Test
+    void aGradeAPersonSetIsNeverOverwritten() {
+        Grade human = new Grade();
+        human.setAnswer(answer);
+        human.setScore(BigDecimal.ONE);
+        human.setAutoGraded(false);
+        when(grades.findByAnswerId(answer.getId())).thenReturn(Optional.of(human));
+        judgeSays(4, "Full marks.");
+
+        assertThat(gradeService.recordAiGrade(task.getId(), answer.getId(), BigDecimal.valueOf(4), "Full marks.", "gpt-oss-120b"))
+            .isFalse();
+        verify(grades, never()).save(any());
+
+        // The run does not even ask the judge about it.
+        when(grades.findByExamId(EXAM)).thenReturn(List.of(human));
+        service.run(EXAM, AiGradingService.judge(null), UUID.randomUUID());
+        verify(gateway, never()).chat(any());
+    }
+
+    @Test
+    void anEarlierAiGradeIsReplaced() {
+        Grade ai = new Grade();
+        ai.setAnswer(answer);
+        ai.setScore(BigDecimal.ONE);
+        ai.setAutoGraded(true);
+        when(grades.findByAnswerId(answer.getId())).thenReturn(Optional.of(ai));
+        judgeSays(3, "Mostly right.");
+
+        service.run(EXAM, AiGradingService.judge(null), UUID.randomUUID());
+
+        verify(grades).save(ai);
+        assertThat(ai.getScore()).isEqualByComparingTo("3");
+    }
+
+    @Test
+    void writesNothingOnceTheExamLeftGrading() {
+        exam.setStatus("finished");
+        judgeSays(4, "Full marks.");
+
+        service.run(EXAM, AiGradingService.judge(null), UUID.randomUUID());
+
+        verify(grades, never()).save(any());
+    }
+
+    @Test
+    void startNeedsTheGradingStatus() {
+        exam.setStatus("evaluating");
+
+        assertThatThrownBy(() -> service.start(EXAM, null))
+            .isInstanceOf(ApiException.class)
+            .extracting(e -> ((ApiException) e).status()).isEqualTo(HttpStatus.CONFLICT);
+        verify(jobs, never()).admit(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void startAdmitsAGradeJobForTheChosenJudge() {
+        when(gateway.chat(any())).thenReturn(response(Map.of("score", 1, "rationale", "ok")));
+
+        AiGradingService.Plan plan = service.start(EXAM, "qwen3.8-27b");
+
+        assertThat(plan.judgeModel()).isEqualTo("qwen3.8-27b");
+        assertThat(plan.tasks()).isEqualTo(1);
+        verify(jobs).admit(eq("assessment"), eq("exam-grade"), any(), any());
+    }
+
+    @Test
+    void tasksWithoutReferenceAnswerAreNotGraded() {
+        task.setReferenceAnswer(" ");
+
+        assertThat(service.start(EXAM, null).tasks()).isZero();
+        verify(jobs, never()).admit(anyString(), anyString(), any(), any());
+        verify(gateway, never()).chat(any());
+    }
+
+    private void judgeSays(Number score, String rationale) {
+        when(gateway.chat(any())).thenReturn(response(Map.of("score", score, "rationale", rationale)));
+    }
+
+    private static LlmResponse response(Map<String, Object> args) {
+        return new LlmResponse(null, args, "openai/gpt-oss-120b", Provider.LOGOS, null);
+    }
+}

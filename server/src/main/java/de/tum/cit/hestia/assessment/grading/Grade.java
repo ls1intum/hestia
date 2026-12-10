@@ -35,6 +35,13 @@ public class Grade extends OrgScoped {
     @Column(name = "graded_by")
     private UUID gradedBy;
 
+    /** Why the AI judge gave this score; kept when a teacher overrides it. */
+    private String rationale;
+
+    /** The solver-catalog id of the model that judged the answer; null for a grade set by hand. */
+    @Column(name = "grader_model")
+    private String graderModel;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at")
     private OffsetDateTime createdAt;
@@ -53,6 +60,10 @@ public class Grade extends OrgScoped {
     public void setAutoGraded(boolean autoGraded) { this.autoGraded = autoGraded; }
     public UUID getGradedBy() { return gradedBy; }
     public void setGradedBy(UUID gradedBy) { this.gradedBy = gradedBy; }
+    public String getRationale() { return rationale; }
+    public void setRationale(String rationale) { this.rationale = rationale; }
+    public String getGraderModel() { return graderModel; }
+    public void setGraderModel(String graderModel) { this.graderModel = graderModel; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
 }
