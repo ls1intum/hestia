@@ -63,6 +63,14 @@ class SolveLabelsTest {
         assertThat(resolved.get(1)).containsEntry("task_id", taskB);
     }
 
+    @Test
+    void theLogShowsOnlyTheShapeOfReturnedIds() {
+        String shapes = SolveSectionService.idShapes(List.of(
+            Map.of("task_id", taskA), Map.of("task_id", "t2"), Map.of("task_id", "Explain the t-test")));
+
+        assertThat(shapes).isEqualTo("uuid=1 label=1 other=1");
+    }
+
     private static Prompts.TaskBlockPromptInfo task(String id, int position, String... optionIds) {
         List<Prompts.AnswerOptionPromptInfo> options = java.util.Arrays.stream(optionIds)
             .map(o -> new Prompts.AnswerOptionPromptInfo(o, "option " + o.substring(0, 4))).toList();
