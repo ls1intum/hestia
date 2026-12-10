@@ -92,6 +92,19 @@
       "enabled": false
     },
     {
+      "description": "The server stays on the Java LTS line (21, runtime pinned to the patched 21.0.13.1); a new line is a deliberate upgrade.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["eclipse-temurin"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "springdoc 3 needs Spring Boot 4; it moves with the Boot 4 upgrade.",
+      "matchPackageNames": ["org.springdoc:**"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
       "description": "A new Postgres major version needs a dump and restore (operations manual); do it by hand.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["postgres"],

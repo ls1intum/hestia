@@ -27,6 +27,10 @@ updates:
       gradle:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    ignore:
+      # springdoc 3 needs Spring Boot 4; it moves with the Boot 4 upgrade.
+      - dependency-name: "org.springdoc:*"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: build
   - package-ecosystem: npm
@@ -73,6 +77,10 @@ updates:
       # A new Node line (only even, LTS majors) is a deliberate change together with @types/node
       # and the CI's setup-node; Dependabot would also offer odd, short-lived majors.
       - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+      # The server stays on the Java LTS line (21, runtime pinned to the patched 21.0.13.1); a new
+      # line (25 LTS) is a deliberate upgrade, never a non-LTS one.
+      - dependency-name: "eclipse-temurin"
         update-types: ["version-update:semver-major"]
     commit-message:
       prefix: build
