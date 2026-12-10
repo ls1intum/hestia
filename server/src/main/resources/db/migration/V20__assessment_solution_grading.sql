@@ -8,6 +8,11 @@ alter table assessment.exams add column solution_status text;
 alter table assessment.exams add column solution_error text;
 alter table assessment.exams add constraint exams_solution_status_check
     check (solution_status = any (array['parsing'::text, 'done'::text, 'failed'::text]));
+-- The read that owns the 'parsing' state and when it started: a newer upload or read takes over,
+-- an older run then writes nothing, and a read that never finished (a restart mid-read) counts as
+-- interrupted after a while and may be started again.
+alter table assessment.exams add column solution_run_id uuid;
+alter table assessment.exams add column solution_started_at timestamptz;
 
 -- A grade set by the AI judge explains itself and names the model that set it; both stay null for
 -- a grade a person set from scratch.

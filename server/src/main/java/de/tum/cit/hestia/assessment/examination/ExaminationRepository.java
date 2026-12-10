@@ -2,6 +2,7 @@ package de.tum.cit.hestia.assessment.examination;
 
 import java.util.Collection;
 import java.util.List;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -89,27 +90,38 @@ public interface ExaminationRepository extends JpaRepository<Examination, UUID> 
 
     // --- Model solution. Native updates: the columns are read-only on the entity (see Examination). ---
 
-    /** Record a newly uploaded solution; it has not been read yet. */
+    /** Record a newly uploaded solution; it has not been read yet, and a read still running loses its claim. */
     @Modifying
     @Transactional
     @Query(nativeQuery = true, value = "update assessment.exams set solution_file_url = :url, "
-        + "solution_status = null, solution_error = null where id = :id")
+        + "solution_status = null, solution_error = null, solution_run_id = null, solution_started_at = null "
+        + "where id = :id")
     int setSolutionFile(@Param("id") UUID id, @Param("url") String url);
 
-    /** Start reading the solution unless a read is already running; 0 when one is. */
+    /**
+     * Start reading the solution as run {@code runId}, unless a read is already running; a read that
+     * started before {@code cutoff} never finished and is taken over. 0 when another read runs.
+     */
     @Modifying
     @Transactional
     @Query(nativeQuery = true, value = "update assessment.exams set solution_status = 'parsing', "
-        + "solution_error = null where id = :id and solution_file_url is not null "
-        + "and solution_status is distinct from 'parsing'")
-    int startSolutionParsing(@Param("id") UUID id);
+        + "solution_error = null, solution_run_id = :runId, solution_started_at = :now "
+        + "where id = :id and solution_file_url is not null and (solution_status is distinct from 'parsing' "
+        + "or solution_started_at is null or solution_started_at < :cutoff)")
+    int startSolutionParsing(@Param("id") UUID id, @Param("runId") UUID runId,
+                             @Param("now") OffsetDateTime now, @Param("cutoff") OffsetDateTime cutoff);
 
-    /** Finish a running solution read: {@code done} or {@code failed} with a user-facing error. A new upload in between wins. */
+    /**
+     * Finish read {@code runId}: {@code done} or {@code failed} with a user-facing error. Matches nothing
+     * once a new upload or a later read took over.
+     */
     @Modifying
     @Transactional
     @Query(nativeQuery = true, value = "update assessment.exams set solution_status = :status, "
-        + "solution_error = :error where id = :id and solution_status = 'parsing'")
-    int finishSolutionParsing(@Param("id") UUID id, @Param("status") String status, @Param("error") String error);
+        + "solution_error = :error, solution_started_at = null "
+        + "where id = :id and solution_status = 'parsing' and solution_run_id = :runId")
+    int finishSolutionParsing(@Param("id") UUID id, @Param("runId") UUID runId,
+                              @Param("status") String status, @Param("error") String error);
 
     // Only mark failed while still evaluating, so a user cancel (which reverts the
     // exam to `ready`) isn't clobbered back to failed by a late sweep.

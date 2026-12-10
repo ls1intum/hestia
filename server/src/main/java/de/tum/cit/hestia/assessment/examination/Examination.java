@@ -75,6 +75,9 @@ public class Examination extends OrgScoped {
     @Column(name = "solution_error", insertable = false, updatable = false)
     private String solutionError;
 
+    @Column(name = "solution_started_at", insertable = false, updatable = false)
+    private OffsetDateTime solutionStartedAt;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at")
     private OffsetDateTime createdAt;
@@ -114,6 +117,21 @@ public class Examination extends OrgScoped {
     public String getSolutionFileUrl() { return solutionFileUrl; }
     public String getSolutionStatus() { return solutionStatus; }
     public String getSolutionError() { return solutionError; }
+    public OffsetDateTime getSolutionStartedAt() { return solutionStartedAt; }
+
+    /**
+     * A solution read that has been running this long never finished (the server restarted mid-read):
+     * it may be started again, and the exam reports it as failed instead of reading forever.
+     */
+    public static final java.time.Duration SOLUTION_READ_STALE_AFTER = java.time.Duration.ofMinutes(30);
+    public static final String SOLUTION_READ_INTERRUPTED =
+        "Reading the model solution was interrupted. Please read it again.";
+
+    /** The read is still {@code parsing} but has been running for longer than a read ever takes. */
+    public boolean solutionReadStale(OffsetDateTime now) {
+        return "parsing".equals(solutionStatus)
+            && (solutionStartedAt == null || solutionStartedAt.isBefore(now.minus(SOLUTION_READ_STALE_AFTER)));
+    }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
 }

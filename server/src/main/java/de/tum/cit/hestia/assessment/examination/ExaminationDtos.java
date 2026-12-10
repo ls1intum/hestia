@@ -31,7 +31,9 @@ public final class ExaminationDtos {
                 e.getParserModel(), e.getSolverModel(),
                 e.getPageCount(), e.getParseStartedAt(),
                 e.getParsedAt(),
-                e.getSolutionFileUrl(), e.getSolutionStatus(), e.getSolutionError(),
+                e.getSolutionFileUrl(),
+                e.solutionReadStale(OffsetDateTime.now()) ? "failed" : e.getSolutionStatus(),
+                e.solutionReadStale(OffsetDateTime.now()) ? Examination.SOLUTION_READ_INTERRUPTED : e.getSolutionError(),
                 e.getCreatedAt(), e.getUpdatedAt());
         }
     }

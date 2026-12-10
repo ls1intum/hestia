@@ -102,6 +102,50 @@ class SolutionGradingIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aReadThatNeverFinishedIsReportedAsFailedAndMayBeStartedAgain() throws Exception {
+        Examination exam = examination("grading");
+        exams.setSolutionFile(exam.getId(), orgId() + "/" + exam.getId() + "-solution.pdf");
+        OffsetDateTime now = OffsetDateTime.now();
+        // A read from two hours ago that never finished (the server restarted mid-read).
+        assertThat(exams.startSolutionParsing(exam.getId(), java.util.UUID.randomUUID(), now.minusHours(2),
+            now.minusHours(2).minus(Examination.SOLUTION_READ_STALE_AFTER))).isEqualTo(1);
+
+        mvc.perform(get(API + exam.getId()).with(as("alice")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.solution_status").value("failed"))
+            .andExpect(jsonPath("$.solution_error").value(Examination.SOLUTION_READ_INTERRUPTED));
+
+        java.util.UUID fresh = java.util.UUID.randomUUID();
+        assertThat(exams.startSolutionParsing(exam.getId(), fresh, now, now.minus(Examination.SOLUTION_READ_STALE_AFTER)))
+            .isEqualTo(1);
+        // A running read that is not stale is not taken over.
+        assertThat(exams.startSolutionParsing(exam.getId(), java.util.UUID.randomUUID(), now,
+            now.minus(Examination.SOLUTION_READ_STALE_AFTER))).isZero();
+    }
+
+    @Test
+    void aReadOvertakenByANewUploadWritesNothing() {
+        Examination exam = examination("grading");
+        TaskBlock task = new TaskBlock();
+        task.setExamId(exam.getId());
+        task.setPosition(0);
+        task.setType("text");
+        task = tasks.save(task);
+        String path = orgId() + "/" + exam.getId() + "-solution.pdf";
+        exams.setSolutionFile(exam.getId(), path);
+        OffsetDateTime now = OffsetDateTime.now();
+        java.util.UUID oldRun = java.util.UUID.randomUUID();
+        assertThat(exams.startSolutionParsing(exam.getId(), oldRun, now, now.minusMinutes(30))).isEqualTo(1);
+
+        exams.setSolutionFile(exam.getId(), path);
+
+        assertThat(tasks.updateReferenceAnswer(task.getId(), exam.getId(), oldRun, "from the old file")).isZero();
+        assertThat(exams.finishSolutionParsing(exam.getId(), oldRun, "done", null)).isZero();
+        assertThat(tasks.findById(task.getId()).orElseThrow().getReferenceAnswer()).isNull();
+        assertThat(exams.findById(exam.getId()).orElseThrow().getSolutionStatus()).isNull();
+    }
+
+    @Test
     void aiGradingNeedsTheGradingStatus() throws Exception {
         Examination exam = examination("draft");
 

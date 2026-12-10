@@ -22,6 +22,7 @@ import de.tum.cit.hestia.assessment.storage.StorageService;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlock;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
 import de.tum.cit.hestia.core.OrgContext;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
@@ -32,6 +33,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -115,11 +117,12 @@ public class SolutionParseService {
         }
         ParserStrategy strategy = parserFor(exam);
         UUID jobId = jobs.admit(MODULE, PURPOSE, exam.getCourseId(), StrategyModels.of(strategy));
-        if (exams.startSolutionParsing(examId) == 0) {
+        UUID runId = UUID.randomUUID();
+        if (!claim(examId, runId)) {
             throw new ApiException(HttpStatus.CONFLICT, "The model solution is already being read.");
         }
         sse.examUpdated(examId);
-        dispatch(examId, exam.getSolutionFileUrl(), strategy, jobId);
+        dispatch(examId, runId, exam.getSolutionFileUrl(), strategy, jobId);
     }
 
     /**
@@ -130,11 +133,12 @@ public class SolutionParseService {
     public void startAfterExamParse(UUID examId, UUID parseJobId) {
         try {
             Examination exam = exams.findById(examId).orElse(null);
-            if (exam == null || exam.getSolutionFileUrl() == null || exams.startSolutionParsing(examId) == 0) {
+            UUID runId = UUID.randomUUID();
+            if (exam == null || exam.getSolutionFileUrl() == null || !claim(examId, runId)) {
                 return;
             }
             sse.examUpdated(examId);
-            dispatch(examId, exam.getSolutionFileUrl(), parserFor(exam), parseJobId);
+            dispatch(examId, runId, exam.getSolutionFileUrl(), parserFor(exam), parseJobId);
         } catch (RuntimeException e) {
             // Never fail the exam parse that called this; the solution can still be read by hand.
             log.warn("solution[{}] could not start after the exam parse: {}", examId, e.toString());
@@ -148,25 +152,37 @@ public class SolutionParseService {
             ? ParserStrategies.resolve(ParserStrategies.DEFAULT_ID) : strategy;
     }
 
-    private void dispatch(UUID examId, String path, ParserStrategy strategy, UUID jobId) {
-        CompletableFuture.runAsync(OrgContext.wrap(() -> run(examId, path, strategy, jobId)), executor);
+    /** Claim the exam's solution read for {@code runId}; a read that never finished is taken over. */
+    private boolean claim(UUID examId, UUID runId) {
+        OffsetDateTime now = OffsetDateTime.now();
+        return exams.startSolutionParsing(examId, runId, now, now.minus(Examination.SOLUTION_READ_STALE_AFTER)) > 0;
     }
 
-    void run(UUID examId, String path, ParserStrategy strategy, UUID jobId) {
+    private void dispatch(UUID examId, UUID runId, String path, ParserStrategy strategy, UUID jobId) {
+        try {
+            CompletableFuture.runAsync(OrgContext.wrap(() -> run(examId, runId, path, strategy, jobId)), executor);
+        } catch (RejectedExecutionException e) {
+            // The claim is already recorded: release it, or the exam would show "reading" until it goes stale.
+            log.error("solution[{}] could not be queued: {}", examId, e.toString());
+            finish(examId, runId, ERR_UNEXPECTED);
+        }
+    }
+
+    void run(UUID examId, UUID runId, String path, ParserStrategy strategy, UUID jobId) {
         try {
             byte[] pdf = storage.download(BUCKET, path);
             if (pdf == null) {
-                finish(examId, ERR_OPEN);
+                finish(examId, runId, ERR_OPEN);
                 return;
             }
             Integer pages = pageCounter.pageCount(pdf);
             if (pages == null || pages == 0 || pages > MAX_PAGES) {
-                finish(examId, ERR_PAGES);
+                finish(examId, runId, ERR_PAGES);
                 return;
             }
             List<TaskBlock> taskList = tasks.findByExamIdOrderByPositionAsc(examId);
             if (taskList.isEmpty()) {
-                finish(examId, ERR_NO_TASKS);
+                finish(examId, runId, ERR_NO_TASKS);
                 return;
             }
             Map<UUID, String> answers = read(strategy, taskList, pdf, jobId);
@@ -178,23 +194,27 @@ public class SolutionParseService {
             }
             int written = 0;
             for (Map.Entry<UUID, String> a : answers.entrySet()) {
-                written += tasks.updateReferenceAnswer(a.getKey(), examId, a.getValue());
+                written += tasks.updateReferenceAnswer(a.getKey(), examId, runId, a.getValue());
             }
             log.info("solution[{}] read with {}: {} of {} tasks got a reference answer",
                 examId, strategy.id(), written, taskList.size());
             if (written > 0) {
                 sse.tasksUpdated(examId);
             }
-            finish(examId, written == 0 ? ERR_NO_MATCH : null);
+            finish(examId, runId, written == 0 ? ERR_NO_MATCH : null);
         } catch (ConsentRequiredException e) {
-            finish(examId, ERR_CONSENT);
+            finish(examId, runId, ERR_CONSENT);
         } catch (AiExceptions.RateLimitException | AiExceptions.PaymentRequiredException
                  | AiExceptions.ProviderException e) {
             log.error("solution[{}] model call failed", examId, e);
-            finish(examId, ERR_AI);
+            finish(examId, runId, ERR_AI);
         } catch (RuntimeException e) {
             log.error("solution[{}] failed", examId, e);
-            finish(examId, ERR_UNEXPECTED);
+            finish(examId, runId, ERR_UNEXPECTED);
+        } catch (Error e) {
+            // Record the outcome even here, or the exam would show "reading" until it goes stale.
+            finish(examId, runId, ERR_UNEXPECTED);
+            throw e;
         }
     }
 
@@ -226,9 +246,9 @@ public class SolutionParseService {
     }
 
     /** {@code error} null = done. Best-effort: a failed status write must not escape the worker. */
-    private void finish(UUID examId, String error) {
+    private void finish(UUID examId, UUID runId, String error) {
         try {
-            exams.finishSolutionParsing(examId, error == null ? "done" : "failed", error);
+            exams.finishSolutionParsing(examId, runId, error == null ? "done" : "failed", error);
             sse.examUpdated(examId);
         } catch (RuntimeException e) {
             log.error("solution[{}] could not record its outcome: {}", examId, e.toString());

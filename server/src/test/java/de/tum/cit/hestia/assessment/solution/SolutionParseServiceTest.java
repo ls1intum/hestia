@@ -44,6 +44,7 @@ class SolutionParseServiceTest {
     private static final UUID EXAM = UUID.randomUUID();
     private static final UUID TASK_A = UUID.randomUUID();
     private static final UUID TASK_B = UUID.randomUUID();
+    private static final UUID RUN = UUID.randomUUID();
 
     private ExaminationRepository exams;
     private TaskBlockRepository tasks;
@@ -65,7 +66,7 @@ class SolutionParseServiceTest {
         when(pages.pageCount(any())).thenReturn(2);
         when(rasterizer.rasterize(any(), anyFloat())).thenReturn(List.of(new byte[] {2}, new byte[] {3}));
         when(tasks.findByExamIdOrderByPositionAsc(EXAM)).thenReturn(List.of(task(TASK_A, 1), task(TASK_B, 2)));
-        when(tasks.updateReferenceAnswer(any(), eq(EXAM), anyString())).thenReturn(1);
+        when(tasks.updateReferenceAnswer(any(), eq(EXAM), eq(RUN), anyString())).thenReturn(1);
     }
 
     @Test
@@ -77,12 +78,12 @@ class SolutionParseServiceTest {
             Map.of("task_id", "not-a-uuid", "reference_answer", "x"),
             Map.of("task_id", TASK_B.toString(), "reference_answer", "  "))));
 
-        service.run(EXAM, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
+        service.run(EXAM, RUN, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
 
-        verify(tasks).updateReferenceAnswer(TASK_A, EXAM, "final\n\nGrading notes: 1 point each");
-        verify(tasks, never()).updateReferenceAnswer(eq(foreign), any(), any());
-        verify(tasks, never()).updateReferenceAnswer(eq(TASK_B), any(), any());
-        verify(exams).finishSolutionParsing(EXAM, "done", null);
+        verify(tasks).updateReferenceAnswer(TASK_A, EXAM, RUN, "final\n\nGrading notes: 1 point each");
+        verify(tasks, never()).updateReferenceAnswer(eq(foreign), any(), any(), any());
+        verify(tasks, never()).updateReferenceAnswer(eq(TASK_B), any(), any(), any());
+        verify(exams).finishSolutionParsing(EXAM, RUN, "done", null);
     }
 
     @Test
@@ -91,7 +92,7 @@ class SolutionParseServiceTest {
             Map.of("task_id", TASK_A.toString(), "reference_answer", "final"),
             Map.of("task_id", TASK_B.toString(), "reference_answer", "also final"))));
 
-        service.run(EXAM, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
+        service.run(EXAM, RUN, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
 
         ArgumentCaptor<LlmRequest> sent = ArgumentCaptor.forClass(LlmRequest.class);
         verify(gateway).chat(sent.capture());
@@ -112,16 +113,16 @@ class SolutionParseServiceTest {
             .thenReturn(answer(List.of(Map.of("task_id", TASK_A.toString(), "reference_answer", "first"))))
             .thenReturn(answer(List.of(Map.of("task_id", TASK_B.toString(), "reference_answer", "second"))));
 
-        service.run(EXAM, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
+        service.run(EXAM, RUN, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
 
         ArgumentCaptor<LlmRequest> sent = ArgumentCaptor.forClass(LlmRequest.class);
         verify(gateway, times(2)).chat(sent.capture());
         String retryTasks = ((LlmContent.TextPart) ((LlmContent.MultipartContent) sent.getAllValues().get(1).user())
             .parts().getFirst()).text();
         assertThat(retryTasks).contains("id=" + TASK_B).doesNotContain("id=" + TASK_A);
-        verify(tasks).updateReferenceAnswer(TASK_A, EXAM, "first");
-        verify(tasks).updateReferenceAnswer(TASK_B, EXAM, "second");
-        verify(exams).finishSolutionParsing(EXAM, "done", null);
+        verify(tasks).updateReferenceAnswer(TASK_A, EXAM, RUN, "first");
+        verify(tasks).updateReferenceAnswer(TASK_B, EXAM, RUN, "second");
+        verify(exams).finishSolutionParsing(EXAM, RUN, "done", null);
     }
 
     @Test
@@ -129,21 +130,48 @@ class SolutionParseServiceTest {
         when(gateway.chat(any())).thenReturn(answer(List.of(
             Map.of("task_id", UUID.randomUUID().toString(), "reference_answer", "elsewhere"))));
 
-        service.run(EXAM, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
+        service.run(EXAM, RUN, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
 
-        verify(tasks, never()).updateReferenceAnswer(any(), any(), any());
-        verify(exams).finishSolutionParsing(EXAM, "failed", SolutionParseService.ERR_NO_MATCH);
+        verify(tasks, never()).updateReferenceAnswer(any(), any(), any(), any());
+        verify(exams).finishSolutionParsing(EXAM, RUN, "failed", SolutionParseService.ERR_NO_MATCH);
     }
 
     @Test
     void aModelFailureIsRecordedAndNeverFallsBackToAnotherModel() {
         when(gateway.chat(any())).thenThrow(new AiExceptions.ProviderException("busy", 503));
 
-        service.run(EXAM, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
+        service.run(EXAM, RUN, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
 
         verify(gateway).chat(any());
-        verify(exams).finishSolutionParsing(EXAM, "failed", SolutionParseService.ERR_AI);
-        verify(exams, never()).finishSolutionParsing(any(), eq("done"), isNull());
+        verify(exams).finishSolutionParsing(EXAM, RUN, "failed", SolutionParseService.ERR_AI);
+        verify(exams, never()).finishSolutionParsing(any(), any(), eq("done"), isNull());
+    }
+
+    @Test
+    void anErrorStillRecordsTheOutcomeSoTheExamDoesNotReadForever() {
+        when(gateway.chat(any())).thenThrow(new OutOfMemoryError("test"));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> service.run(EXAM, RUN, "org/exam-solution.pdf", logosParser(), UUID.randomUUID()))
+            .isInstanceOf(OutOfMemoryError.class);
+
+        verify(exams).finishSolutionParsing(EXAM, RUN, "failed", SolutionParseService.ERR_UNEXPECTED);
+    }
+
+    @Test
+    void aReadThePoolRefusesReleasesItsClaim() {
+        SolutionParseService refusing = new SolutionParseService(exams, tasks, mock(StorageService.class), gateway,
+            mock(LlmJobs.class), mock(Access.class), mock(PdfRasterizer.class), mock(PdfPageCounter.class),
+            mock(SseHub.class), r -> { throw new java.util.concurrent.RejectedExecutionException("full"); });
+        de.tum.cit.hestia.assessment.examination.Examination exam = new de.tum.cit.hestia.assessment.examination.Examination();
+        exam.setId(EXAM);
+        when(exams.findById(EXAM)).thenReturn(java.util.Optional.of(exam));
+        org.springframework.test.util.ReflectionTestUtils.setField(exam, "solutionFileUrl", "org/exam-solution.pdf");
+        when(exams.startSolutionParsing(eq(EXAM), any(), any(), any())).thenReturn(1);
+
+        refusing.startAfterExamParse(EXAM, UUID.randomUUID());
+
+        verify(exams).finishSolutionParsing(eq(EXAM), any(), eq("failed"), eq(SolutionParseService.ERR_UNEXPECTED));
     }
 
     @Test
