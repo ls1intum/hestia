@@ -1,0 +1,88 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Weekly dependency updates, grouped like .github/dependabot.yml (which is removed once Renovate is onboarded). Security updates arrive on their own, outside the schedule.",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    "docker:pinDigests",
+    "schedule:weekly"
+  ],
+  "timezone": "Europe/Berlin",
+  "labels": ["dependencies"],
+  "semanticCommits": "enabled",
+  "semanticCommitType": "build",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The Trivy version the image scan runs (TRIVY_VERSION in image-scan.yml).",
+      "managerFilePatterns": ["/^\\.github/workflows/image-scan\\.yml$/"],
+      "matchStrings": ["TRIVY_VERSION: (?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "aquasecurity/trivy",
+      "datasourceTemplate": "github-releases"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "The ls1intum reusable workflows are pinned to a commit of their main branch and updated by hand (their release tags are older).",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["ls1intum/.github", "ls1intum/.github/**"],
+      "enabled": false
+    },
+    {
+      "description": "All GitHub Actions in one pull request, pinned by digest.",
+      "matchManagers": ["github-actions"],
+      "groupName": "github-actions"
+    },
+    {
+      "description": "Gradle: minor and patch updates in one pull request; majors on their own.",
+      "matchManagers": ["gradle", "gradle-wrapper"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "gradle"
+    },
+    {
+      "description": "npm: minor and patch updates in one pull request per folder; majors on their own.",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["apps/learninggoalhub/client/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm learninggoalhub client"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchFileNames": ["apps/workshopper/client/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm workshopper client"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchFileNames": ["apps/examlense/client/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm examlense client"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchFileNames": ["apps/landing-page/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm landing-page"
+    },
+    {
+      "description": "One pull request for nginx in all images, so they stay on the same version. Only the stable line (even minor, e.g. 1.30), not mainline (odd minor).",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["nginx"],
+      "allowedVersions": "/^\\d+\\.\\d*[02468](\\D|$)/",
+      "groupName": "nginx"
+    },
+    {
+      "description": "One pull request for the node build image in all Dockerfiles. A new Node major moves together with the CI (setup-node), not on its own.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["node"],
+      "groupName": "node"
+    },
+    {
+      "description": "A new Postgres major version needs a dump and restore (operations manual); do it by hand.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}
