@@ -24,7 +24,7 @@ spring-ai = "1.1.6"
 springdoc = "2.8.17"
 pdfbox = "3.0.8"
 tika = "3.3.2"
-docx4j = "11.5.14"
+docx4j = "17.3.8"
 # docx4j-export-fo brings FOP 2.11 and Batik 1.19; server/build.gradle.kts raises them to these.
 fop = "2.12"
 batik = "1.20"
