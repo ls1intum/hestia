@@ -289,7 +289,13 @@ jobs:
               exit 1
             fi
             docker exec hestia-learninggoalhub-web curl -fsS -o /dev/null http://localhost/
-            docker exec hestia-learninggoalhub-web curl -fsS -o /dev/null "http://localhost/api/courses?size=1"
+            # Proves the client's nginx reaches the server. Staging answers 200 (dev login);
+            # Production requires a login and answers 401, which is just as good a sign of life.
+            code=$(docker exec hestia-learninggoalhub-web curl -sS -o /dev/null -w '%{http_code}' "http://localhost/api/courses?size=1")
+            case "$code" in
+              200|401) ;;
+              *) echo "learninggoalhub /api/courses answered $code"; exit 1 ;;
+            esac
             docker exec hestia-workshopper-web curl -fsS -o /dev/null http://localhost/api/workshop/health
             docker exec hestia-examlense-web curl -fsS -o /dev/null http://localhost/api/healthz
             for prefix in learninggoalhub workshopper examlense; do
