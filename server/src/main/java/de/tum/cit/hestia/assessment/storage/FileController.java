@@ -6,6 +6,7 @@ import de.tum.cit.hestia.assessment.examination.Examination;
 import de.tum.cit.hestia.assessment.examination.ExaminationRepository;
 import de.tum.cit.hestia.assessment.parse.DocxToPdfConverter;
 import de.tum.cit.hestia.assessment.parse.PdfPageCounter;
+import de.tum.cit.hestia.assessment.solution.SolutionParseService;
 import de.tum.cit.hestia.core.CurrentUser;
 import de.tum.cit.hestia.core.OrgContext;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,7 +34,7 @@ import de.tum.cit.hestia.core.UploadConfirmation;
 
 @RestController
 @RequestMapping("/api")
-@Tag(name = "Files", description = "Exam source-file upload and signed-URL object download.")
+@Tag(name = "Files", description = "Exam source-file and model-solution upload and signed-URL object download.")
 public class FileController {
 
     private static final String PDF_BUCKET = "exam-pdfs";
@@ -46,11 +47,14 @@ public class FileController {
     private final PdfPageCounter pageCounter;
     private final CurrentUser currentUser;
     private final UploadConfirmation uploadConfirmation;
+    private final SolutionParseService solutions;
 
     public FileController(StorageService storage, ExaminationRepository examRepository,
                           Access access, SignedUrls signedUrls,
                           DocxToPdfConverter docxConverter, PdfPageCounter pageCounter,
-                          CurrentUser currentUser, UploadConfirmation uploadConfirmation) {
+                          CurrentUser currentUser, UploadConfirmation uploadConfirmation,
+                          SolutionParseService solutions) {
+        this.solutions = solutions;
         this.currentUser = currentUser;
         this.uploadConfirmation = uploadConfirmation;
         this.storage = storage;
@@ -94,7 +98,42 @@ public class FileController {
         Examination exam = access.requireExaminationForWrite(Access.id(examId));
         uploadConfirmation.requireConfirmed();
         UploadLimit.check(file);
-        byte[] bytes = file.getBytes();
+        byte[] pdfBytes = toPdf(file.getBytes());
+        String path = OrgContext.require() + "/" + examId + ".pdf";
+        storage.store(PDF_BUCKET, path, pdfBytes);
+        exam.setSourceFileUrl(path);
+        // Document metadata used by the frontend for a page-count-based parsing
+        // time estimate; cheap PDFBox call, null if the count can't be read.
+        exam.setPageCount(pageCounter.pageCount(pdfBytes));
+        examRepository.save(exam);
+        return Map.of("storage_path", path);
+    }
+
+    @Operation(
+        summary = "Upload an exam's model solution",
+        description = """
+            `multipart/form-data` with a single `file` part: a PDF or a Word `.docx`, at most             10 MB, accepted exactly like the exam document. Replaces an earlier solution and             resets `solution_status` to null.
+
+            The upload does not read the solution. If the exam has not been parsed yet, its             solution is read automatically right after the parse succeeds; otherwise start it             with `POST /api/exams/{examId}/solution/parse`. Returns `{ storage_path }`.""")
+    @ApiResponse(responseCode = "400",
+        description = "Not a PDF or `.docx`, or the Word document could not be converted.")
+    @ApiResponse(responseCode = "403", description = "The caller may only read the exam's course.")
+    @ApiResponse(responseCode = "404", description = "No such exam, or `examId` is not a valid UUID.")
+    @ApiResponse(responseCode = "503",
+        description = "Word conversion timed out or the converter pool is saturated. Retryable.")
+    @PostMapping(value = "/exams/{examId}/solution", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> uploadSolution(@PathVariable String examId,
+                                              @RequestParam("file")
+                                              @Parameter(description = "The model solution as PDF or Word .docx.")
+                                              MultipartFile file) throws IOException {
+        Examination exam = access.requireExaminationForWrite(Access.id(examId));
+        uploadConfirmation.requireConfirmed();
+        UploadLimit.check(file);
+        return Map.of("storage_path", solutions.store(exam, toPdf(file.getBytes())));
+    }
+
+    /** The upload as PDF: a PDF as is, a .docx converted. */
+    private byte[] toPdf(byte[] bytes) {
         byte[] pdfBytes;
         // ZIP is matched first by its exact byte-0 magic (PK\x03\x04); the PDF check
         // is a looser first-1KB scan, so testing ZIP first avoids misrouting a zip
@@ -120,14 +159,7 @@ public class FileController {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                 "Unsupported file. Please upload a PDF or a Word .docx file.");
         }
-        String path = OrgContext.require() + "/" + examId + ".pdf";
-        storage.store(PDF_BUCKET, path, pdfBytes);
-        exam.setSourceFileUrl(path);
-        // Document metadata used by the frontend for a page-count-based parsing
-        // time estimate; cheap PDFBox call, null if the count can't be read.
-        exam.setPageCount(pageCounter.pageCount(pdfBytes));
-        examRepository.save(exam);
-        return Map.of("storage_path", path);
+        return pdfBytes;
     }
 
     private static boolean isPdf(byte[] b) {

@@ -43,7 +43,7 @@ class ParseRetiredModelTest {
             mock(PdfPageCounter.class), inputBuilder, mock(ParsedExaminationPersister.class),
             mock(ParseMetricsRecorder.class), progress,
             mock(de.tum.cit.hestia.assessment.parse.figures.FigureExtractionService.class), jobs,
-            access);
+            access, mock(de.tum.cit.hestia.assessment.solution.SolutionParseService.class));
     }
 
     private void withExamination() {

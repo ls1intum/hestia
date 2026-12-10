@@ -10,6 +10,7 @@ import de.tum.cit.hestia.ai.Provider;
 import de.tum.cit.hestia.assessment.ai.ParserStrategies;
 import de.tum.cit.hestia.assessment.ai.ParserStrategy;
 import de.tum.cit.hestia.assessment.examination.ExaminationRepository;
+import de.tum.cit.hestia.assessment.solution.SolutionParseService;
 import de.tum.cit.hestia.assessment.storage.StorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,7 @@ class ParseFallbackTest {
     private ParseMetricsRecorder metricsRecorder;
     private ParseProgress progress;
     private ParseExaminationService service;
+    private SolutionParseService solutionParse;
 
     /** One gateway; each parser model has its own stubbing, matched on the model id of the request. */
     private LlmGateway gateway;
@@ -68,12 +70,14 @@ class ParseFallbackTest {
         persister = mock(ParsedExaminationPersister.class);
         metricsRecorder = mock(ParseMetricsRecorder.class);
         progress = mock(ParseProgress.class);
+        solutionParse = mock(SolutionParseService.class);
 
         service = new ParseExaminationService(
             examRepository, storage, gateway, pageCounter,
             inputBuilder, persister, metricsRecorder, progress,
             mock(de.tum.cit.hestia.assessment.parse.figures.FigureExtractionService.class), mock(LlmJobs.class),
-            mock(de.tum.cit.hestia.assessment.shared.Access.class)
+            mock(de.tum.cit.hestia.assessment.shared.Access.class),
+            solutionParse
         );
 
         when(storage.download(eq("exam-pdfs"), anyString())).thenReturn(new byte[]{1, 2, 3});
@@ -127,6 +131,8 @@ class ParseFallbackTest {
         verify(persister).persist(any(), any(), any());
         // The exam is restamped with the serving model and metrics reflect it.
         verify(progress).setParserModel(EXAM_ID, "gpt-5.5");
+        // A model solution uploaded with the exam is read once its tasks exist.
+        verify(solutionParse).startAfterExamParse(eq(EXAM_ID), any());
 
         ArgumentCaptor<ParseAttempt> captor = ArgumentCaptor.forClass(ParseAttempt.class);
         verify(metricsRecorder).record(captor.capture());
@@ -163,6 +169,7 @@ class ParseFallbackTest {
         // No fallback attempt; the exam fails with the structured-output message.
         verify(gateway, never()).chat(requestFor(GPT_MODEL));
         verify(progress).fail(eq(EXAM_ID), eq(ParseErrorMessages.NOT_STRUCTURED));
+        verify(solutionParse, never()).startAfterExamParse(any(), any());
         verify(progress, never()).setParserModel(any(), anyString());
         verify(persister, never()).persist(any(), any(), any());
 

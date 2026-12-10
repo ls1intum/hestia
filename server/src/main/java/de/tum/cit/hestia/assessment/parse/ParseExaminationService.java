@@ -17,6 +17,7 @@ import de.tum.cit.hestia.assessment.error.ApiException;
 import de.tum.cit.hestia.assessment.examination.Examination;
 import de.tum.cit.hestia.assessment.examination.ExaminationRepository;
 import de.tum.cit.hestia.assessment.parse.figures.FigureExtractionService;
+import de.tum.cit.hestia.assessment.solution.SolutionParseService;
 import de.tum.cit.hestia.assessment.storage.StorageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,6 +64,7 @@ public class ParseExaminationService {
     private final FigureExtractionService figureExtraction;
     private final LlmJobs jobs;
     private final Access access;
+    private final SolutionParseService solutionParse;
 
     public ParseExaminationService(
         ExaminationRepository examRepository,
@@ -75,9 +77,11 @@ public class ParseExaminationService {
         ParseProgress progress,
         FigureExtractionService figureExtraction,
         LlmJobs jobs,
-        Access access
+        Access access,
+        SolutionParseService solutionParse
     ) {
         this.access = access;
+        this.solutionParse = solutionParse;
         this.examRepository = examRepository;
         this.storage = storage;
         this.gateway = gateway;
@@ -273,6 +277,11 @@ public class ParseExaminationService {
         if (persisted.ok() && !persisted.figureBlocks().isEmpty()) {
             figureExtraction.extractAsync(
                 examId, storagePath, persisted.figureBlocks());
+        }
+
+        // 6. A model solution uploaded with the exam is read now that its tasks exist (again).
+        if (persisted.ok()) {
+            solutionParse.startAfterExamParse(examId, attempt.jobId);
         }
     }
 

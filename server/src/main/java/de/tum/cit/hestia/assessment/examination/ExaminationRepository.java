@@ -87,6 +87,30 @@ public interface ExaminationRepository extends JpaRepository<Examination, UUID> 
         + "where e.id = :id and e.status in ('evaluating', 'failed')")
     int startEvaluating(@Param("id") UUID id, @Param("solverModel") String solverModel);
 
+    // --- Model solution. Native updates: the columns are read-only on the entity (see Examination). ---
+
+    /** Record a newly uploaded solution; it has not been read yet. */
+    @Modifying
+    @Transactional
+    @Query(nativeQuery = true, value = "update assessment.exams set solution_file_url = :url, "
+        + "solution_status = null, solution_error = null where id = :id")
+    int setSolutionFile(@Param("id") UUID id, @Param("url") String url);
+
+    /** Start reading the solution unless a read is already running; 0 when one is. */
+    @Modifying
+    @Transactional
+    @Query(nativeQuery = true, value = "update assessment.exams set solution_status = 'parsing', "
+        + "solution_error = null where id = :id and solution_file_url is not null "
+        + "and solution_status is distinct from 'parsing'")
+    int startSolutionParsing(@Param("id") UUID id);
+
+    /** Finish a running solution read: {@code done} or {@code failed} with a user-facing error. A new upload in between wins. */
+    @Modifying
+    @Transactional
+    @Query(nativeQuery = true, value = "update assessment.exams set solution_status = :status, "
+        + "solution_error = :error where id = :id and solution_status = 'parsing'")
+    int finishSolutionParsing(@Param("id") UUID id, @Param("status") String status, @Param("error") String error);
+
     // Only mark failed while still evaluating, so a user cancel (which reverts the
     // exam to `ready`) isn't clobbered back to failed by a late sweep.
     @Modifying

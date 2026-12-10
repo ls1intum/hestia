@@ -63,6 +63,18 @@ public class Examination extends OrgScoped {
     @Column(name = "parsed_at")
     private OffsetDateTime parsedAt;
 
+    // The model solution and the state of reading it. Written only through the targeted updates in
+    // ExaminationRepository: the solution is uploaded and read while a parse or an editor save may
+    // write the same row, and a whole-entity save must not undo either.
+    @Column(name = "solution_file_url", insertable = false, updatable = false)
+    private String solutionFileUrl;
+
+    @Column(name = "solution_status", insertable = false, updatable = false)
+    private String solutionStatus;
+
+    @Column(name = "solution_error", insertable = false, updatable = false)
+    private String solutionError;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at")
     private OffsetDateTime createdAt;
@@ -99,6 +111,9 @@ public class Examination extends OrgScoped {
     public void setParseStartedAt(OffsetDateTime parseStartedAt) { this.parseStartedAt = parseStartedAt; }
     public OffsetDateTime getParsedAt() { return parsedAt; }
     public void setParsedAt(OffsetDateTime parsedAt) { this.parsedAt = parsedAt; }
+    public String getSolutionFileUrl() { return solutionFileUrl; }
+    public String getSolutionStatus() { return solutionStatus; }
+    public String getSolutionError() { return solutionError; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
 }

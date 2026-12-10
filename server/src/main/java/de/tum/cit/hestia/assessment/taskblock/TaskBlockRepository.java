@@ -31,6 +31,12 @@ public interface TaskBlockRepository extends JpaRepository<TaskBlock, UUID> {
     @Query("select t from TaskBlock t where t.id in :ids order by t.id")
     List<TaskBlock> findAllByIdInForUpdate(@Param("ids") List<UUID> ids);
 
+    /** Set one task's reference answer; matches nothing if the task left the exam meanwhile. */
+    @Modifying
+    @Transactional
+    @Query("update TaskBlock t set t.referenceAnswer = :answer where t.id = :id and t.examId = :examId")
+    int updateReferenceAnswer(@Param("id") UUID id, @Param("examId") UUID examId, @Param("answer") String answer);
+
     @Transactional
     void deleteByExamIdAndSectionId(UUID examId, UUID sectionId);
 

@@ -24,3 +24,7 @@ hestia:
       exam-parse: ${HESTIA_AI_LIMIT_EXAM_PARSE:10}
       # Let one model solve one exam (ExamLense solve)
       exam-solve: ${HESTIA_AI_LIMIT_EXAM_SOLVE:30}
+      # Read one exam's model solution into its tasks' reference answers (ExamLense)
+      exam-solution: ${HESTIA_AI_LIMIT_EXAM_SOLUTION:10}
+      # Let the AI grade one exam's answers against its reference answers (ExamLense)
+      exam-grade: ${HESTIA_AI_LIMIT_EXAM_GRADE:30}

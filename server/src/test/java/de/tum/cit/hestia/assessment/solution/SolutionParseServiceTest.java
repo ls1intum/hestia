@@ -1,0 +1,159 @@
+package de.tum.cit.hestia.assessment.solution;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyFloat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import de.tum.cit.hestia.ai.AiExceptions;
+import de.tum.cit.hestia.ai.LlmContent;
+import de.tum.cit.hestia.ai.LlmGateway;
+import de.tum.cit.hestia.ai.LlmJobs;
+import de.tum.cit.hestia.ai.LlmRequest;
+import de.tum.cit.hestia.ai.LlmResponse;
+import de.tum.cit.hestia.ai.Provider;
+import de.tum.cit.hestia.assessment.ai.ParserStrategies;
+import de.tum.cit.hestia.assessment.ai.ParserStrategy;
+import de.tum.cit.hestia.assessment.examination.ExaminationRepository;
+import de.tum.cit.hestia.assessment.parse.PdfPageCounter;
+import de.tum.cit.hestia.assessment.parse.PdfRasterizer;
+import de.tum.cit.hestia.assessment.shared.Access;
+import de.tum.cit.hestia.assessment.sse.SseHub;
+import de.tum.cit.hestia.assessment.storage.StorageService;
+import de.tum.cit.hestia.assessment.taskblock.TaskBlock;
+import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+/** Reading a model solution: only this exam's tasks get a reference answer; failures are recorded. */
+class SolutionParseServiceTest {
+
+    private static final UUID EXAM = UUID.randomUUID();
+    private static final UUID TASK_A = UUID.randomUUID();
+    private static final UUID TASK_B = UUID.randomUUID();
+
+    private ExaminationRepository exams;
+    private TaskBlockRepository tasks;
+    private LlmGateway gateway;
+    private SolutionParseService service;
+
+    @BeforeEach
+    void setUp() {
+        exams = mock(ExaminationRepository.class);
+        tasks = mock(TaskBlockRepository.class);
+        gateway = mock(LlmGateway.class);
+        PdfRasterizer rasterizer = mock(PdfRasterizer.class);
+        StorageService storage = mock(StorageService.class);
+        PdfPageCounter pages = mock(PdfPageCounter.class);
+        service = new SolutionParseService(exams, tasks, storage, gateway, mock(LlmJobs.class), mock(Access.class),
+            rasterizer, pages, mock(SseHub.class), Runnable::run);
+
+        when(storage.download(eq(SolutionParseService.BUCKET), anyString())).thenReturn(new byte[] {1});
+        when(pages.pageCount(any())).thenReturn(2);
+        when(rasterizer.rasterize(any(), anyFloat())).thenReturn(List.of(new byte[] {2}, new byte[] {3}));
+        when(tasks.findByExamIdOrderByPositionAsc(EXAM)).thenReturn(List.of(task(TASK_A, 1), task(TASK_B, 2)));
+        when(tasks.updateReferenceAnswer(any(), eq(EXAM), anyString())).thenReturn(1);
+    }
+
+    @Test
+    void writesReferenceAnswersOnlyForTasksOfThisExam() {
+        UUID foreign = UUID.randomUUID();
+        when(gateway.chat(any())).thenReturn(answer(List.of(
+            Map.of("task_id", TASK_A.toString(), "reference_answer", "final", "grading_notes", "1 point each"),
+            Map.of("task_id", foreign.toString(), "reference_answer", "not ours"),
+            Map.of("task_id", "not-a-uuid", "reference_answer", "x"),
+            Map.of("task_id", TASK_B.toString(), "reference_answer", "  "))));
+
+        service.run(EXAM, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
+
+        verify(tasks).updateReferenceAnswer(TASK_A, EXAM, "final\n\nGrading notes: 1 point each");
+        verify(tasks, never()).updateReferenceAnswer(eq(foreign), any(), any());
+        verify(tasks, never()).updateReferenceAnswer(eq(TASK_B), any(), any());
+        verify(exams).finishSolutionParsing(EXAM, "done", null);
+    }
+
+    @Test
+    void sendsTheTaskListAndThePageImagesToTheLogosParserWithTheForcedTool() {
+        when(gateway.chat(any())).thenReturn(answer(List.of(
+            Map.of("task_id", TASK_A.toString(), "reference_answer", "final"))));
+
+        service.run(EXAM, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
+
+        ArgumentCaptor<LlmRequest> sent = ArgumentCaptor.forClass(LlmRequest.class);
+        verify(gateway).chat(sent.capture());
+        LlmRequest request = sent.getValue();
+        assertThat(request.model().provider()).isEqualTo(Provider.LOGOS);
+        assertThat(request.model().external()).isFalse();
+        assertThat(request.purpose()).isEqualTo("exam-solution");
+        assertThat(request.tool().name()).isEqualTo("submit_reference_answers");
+        List<LlmContent.ContentPart> parts = ((LlmContent.MultipartContent) request.user()).parts();
+        assertThat(((LlmContent.TextPart) parts.getFirst()).text()).contains("id=" + TASK_A, "points=2");
+        assertThat(parts).filteredOn(p -> p instanceof LlmContent.ImageUrlPart).hasSize(2);
+    }
+
+    @Test
+    void noMatchingAnswerFailsTheRead() {
+        when(gateway.chat(any())).thenReturn(answer(List.of(
+            Map.of("task_id", UUID.randomUUID().toString(), "reference_answer", "elsewhere"))));
+
+        service.run(EXAM, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
+
+        verify(tasks, never()).updateReferenceAnswer(any(), any(), any());
+        verify(exams).finishSolutionParsing(EXAM, "failed", SolutionParseService.ERR_NO_MATCH);
+    }
+
+    @Test
+    void aModelFailureIsRecordedAndNeverFallsBackToAnotherModel() {
+        when(gateway.chat(any())).thenThrow(new AiExceptions.ProviderException("busy", 503));
+
+        service.run(EXAM, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
+
+        verify(gateway).chat(any());
+        verify(exams).finishSolutionParsing(EXAM, "failed", SolutionParseService.ERR_AI);
+        verify(exams, never()).finishSolutionParsing(any(), eq("done"), isNull());
+    }
+
+    @Test
+    void referenceAnswersIgnoreUnknownIdsAndMalformedEntries() {
+        Map<UUID, String> answers = SolutionPrompts.referenceAnswers(Map.of("answers", List.of(
+            Map.of("task_id", TASK_A.toString(), "reference_answer", " 42 "),
+            Map.of("task_id", UUID.randomUUID().toString(), "reference_answer", "foreign"),
+            "not an object",
+            Map.of("reference_answer", "no id"))), Set.of(TASK_A, TASK_B));
+
+        assertThat(answers).containsExactly(Map.entry(TASK_A, "42"));
+        assertThat(SolutionPrompts.referenceAnswers(Map.of(), Set.of(TASK_A))).isEmpty();
+        assertThat(SolutionPrompts.referenceAnswers(null, Set.of(TASK_A))).isEmpty();
+    }
+
+    private static ParserStrategy logosParser() {
+        return ParserStrategies.resolve(ParserStrategies.DEFAULT_ID);
+    }
+
+    private static LlmResponse answer(List<?> answers) {
+        return new LlmResponse(null, Map.of("answers", answers), "Qwen/Qwen3.8-27B", Provider.LOGOS, null);
+    }
+
+    private static TaskBlock task(UUID id, int position) {
+        TaskBlock t = new TaskBlock();
+        t.setId(id);
+        t.setExamId(EXAM);
+        t.setPosition(position);
+        t.setType("text");
+        t.setPrompt("Question " + position);
+        t.setPoints(BigDecimal.valueOf(2));
+        return t;
+    }
+}

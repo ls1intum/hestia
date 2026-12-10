@@ -1,0 +1,225 @@
+package de.tum.cit.hestia.assessment.solution;
+
+import de.tum.cit.hestia.ai.AiExceptions;
+import de.tum.cit.hestia.ai.ConsentRequiredException;
+import de.tum.cit.hestia.ai.LlmContent;
+import de.tum.cit.hestia.ai.LlmGateway;
+import de.tum.cit.hestia.ai.LlmJobs;
+import de.tum.cit.hestia.ai.LlmRequest;
+import de.tum.cit.hestia.ai.LlmResponse;
+import de.tum.cit.hestia.assessment.ai.ParserStrategies;
+import de.tum.cit.hestia.assessment.ai.ParserStrategy;
+import de.tum.cit.hestia.assessment.ai.ProviderKind;
+import de.tum.cit.hestia.assessment.ai.StrategyModels;
+import de.tum.cit.hestia.assessment.error.ApiException;
+import de.tum.cit.hestia.assessment.examination.Examination;
+import de.tum.cit.hestia.assessment.examination.ExaminationRepository;
+import de.tum.cit.hestia.assessment.parse.PdfPageCounter;
+import de.tum.cit.hestia.assessment.parse.PdfRasterizer;
+import de.tum.cit.hestia.assessment.shared.Access;
+import de.tum.cit.hestia.assessment.sse.SseHub;
+import de.tum.cit.hestia.assessment.storage.StorageService;
+import de.tum.cit.hestia.assessment.taskblock.TaskBlock;
+import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
+import de.tum.cit.hestia.core.OrgContext;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+
+/**
+ * Reads an exam's model solution into the reference answers of its tasks: the solution document
+ * and the exam's parsed task list go to the exam's parser model (TUM's Logos model by default),
+ * which answers through the forced tool {@code submit_reference_answers}. Only tasks of this exam
+ * are written. Runs on the solver pool; the state is {@code exams.solution_status}.
+ */
+@Service
+public class SolutionParseService {
+
+    private static final Logger log = LoggerFactory.getLogger(SolutionParseService.class);
+
+    static final String MODULE = "assessment";
+    static final String PURPOSE = "exam-solution";
+    public static final String BUCKET = "exam-pdfs";
+    private static final int MAX_PAGES = 100;
+    private static final float RASTERIZE_DPI = 150f;
+
+    static final String ERR_OPEN = "The model solution could not be opened. Please upload it again.";
+    static final String ERR_PAGES = "The model solution has no readable pages or more than " + MAX_PAGES + ".";
+    static final String ERR_NO_TASKS = "The exam has no tasks to attach the model solution to.";
+    static final String ERR_NO_MATCH = "The AI found no answers in the model solution that match the exam's tasks.";
+    static final String ERR_CONSENT = "Reading stopped because your consent to external AI models is no longer given.";
+    static final String ERR_AI = "The AI service could not read the model solution right now. Please try again later.";
+    static final String ERR_UNEXPECTED = "An unexpected error occurred while reading the model solution.";
+
+    private final ExaminationRepository exams;
+    private final TaskBlockRepository tasks;
+    private final StorageService storage;
+    private final LlmGateway gateway;
+    private final LlmJobs jobs;
+    private final Access access;
+    private final PdfRasterizer rasterizer;
+    private final PdfPageCounter pageCounter;
+    private final SseHub sse;
+    private final Executor executor;
+
+    public SolutionParseService(ExaminationRepository exams, TaskBlockRepository tasks, StorageService storage,
+                                LlmGateway gateway, LlmJobs jobs, Access access, PdfRasterizer rasterizer,
+                                PdfPageCounter pageCounter, SseHub sse,
+                                @Qualifier("solverExecutor") Executor executor) {
+        this.exams = exams;
+        this.tasks = tasks;
+        this.storage = storage;
+        this.gateway = gateway;
+        this.jobs = jobs;
+        this.access = access;
+        this.rasterizer = rasterizer;
+        this.pageCounter = pageCounter;
+        this.sse = sse;
+        this.executor = executor;
+    }
+
+    /** Store a newly uploaded solution PDF for an exam the caller may change; it is not read yet. */
+    public String store(Examination exam, byte[] pdf) {
+        String path = OrgContext.require() + "/" + exam.getId() + "-solution.pdf";
+        storage.store(BUCKET, path, pdf);
+        exams.setSolutionFile(exam.getId(), path);
+        sse.examUpdated(exam.getId());
+        return path;
+    }
+
+    /**
+     * Start reading the solution on the caller's request: needs write access, an uploaded solution
+     * and a parsed exam; admits an {@code exam-solution} job (limit, and consent for an external
+     * parser).
+     */
+    public void start(UUID examId) {
+        Examination exam = access.requireExaminationForWrite(examId);
+        if (exam.getSolutionFileUrl() == null) {
+            throw new ApiException(HttpStatus.CONFLICT, "Upload a model solution first.");
+        }
+        if (exam.getParsedAt() == null || "parsing".equals(exam.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                "The exam has not been read yet; its model solution is read right after it.");
+        }
+        ParserStrategy strategy = parserFor(exam);
+        UUID jobId = jobs.admit(MODULE, PURPOSE, exam.getCourseId(), StrategyModels.of(strategy));
+        if (exams.startSolutionParsing(examId) == 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "The model solution is already being read.");
+        }
+        sse.examUpdated(examId);
+        dispatch(examId, exam.getSolutionFileUrl(), strategy, jobId);
+    }
+
+    /**
+     * Read the solution right after the exam itself was parsed, if one was uploaded: a re-parse
+     * replaces the tasks, so their reference answers are read again. Runs in the parse's job, whose
+     * user (and consent) the background thread carries.
+     */
+    public void startAfterExamParse(UUID examId, UUID parseJobId) {
+        try {
+            Examination exam = exams.findById(examId).orElse(null);
+            if (exam == null || exam.getSolutionFileUrl() == null || exams.startSolutionParsing(examId) == 0) {
+                return;
+            }
+            sse.examUpdated(examId);
+            dispatch(examId, exam.getSolutionFileUrl(), parserFor(exam), parseJobId);
+        } catch (RuntimeException e) {
+            // Never fail the exam parse that called this; the solution can still be read by hand.
+            log.warn("solution[{}] could not start after the exam parse: {}", examId, e.toString());
+        }
+    }
+
+    /** The exam's parser, or the default one if it was retired. */
+    static ParserStrategy parserFor(Examination exam) {
+        ParserStrategy strategy = ParserStrategies.resolve(exam.getParserModel());
+        return strategy.providerKind() == ProviderKind.RETIRED
+            ? ParserStrategies.resolve(ParserStrategies.DEFAULT_ID) : strategy;
+    }
+
+    private void dispatch(UUID examId, String path, ParserStrategy strategy, UUID jobId) {
+        CompletableFuture.runAsync(OrgContext.wrap(() -> run(examId, path, strategy, jobId)), executor);
+    }
+
+    void run(UUID examId, String path, ParserStrategy strategy, UUID jobId) {
+        try {
+            byte[] pdf = storage.download(BUCKET, path);
+            if (pdf == null) {
+                finish(examId, ERR_OPEN);
+                return;
+            }
+            Integer pages = pageCounter.pageCount(pdf);
+            if (pages == null || pages == 0 || pages > MAX_PAGES) {
+                finish(examId, ERR_PAGES);
+                return;
+            }
+            List<TaskBlock> taskList = tasks.findByExamIdOrderByPositionAsc(examId);
+            if (taskList.isEmpty()) {
+                finish(examId, ERR_NO_TASKS);
+                return;
+            }
+            LlmResponse res = gateway.chat(LlmRequest.of(MODULE, PURPOSE, content(strategy, taskList, pdf))
+                .withModel(StrategyModels.of(strategy))
+                .withSystem(SolutionPrompts.SYSTEM_PROMPT)
+                .withTool(new LlmContent.Tool(SolutionPrompts.TOOL_NAME, SolutionPrompts.TOOL_DESCRIPTION,
+                    SolutionPrompts.schema()))
+                .inJob(jobId));
+
+            Set<UUID> ids = new HashSet<>();
+            taskList.forEach(t -> ids.add(t.getId()));
+            Map<UUID, String> answers = SolutionPrompts.referenceAnswers(res.toolArgs(), ids);
+            int written = 0;
+            for (Map.Entry<UUID, String> a : answers.entrySet()) {
+                written += tasks.updateReferenceAnswer(a.getKey(), examId, a.getValue());
+            }
+            log.info("solution[{}] read with {}: {} of {} tasks got a reference answer",
+                examId, strategy.id(), written, taskList.size());
+            if (written > 0) {
+                sse.tasksUpdated(examId);
+            }
+            finish(examId, written == 0 ? ERR_NO_MATCH : null);
+        } catch (ConsentRequiredException e) {
+            finish(examId, ERR_CONSENT);
+        } catch (AiExceptions.RateLimitException | AiExceptions.PaymentRequiredException
+                 | AiExceptions.ProviderException e) {
+            log.error("solution[{}] model call failed", examId, e);
+            finish(examId, ERR_AI);
+        } catch (RuntimeException e) {
+            log.error("solution[{}] failed", examId, e);
+            finish(examId, ERR_UNEXPECTED);
+        }
+    }
+
+    private LlmContent.UserContent content(ParserStrategy strategy, List<TaskBlock> taskList, byte[] pdf) {
+        List<LlmContent.ContentPart> parts = new ArrayList<>();
+        parts.add(new LlmContent.TextPart(SolutionPrompts.taskList(taskList)));
+        if (strategy.pdfMode() == ParserStrategy.PdfMode.RASTERIZE) {
+            for (byte[] png : rasterizer.rasterize(pdf, RASTERIZE_DPI)) {
+                parts.add(new LlmContent.ImageUrlPart("data:image/png;base64," + Base64.getEncoder().encodeToString(png)));
+            }
+        } else {
+            parts.add(new LlmContent.FilePart("solution.pdf", Base64.getEncoder().encodeToString(pdf), "application/pdf"));
+        }
+        return new LlmContent.MultipartContent(parts);
+    }
+
+    /** {@code error} null = done. Best-effort: a failed status write must not escape the worker. */
+    private void finish(UUID examId, String error) {
+        try {
+            exams.finishSolutionParsing(examId, error == null ? "done" : "failed", error);
+            sse.examUpdated(examId);
+        } catch (RuntimeException e) {
+            log.error("solution[{}] could not record its outcome: {}", examId, e.toString());
+        }
+    }
+}
