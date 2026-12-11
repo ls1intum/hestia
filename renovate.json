@@ -40,6 +40,12 @@
       "groupName": "gradle"
     },
     {
+      "description": "Temporary: springdoc 3.2 builds on swagger-core 3, which needs Jackson 3.2; Spring Boot 4.2 brings Jackson 3.1. Lift this cap (and the one in .github/dependabot.yml) once Spring Boot brings Jackson 3.2.",
+      "matchManagers": ["gradle"],
+      "matchPackageNames": ["/^org\\.springdoc:/"],
+      "allowedVersions": "<3.2"
+    },
+    {
       "description": "npm: minor and patch updates in one pull request per folder; majors on their own.",
       "matchManagers": ["npm"],
       "matchFileNames": ["apps/learninggoalhub/client/**"],
@@ -95,12 +101,6 @@
       "description": "The server stays on the Java LTS line (21, runtime pinned to the patched 21.0.13.1); a new line is a deliberate upgrade.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["eclipse-temurin"],
-      "matchUpdateTypes": ["major"],
-      "enabled": false
-    },
-    {
-      "description": "springdoc 3 needs Spring Boot 4; it moves with the Boot 4 upgrade.",
-      "matchPackageNames": ["org.springdoc:**"],
       "matchUpdateTypes": ["major"],
       "enabled": false
     },

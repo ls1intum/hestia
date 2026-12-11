@@ -3,25 +3,17 @@
 # Jackson, Testcontainers, JUnit, ...); this file only holds what Boot does not manage.
 
 [versions]
-spring-boot = "3.5.16"
-# Overrides of versions Boot manages, for security fixes newer than the last Boot 3.5 release.
-# server/build.gradle.kts sets them as the BOM properties spring-security.version / tomcat.version /
-# jackson-bom.version / httpcore5.version / httpclient5.version / postgresql.version / netty.version.
-spring-security = "6.5.11"
-tomcat = "10.1.62"
-jackson = "2.21.9"
-# httpcore5 5.4 for its CVE fixes; httpclient5 5.6 is the client line Apache builds against it.
-httpcore5 = "5.4.4"
-httpclient5 = "5.6.5"
+spring-boot = "4.2.0"
+# Security floors above what Boot 4.2 manages. server/build.gradle.kts sets them as the BOM
+# properties postgresql.version / jackson-2-bom.version; drop each once Boot's BOM catches up.
 postgresql = "42.7.15"
-# Netty comes in through WebFlux (Spring AI's client); 4.1.135 has CVE-2026-75595 (critical).
-netty = "4.1.139.Final"
-# Spring Security 6.5 still declares OpenSAML 4 (end of life) and supports 5 through its OpenSaml5*
-# classes; 5.1 is the line Spring Security 6.5 is built and tested against.
-opensaml = "5.1.6"
+# Jackson 2 still comes in through libraries outside Spring (Tika, docx4j, the OpenAI SDK of Spring AI);
+# Boot 4.2 brings 2.21.8, the OpenAI SDK is built against 2.22.1.
+jackson2 = "2.22.4"
 spring-dependency-management = "1.1.7"
-spring-ai = "1.1.6"
-springdoc = "2.8.17"
+spring-ai = "2.1.0"
+# springdoc 3.2 builds on swagger-core 3 and needs Jackson 3.2; it follows once Boot brings Jackson 3.2.
+springdoc = "3.1.1"
 pdfbox = "3.0.8"
 tika = "3.3.2"
 docx4j = "11.5.14"
@@ -41,7 +33,7 @@ opencsv = "5.12.0"
 archunit = "1.5.1"
 # Test certificates for the simulated SAML federation; the version Tika already brings
 bouncycastle = "1.87"
-spring-modulith = "1.4.14"
+spring-modulith = "2.2.0"
 
 [libraries]
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }

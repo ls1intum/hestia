@@ -1,7 +1,7 @@
 package de.tum.cit.hestia.teaching.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import de.tum.cit.hestia.TestDatabase;
 import de.tum.cit.hestia.core.AlignmentApi;
 import de.tum.cit.hestia.core.AlignmentLinkInfo;
@@ -16,7 +16,7 @@ import de.tum.cit.hestia.core.internal.identity.IdentityService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository;

@@ -1,9 +1,9 @@
 package de.tum.cit.hestia.teaching.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import de.tum.cit.hestia.core.AlignmentApi;
 import de.tum.cit.hestia.core.AlignmentLinkInfo;
 import de.tum.cit.hestia.core.DomainModule;
@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The learning goals of a session. The goals themselves live in {@code core}; a session's plan
@@ -53,7 +54,7 @@ public class SessionGoals {
 
     private final LearningGoalApi goals;
     private final AlignmentApi alignment;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     public SessionGoals(LearningGoalApi goals, AlignmentApi alignment) {
         this.goals = goals;

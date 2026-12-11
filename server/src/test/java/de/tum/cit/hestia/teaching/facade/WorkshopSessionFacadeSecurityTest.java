@@ -1,6 +1,6 @@
 package de.tum.cit.hestia.teaching.facade;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import de.tum.cit.hestia.core.CourseAccess;
 import de.tum.cit.hestia.core.CourseAccessDeniedException;
 import de.tum.cit.hestia.core.CourseNotFoundException;

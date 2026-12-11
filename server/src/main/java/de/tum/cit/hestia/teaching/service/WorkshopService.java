@@ -4,7 +4,7 @@ import de.tum.cit.hestia.teaching.model.TeachingPlanEntity;
 import org.springframework.transaction.annotation.Transactional;
 
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import de.tum.cit.hestia.teaching.dto.*;
 import de.tum.cit.hestia.teaching.model.WorkshopSessionEntity;
 import de.tum.cit.hestia.teaching.repository.WorkshopSessionRepository;
@@ -19,9 +19,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 import de.tum.cit.hestia.teaching.repository.TeachingPlanRepository;
 import de.tum.cit.hestia.core.CourseInfo;
 import java.util.Comparator;
@@ -35,6 +35,7 @@ import de.tum.cit.hestia.core.CourseApi;
 import de.tum.cit.hestia.core.CourseRole;
 import de.tum.cit.hestia.core.CurrentUser;
 import java.util.UUID;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class WorkshopService {
@@ -46,7 +47,7 @@ public class WorkshopService {
 
     private final WorkshopSessionRepository repo;
     private final SlideTemplateRepository templateRepo;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     private final CourseApi courseApi;
     private final CourseAccess courseAccess;

@@ -1,6 +1,9 @@
 package de.tum.cit.hestia.teaching.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import org.springframework.ai.util.JacksonUtils;
 import de.tum.cit.hestia.teaching.dto.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +32,16 @@ public class LlmService {
     private static final Logger log = LoggerFactory.getLogger(LlmService.class);
 
     private static final String MODULE = "teaching";
+
+    /**
+     * Binds the model's replies as Spring AI's default does (unknown properties ignored), but with the
+     * Jackson 2 defaults: a missing or null number reads as 0 (e.g. {@code lgIndex} of an ARRIVE or
+     * BREAK block) and text after the JSON is ignored. Jackson 3 would reject both.
+     */
+    static final JsonMapper REPLY_MAPPER = JsonMapper.builderWithJackson2Defaults()
+            .addModules(JacksonUtils.instantiateAvailableModules())
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
 
     private final LlmGateway gateway;
     private final ResourceLoader resourceLoader;
@@ -95,7 +108,7 @@ public class LlmService {
 
     
     public List<GoalSuggestionDto> refineGoal(RefineGoalRequestDto request, String sessionType, String studentBackground, String subSkillsContext) {
-        BeanOutputConverter<List<GoalSuggestionDto>> converter = new BeanOutputConverter<>(new ParameterizedTypeReference<List<GoalSuggestionDto>>() {});
+        BeanOutputConverter<List<GoalSuggestionDto>> converter = new BeanOutputConverter<>(new ParameterizedTypeReference<List<GoalSuggestionDto>>() {}, REPLY_MAPPER);
         return callWithStructuredOutput("refine-goal", "refine-learning-goal-system", "refine-learning-goal-user",
                 Map.of("sessionType", sessionType,
                        "studentBackground", studentBackground != null ? studentBackground : "",
@@ -106,7 +119,7 @@ public class LlmService {
     
     
     public List<String> fixGoalsGrammar(List<String> goals) {
-        BeanOutputConverter<List<String>> converter = new BeanOutputConverter<>(new ParameterizedTypeReference<List<String>>() {});
+        BeanOutputConverter<List<String>> converter = new BeanOutputConverter<>(new ParameterizedTypeReference<List<String>>() {}, REPLY_MAPPER);
         
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < goals.size(); i++) {
@@ -130,7 +143,7 @@ public class LlmService {
     }
     
     public ActivityBlockDto hydrateActivityBlock(WorkshopInputDto meta, String sessionTypeLabel, String selectedActivitiesStr, String learningGoalsStr, String skeletonBlocksStr, String targetBlockStr, String evaluateRules, String availableMaterials) {
-        BeanOutputConverter<ActivityBlockDto> converter = new BeanOutputConverter<>(ActivityBlockDto.class);
+        BeanOutputConverter<ActivityBlockDto> converter = new BeanOutputConverter<>(ActivityBlockDto.class, REPLY_MAPPER);
         return callWithStructuredOutput("timetable-block", "generate-timetable-block-system", "generate-timetable-block-user",
                 Map.ofEntries(
                        Map.entry("sessionType", sessionTypeLabel),
@@ -148,12 +161,12 @@ public class LlmService {
     }
 
     public List<Map<String, Object>> generatePptxSlides(String type, Map<String, Object> model) {
-        BeanOutputConverter<List<Map<String, Object>>> converter = new BeanOutputConverter<>(new ParameterizedTypeReference<List<Map<String, Object>>>() {});
+        BeanOutputConverter<List<Map<String, Object>>> converter = new BeanOutputConverter<>(new ParameterizedTypeReference<List<Map<String, Object>>>() {}, REPLY_MAPPER);
         return callWithStructuredOutput("slide-block", "generate-slide-block-" + type + "-system", "generate-slide-block-" + type + "-user", model, converter, true);
     }
 
     public Map<String, Object> generatePptxSlide(String type, Map<String, Object> model) {
-        BeanOutputConverter<Map<String, Object>> converter = new BeanOutputConverter<>(new ParameterizedTypeReference<Map<String, Object>>() {});
+        BeanOutputConverter<Map<String, Object>> converter = new BeanOutputConverter<>(new ParameterizedTypeReference<Map<String, Object>>() {}, REPLY_MAPPER);
         return callWithStructuredOutput("slide-block", "generate-slide-block-" + type + "-system", "generate-slide-block-" + type + "-user", model, converter, true);
     }
 }

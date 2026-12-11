@@ -1,7 +1,8 @@
 package de.tum.cit.hestia.materials.flow;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import de.tum.cit.hestia.materials.TestTenant;
@@ -49,6 +50,9 @@ final class HubApi {
         // CSRF is double-submit: the cookie and the header must carry the same value.
         HttpCookie xsrf = new HttpCookie("XSRF-TOKEN", CSRF_TOKEN);
         xsrf.setPath("/");
+        // Send it as a browser does (XSRF-TOKEN=value). HttpCookie defaults to the RFC 2965 form with
+        // $Version and a quoted value, which Tomcat 11 no longer unwraps, so the token would not match.
+        xsrf.setVersion(0);
         cookies.getCookieStore().add(URI.create(origin), xsrf);
     }
 
@@ -131,7 +135,7 @@ final class HubApi {
             JsonNode json;
             try {
                 json = raw.isBlank() ? JSON.missingNode() : JSON.readTree(raw);
-            } catch (IOException notJson) {
+            } catch (JacksonException notJson) {
                 json = JSON.missingNode();
             }
             return new Response(response.statusCode(), raw, json);
@@ -146,7 +150,7 @@ final class HubApi {
     private static String toJson(Object body) {
         try {
             return JSON.writeValueAsString(body);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }

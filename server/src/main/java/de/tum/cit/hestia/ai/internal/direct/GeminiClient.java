@@ -4,14 +4,15 @@ import de.tum.cit.hestia.ai.LlmContent;
 
 import de.tum.cit.hestia.ai.AiExceptions;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Native Google Gemini (generateContent) shapes.
@@ -30,7 +31,7 @@ import java.util.Map;
  */
 final class GeminiClient {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
 
     static final ProviderHttpCaller.Adapter ADAPTER = new ProviderHttpCaller.Adapter() {
         @Override public String path(String model) { return "/models/" + model + ":generateContent"; }

@@ -1,7 +1,7 @@
 package de.tum.cit.hestia.teaching.controller;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import de.tum.cit.hestia.teaching.dto.*;
 import de.tum.cit.hestia.teaching.facade.WorkshopSessionFacade;
 import de.tum.cit.hestia.teaching.service.PdfExportService;
@@ -29,6 +29,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Sessions, generation and exports. Errors are turned into HTTP answers by {@link ApiExceptionHandler};
@@ -47,7 +48,7 @@ public class WorkshopController {
     private final PdfExportService pdfService;
     private final WorkshopSessionFacade facade;
     private final UploadConfirmation uploadConfirmation;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     public WorkshopController(WorkshopService service, PdfExportService pdfService, WorkshopSessionFacade facade,
             UploadConfirmation uploadConfirmation) {

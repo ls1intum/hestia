@@ -130,4 +130,25 @@ class LenientJsonTest {
 
         assertThat(outcome.text()).isEqualTo("Ergebnis");
     }
+
+    record Counted(String text, int count) {
+    }
+
+    @Test
+    void readsAMissingOrNullNumberAsZero() {
+        // Jackson 3 rejects a null or missing primitive by default; one such field lost the whole reply.
+        List<Counted> counted = LenientJson.converter(new ParameterizedTypeReference<List<Counted>>() {})
+                .convert("[{\"text\": \"ohne\"}, {\"text\": \"null\", \"count\": null}, {\"text\": \"drei\", \"count\": 3}]");
+
+        assertThat(counted).extracting(Counted::count).containsExactly(0, 0, 3);
+    }
+
+    @Test
+    void ignoresTextAfterTheJson() {
+        // Models sometimes add a sentence after the JSON; Jackson 3 would fail on the trailing tokens.
+        Counted counted = LenientJson.converter(Counted.class)
+                .convert("{\"text\": \"Ergebnis\", \"count\": 2}\nIch hoffe, das hilft.");
+
+        assertThat(counted).isEqualTo(new Counted("Ergebnis", 2));
+    }
 }

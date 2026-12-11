@@ -1,7 +1,7 @@
 package de.tum.cit.hestia.materials.llm;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import de.tum.cit.hestia.ai.LlmContent;
 import de.tum.cit.hestia.ai.LlmGateway;
 import de.tum.cit.hestia.ai.LlmRequest;
@@ -22,7 +22,7 @@ public final class FakeLlm implements LlmGateway {
     /** Where Spring AI's format instructions start in a structured prompt. */
     private static final String FORMAT_MARKER = "Your response should be in JSON format.";
 
-    private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
+    private static final ObjectMapper JSON = tools.jackson.databind.json.JsonMapper.builder().findAndAddModules().build();
 
     /** Computes a reply for a request; may block or throw. */
     @FunctionalInterface
@@ -72,7 +72,7 @@ public final class FakeLlm implements LlmGateway {
         String text;
         try {
             text = reply == null || reply instanceof String ? (String) reply : JSON.writeValueAsString(reply);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
         return new LlmResponse(text, null, "fake-model", Provider.LOGOS, null);

@@ -28,9 +28,10 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
     ignore:
-      # springdoc 3 needs Spring Boot 4; it moves with the Boot 4 upgrade.
+      # Temporary: springdoc 3.2 builds on swagger-core 3, which needs Jackson 3.2; Spring Boot 4.2
+      # brings Jackson 3.1. Lift this (and the cap in renovate.json) once Spring Boot brings Jackson 3.2.
       - dependency-name: "org.springdoc:*"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-minor"]
     commit-message:
       prefix: build
   - package-ecosystem: npm

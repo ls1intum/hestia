@@ -1,9 +1,10 @@
 package de.tum.cit.hestia.assessment.flow;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
+import tools.jackson.core.JacksonException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -119,7 +120,7 @@ final class FakeModelServer {
                 throw new IllegalStateException("fake model server: unknown provider path " + path);
             }
             return JSON.writeValueAsString(res);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }

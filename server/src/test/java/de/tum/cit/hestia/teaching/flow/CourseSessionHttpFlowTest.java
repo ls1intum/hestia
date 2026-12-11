@@ -1,6 +1,6 @@
 package de.tum.cit.hestia.teaching.flow;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.ActiveProfiles;
@@ -56,7 +56,7 @@ class CourseSessionHttpFlowTest extends FlowTestSupport {
         assertThat(body.path("status").asText()).isEqualTo("draft");
         assertThat(body.path("currentStep").asText()).isEqualTo("goals");
         // Stored as jsonb, so compare the parsed JSON, not its formatting.
-        JsonNode draftState = new com.fasterxml.jackson.databind.ObjectMapper()
+        JsonNode draftState = new tools.jackson.databind.ObjectMapper()
                 .readTree(body.path("draftStateJson").asText());
         assertThat(draftState.path("workshopInput").path("duration").asInt()).isEqualTo(90);
 

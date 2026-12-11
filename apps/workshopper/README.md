@@ -10,7 +10,7 @@ Login is TUM SAML 2.0 on every API endpoint (see [docs/AUTH.md](docs/AUTH.md)). 
 |----------|--------------------------------------------------------------|
 | Client   | Vite + React 18 + TypeScript + Tailwind CSS                  |
 | UI       | shadcn/ui (Radix UI primitives), dnd-kit                     |
-| Server   | Spring Boot 3.5 (Java 21)                                    |
+| Server   | Spring Boot 4.2 (Java 21)                                    |
 | Database | PostgreSQL 16, Flyway migrations                             |
 | LLM      | `ai` module (TUM AET Logos gateway)      |
 | Export   | Apache POI (PPTX), Apache PDFBox (PDF)                       |
