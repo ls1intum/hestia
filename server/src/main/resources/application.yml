@@ -4,8 +4,13 @@
 server:
   port: ${PORT:8080}
   # Behind the clients' nginx: honour X-Forwarded-* (scheme, host, the client's path prefix) so
-  # generated URLs (SAML, OpenAPI, signed file links) carry the external address.
-  forward-headers-strategy: framework
+  # generated URLs (SAML, OpenAPI, signed file links) carry the external address. Since Boot 4.2 the
+  # prefix header is ignored unless use-prefix is on.
+  request:
+    header:
+      forwarded:
+        strategy: framework
+        use-prefix: true
   servlet:
     session:
       cookie:
@@ -18,6 +23,10 @@ server:
 spring:
   application:
     name: hestia-server
+  # The HTTP API keeps the JSON behaviour it had with Jackson 2 (Boot 3): e.g. an omitted boolean
+  # reads as false instead of failing with 400, properties keep their declared order.
+  jackson:
+    use-jackson2-defaults: true
   config:
     import:
       - classpath:modules/ai.yml

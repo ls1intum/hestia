@@ -58,7 +58,7 @@ tree rebuild, upload, exam goals, "Find in the slides", "Generate with AI") per 
 and answers the 61st within 10 minutes with `429` and a `Retry-After` header.
 
 The client address comes from the forwarded headers
-(`server.forward-headers-strategy: framework`), so the count is only as reliable as the proxy
+(`server.request.header.forwarded.strategy: framework`), so the count is only as reliable as the proxy
 that sets them. The counters live in memory: they reset on restart and are not shared between
 server instances. Both limits are settings (`hestia.rate-limit.*`).
 

@@ -50,6 +50,9 @@ final class HubApi {
         // CSRF is double-submit: the cookie and the header must carry the same value.
         HttpCookie xsrf = new HttpCookie("XSRF-TOKEN", CSRF_TOKEN);
         xsrf.setPath("/");
+        // Send it as a browser does (XSRF-TOKEN=value). HttpCookie defaults to the RFC 2965 form with
+        // $Version and a quoted value, which Tomcat 11 no longer unwraps, so the token would not match.
+        xsrf.setVersion(0);
         cookies.getCookieStore().add(URI.create(origin), xsrf);
     }
 

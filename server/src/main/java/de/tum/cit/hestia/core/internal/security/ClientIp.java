@@ -14,7 +14,7 @@ import jakarta.servlet.http.HttpServletRequest;
  *
  * <p>The application cannot derive this from {@code X-Forwarded-For} itself.
  * Spring's {@code ForwardedHeaderFilter} — enabled by
- * {@code server.forward-headers-strategy=framework}, which the app needs for https
+ * {@code server.request.header.forwarded.strategy=framework}, which the app needs for https
  * URL generation — runs at {@code HIGHEST_PRECEDENCE}, hides the
  * {@code X-Forwarded-*} headers from all downstream code, and rewrites
  * {@code getRemoteAddr()} from the <em>leftmost</em> entry, the part the client
