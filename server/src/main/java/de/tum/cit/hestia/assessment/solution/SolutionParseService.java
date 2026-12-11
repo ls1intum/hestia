@@ -304,7 +304,9 @@ public class SolutionParseService {
             log.error("solution[{}] failed", examId, e);
             finish(examId, runId, ERR_UNEXPECTED);
         } catch (Error e) {
-            // Record the outcome even here, or the exam would show "reading" until it goes stale.
+            // Record the outcome even here, or the exam would show "reading" until it goes stale. Log
+            // it first: the background task swallows what it rethrows.
+            log.error("solution[{}] failed with {}", examId, e.getClass().getName());
             finish(examId, runId, ERR_UNEXPECTED);
             throw e;
         }
