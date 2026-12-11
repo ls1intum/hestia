@@ -45,6 +45,17 @@ class ChatCompletionsClientTest {
     }
 
     @Test
+    void sendsTheRequestsTemperatureAndNoneWithout() {
+        Map<String, Object> body = ChatCompletionsClient.buildBody("Qwen/Qwen4-35B-A3B",
+            new DirectProvider.ChatRequest(null, new LlmContent.TextContent("read this"), TOOL, 0.0, null));
+        assertThat(body).containsEntry("temperature", 0.0);
+
+        assertThat(ChatCompletionsClient.buildBody("eu/gpt-5.5",
+            new DirectProvider.ChatRequest(null, new LlmContent.TextContent("read this"), TOOL)))
+            .doesNotContainKey("temperature");
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void sendsImagesAndPdfsAsContentParts() {
         Map<String, Object> body = ChatCompletionsClient.buildBody(

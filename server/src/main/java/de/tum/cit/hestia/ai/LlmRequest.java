@@ -12,8 +12,13 @@ import java.util.UUID;
  *
  * @param model       null means the default Logos model.
  * @param tool        forces structured output through a tool call (on Logos through its Chat Completions API).
- * @param temperature null for the configured default.
- * @param limits      timeouts and attempts for this call on Logos; null for the application defaults.
+ * @param temperature null for the configured default ({@code spring.ai.openai.chat.options.temperature}).
+ *                    Honoured for Logos' own models, with or without a tool. An external model (relayed
+ *                    through Logos or called natively) gets no temperature and runs at its provider's
+ *                    default, because the catalogue's reasoning models accept no other value.
+ * @param limits      timeouts and attempts for this call, on every path (Logos with or without a tool,
+ *                    and external models); null for the application defaults. A call with a tool or to
+ *                    an external model has its own defaults: 10 s connect, 8 min read, 3 attempts.
  */
 public record LlmRequest(
         String module,

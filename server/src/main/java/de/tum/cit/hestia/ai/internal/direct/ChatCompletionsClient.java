@@ -12,8 +12,8 @@ import org.springframework.http.HttpHeaders;
 
 /**
  * OpenAI-compatible Chat Completions shapes with forced function-tool output, as the Logos gateway
- * speaks them. Used for external models that Logos relays to their provider. Transport, retry and
- * error mapping live in {@link ProviderHttpCaller}.
+ * speaks them. Used for every Logos call with a tool: Logos' own models and the external models it relays
+ * to their provider. Transport, retry, limits and error mapping live in {@link ProviderHttpCaller}.
  */
 final class ChatCompletionsClient {
 
@@ -55,6 +55,9 @@ final class ChatCompletionsClient {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("max_completion_tokens", MAX_COMPLETION_TOKENS);
+        if (req.temperature() != null) {
+            body.put("temperature", req.temperature());
+        }
         body.put("messages", messages);
         body.put("tools", List.of(Map.of("type", "function", "function", function)));
         body.put("tool_choice", Map.of("type", "function", "function", Map.of("name", req.tool().name())));

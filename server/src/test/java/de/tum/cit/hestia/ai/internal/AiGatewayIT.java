@@ -54,6 +54,7 @@ class AiGatewayIT {
     static final AtomicInteger OPENAI_HITS = new AtomicInteger();
     static final AtomicInteger LOGOS_HITS = new AtomicInteger();
     static final AtomicInteger LOGOS_TOOL_HITS = new AtomicInteger();
+    static volatile String lastToolRequest;
     static final HttpServer FAKE = startFake();
 
     @DynamicPropertySource
@@ -222,9 +223,12 @@ class AiGatewayIT {
         LlmResponse response = as("ivan", () -> gateway.chat(
                 LlmRequest.of("assessment", "exam-grade", "grade this")
                         .withModel(ModelRef.logos("openai/gpt-oss-120b"))
-                        .withTool(TOOL)));
+                        .withTool(TOOL)
+                        .withTemperature(0.0)));
 
         assertThat(response.toolArgs()).containsEntry("answer", "43");
+        // The temperature reaches the Chat Completions body (Spring AI's path is not used for tools).
+        assertThat(lastToolRequest).contains("\"temperature\":0.0");
         assertThat(response.provider()).isEqualTo(Provider.LOGOS);
         assertThat(LOGOS_TOOL_HITS.get()).isEqualTo(before + 1);
         assertThat(as("ivan", () -> calls.findAll())).singleElement().satisfies(call -> {
@@ -272,6 +276,7 @@ class AiGatewayIT {
                 String request = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 if (request.contains("\"tool_choice\"")) {
                     LOGOS_TOOL_HITS.incrementAndGet();
+                    lastToolRequest = request;
                     respond(exchange, """
                             {"id":"c2","object":"chat.completion","created":1,"model":"logos-tool-test",
                              "choices":[{"index":0,"message":{"role":"assistant","content":null,

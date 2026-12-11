@@ -83,6 +83,20 @@ class DirectProvidersTest {
     }
 
     @Test
+    void aLogosModelGetsTheRequestsOrTheDefaultTemperatureAndAnExternalOneNone() {
+        DirectProviders factory = withLogos("");
+        ReflectionTestUtils.setField(factory, "logosDefaultTemperature", 0.0);
+        de.tum.cit.hestia.ai.LlmRequest request = de.tum.cit.hestia.ai.LlmRequest.of("assessment", "exam-solution", "q");
+
+        assertThat(factory.temperature(request.withModel(de.tum.cit.hestia.ai.ModelRef.logos("Qwen/Qwen4-35B-A3B"))))
+            .isEqualTo(0.0);
+        assertThat(factory.temperature(request.withModel(de.tum.cit.hestia.ai.ModelRef.logos("Qwen/Qwen4-35B-A3B"))
+            .withTemperature(0.3))).isEqualTo(0.3);
+        assertThat(factory.temperature(request.withModel(de.tum.cit.hestia.ai.ModelRef.of(OPENAI, "gpt-5.5"))
+            .withTemperature(0.0))).isNull();
+    }
+
+    @Test
     void aLogosModelNeedsTheLogosKey() {
         DirectProviders factory = withLogos("");
         ReflectionTestUtils.setField(factory, "logosApiKey", "");

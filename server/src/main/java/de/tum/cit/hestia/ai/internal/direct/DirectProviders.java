@@ -52,6 +52,10 @@ public class DirectProviders {
     @Value("${spring.ai.openai.chat.options.model:}")
     private String logosDefaultModel;
 
+    /** The temperature Logos calls without their own get, as on the Spring AI path (LogosChat). */
+    @Value("${spring.ai.openai.chat.options.temperature:#{null}}")
+    private Double logosDefaultTemperature;
+
     /** {@code <provider>:<model>=<Logos model id>}, comma-separated; see {@link LogosRoutes}. */
     @Value("${hestia.ai.logos-routes:}")
     private String logosRoutes;
@@ -88,11 +92,23 @@ public class DirectProviders {
             model = require(logosDefaultModel, "Logos default model (spring.ai.openai.chat.options.model) is not set");
         }
         DirectProvider client = build(provider, model);
-        DirectProvider.ChatResponse res = client.chat(
-                new DirectProvider.ChatRequest(request.system(), request.user(), request.tool()));
+        DirectProvider.ChatResponse res = client.chat(new DirectProvider.ChatRequest(
+                request.system(), request.user(), request.tool(), temperature(request), request.limits()));
         DirectProvider.Usage usage = res.usage();
         return new LlmResponse(null, res.toolArgs(), res.model(), provider,
                 usage == null ? null : new LlmResponse.Usage(usage.promptTokens(), usage.completionTokens(), null));
+    }
+
+    /**
+     * The temperature for a Logos model: the request's, else the configured Logos default. None for
+     * an external model, relayed or native: the reasoning models of the catalogue (GPT-5.5, for
+     * example) refuse any temperature but their own default, so the provider's default applies.
+     */
+    Double temperature(LlmRequest request) {
+        if (request.model().provider() != Provider.LOGOS) {
+            return null;
+        }
+        return request.temperature() != null ? request.temperature() : logosDefaultTemperature;
     }
 
     DirectProvider build(Provider provider, String model) {

@@ -5,7 +5,9 @@ import de.tum.cit.hestia.ai.AiExceptions;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import de.tum.cit.hestia.ai.LlmRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -24,8 +26,9 @@ import org.springframework.web.client.RestClient;
  * retry policy and error mapping cannot drift between providers.
  *
  * Resilience:
- *   - Connect timeout 10s, read timeout 8min (vision + tool calls are slow).
- *   - Up to {@link #MAX_ATTEMPTS} attempts on transient failures only:
+ *   - Connect timeout 10s, read timeout 8min (vision + tool calls are slow),
+ *     unless the request carries its own {@link LlmRequest.Limits}.
+ *   - Up to {@link #MAX_ATTEMPTS} attempts (or the request's) on transient failures only:
  *     network errors, HTTP 408/425/429/500/502/503/504, and malformed model
  *     output (one more shot at a nondeterministic response). 4xx auth /
  *     schema failures fail fast.
@@ -55,34 +58,44 @@ final class ProviderHttpCaller {
     private static final long MAX_BACKOFF_MS = 3_000L;
 
     private final String displayName;
+    private final String baseUrl;
     private final RestClient client;
+    /** One client per set of request limits, built on first use. */
+    private final Map<LlmRequest.Limits, RestClient> limited = new ConcurrentHashMap<>();
 
     ProviderHttpCaller(String displayName, String baseUrl) {
         this.displayName = displayName;
+        this.baseUrl = baseUrl.replaceAll("/$", "");
+        this.client = client(CONNECT_TIMEOUT, READ_TIMEOUT);
+    }
+
+    private RestClient client(Duration connectTimeout, Duration readTimeout) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout((int) CONNECT_TIMEOUT.toMillis());
-        factory.setReadTimeout((int) READ_TIMEOUT.toMillis());
-        this.client = RestClient.builder()
-            .baseUrl(baseUrl.replaceAll("/$", ""))
-            .requestFactory(factory)
-            .build();
+        factory.setConnectTimeout((int) connectTimeout.toMillis());
+        factory.setReadTimeout((int) readTimeout.toMillis());
+        return RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
     }
 
     DirectProvider.ChatResponse call(Adapter adapter, String apiKey, String model, String providerName, DirectProvider.ChatRequest req) {
         Map<String, Object> body = adapter.buildBody(model, req);
+        LlmRequest.Limits limits = req.limits();
+        RestClient http = limits == null ? client
+            : limited.computeIfAbsent(limits, l -> client(l.connectTimeout(), l.readTimeout()));
+        int maxAttempts = limits == null ? MAX_ATTEMPTS : limits.maxAttempts();
 
         RuntimeException lastError = null;
-        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
-                return doCall(adapter, apiKey, model, providerName, body);
+                return doCall(http, adapter, apiKey, model, providerName, body);
             } catch (RuntimeException e) {
                 lastError = e;
-                if (!isRetryable(e) || attempt == MAX_ATTEMPTS) {
+                if (!isRetryable(e) || attempt == maxAttempts) {
                     throw e;
                 }
                 long delay = backoffMs(attempt);
+                // Not the message: a provider error carries the provider's response body.
                 log.warn("{} attempt {}/{} for {} failed ({}); retrying in {}ms",
-                    displayName, attempt, MAX_ATTEMPTS, model, e.getMessage(), delay);
+                    displayName, attempt, maxAttempts, model, AiExceptions.describe(e), delay);
                 sleep(delay);
             }
         }
@@ -90,7 +103,7 @@ final class ProviderHttpCaller {
     }
 
     private DirectProvider.ChatResponse doCall(
-        Adapter adapter, String apiKey, String model, String providerName, Map<String, Object> body
+        RestClient client, Adapter adapter, String apiKey, String model, String providerName, Map<String, Object> body
     ) {
         try {
             // Use .exchange() so we drain the response body ourselves — bypasses
