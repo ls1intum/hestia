@@ -13,6 +13,19 @@ Hestia is developed by the team of the chair and by students who work on it in a
 3. **Commit Messages**: Follow standard conventional commits.
 4. **Code Quality**: Keep tests updated. Do not commit secrets, student data (PII), or copyrighted materials.
 
+## Releases
+
+Hestia uses [Semantic Versioning](https://semver.org) with tags `vX.Y.Z`. Before 1.0.0, a new feature, a change to a model or prompt, a database schema change or a breaking change raises the minor version (use `feat`, or `!` for a breaking change); a fix, a dependency update or an operations change raises the patch version.
+
+1. **Changelog.** Every pull request is squash-merged, and its Conventional Commit title becomes the line in `CHANGELOG.md`. release-please (`.github/workflows/release-please.yml`) keeps a release pull request open on `main` that collects these lines and raises `version.txt` and `CITATION.cff`.
+2. **Release pull request.** When a release makes sense, close and reopen the release pull request so its checks run, then merge it. This creates the tag and a draft GitHub release.
+3. **Release notes.** Before publishing the draft, add by hand: *Highlights for lecturers* (three to five lines), *Upgrade notes* (migrations, new configuration), *Models and prompts* (changed model IDs or prompt files) and *Privacy* (new personal data, purposes or recipients, if any). No personal data and no infrastructure internals (see the list below).
+4. **Staging first.** `main` deploys to Staging on every merge. Check the release there before publishing.
+5. **Publish.** Publishing the draft builds the images with the release tag, attaches an SBOM per image and deploys to Production after the environment's reviewer approves.
+6. **Rollback.** Run `hestia-cicd.yml` manually with environment Production and the previous release tag as image tag. A database migration is not rolled back: fix forward or restore the database backup.
+
+Schema changes follow expand and contract, so the previous release still runs on the new schema.
+
 ## One-Time Clone Setup
 
 Enable the repo's pre-commit guard (secret scan + binary file guard) once per clone:
