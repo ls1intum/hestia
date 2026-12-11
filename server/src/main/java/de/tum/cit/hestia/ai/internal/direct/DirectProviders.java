@@ -4,14 +4,18 @@ import de.tum.cit.hestia.ai.AiExceptions;
 import de.tum.cit.hestia.ai.LlmRequest;
 import de.tum.cit.hestia.ai.LlmResponse;
 import de.tum.cit.hestia.ai.Provider;
+import jakarta.annotation.PostConstruct;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Calls the commercial providers directly, for models the Logos gateway does not offer. Keys and
- * base URLs come from the environment ({@code hestia.ai.<provider>.*}). Reached only through the
- * gateway, which checks consent first.
+ * Calls the external models of commercial providers. A model listed in {@code hestia.ai.logos-routes}
+ * goes through the Logos gateway, which relays it to the provider; any other model goes to the
+ * provider's own API, if its key is set ({@code hestia.ai.<provider>.*}). Either way the content
+ * reaches the provider, so the gateway checks consent before calling here.
  */
 @Component
 public class DirectProviders {
@@ -34,14 +38,32 @@ public class DirectProviders {
     @Value("${hestia.ai.gemini.base-url:}")
     private String geminiBaseUrl;
 
+    @Value("${spring.ai.openai.base-url:}")
+    private String logosBaseUrl;
+
+    @Value("${spring.ai.openai.api-key:}")
+    private String logosApiKey;
+
+    @Value("${spring.ai.openai.chat.completions-path:/v1/chat/completions}")
+    private String logosCompletionsPath;
+
+    /** {@code <provider>:<model>=<Logos model id>}, comma-separated; see {@link LogosRoutes}. */
+    @Value("${hestia.ai.logos-routes:}")
+    private String logosRoutes;
+
+    private volatile Map<String, String> routes;
+
     /**
      * Providers are immutable and hold a pooled HTTP client, so build each (provider, model)
      * combination once and reuse it across requests.
      */
     private final ConcurrentHashMap<String, DirectProvider> cache = new ConcurrentHashMap<>();
 
-    /** Whether a key for {@code provider} is configured. */
+    /** Whether models of {@code provider} can be called: through Logos, or directly with its key. */
     public boolean isConfigured(Provider provider) {
+        if (provider != Provider.LOGOS && LogosRoutes.hasProvider(routes(), provider)) {
+            return true;
+        }
         return switch (provider) {
             case OPENAI -> present(openaiApiKey);
             case ANTHROPIC -> present(anthropicApiKey);
@@ -69,6 +91,13 @@ public class DirectProviders {
     }
 
     private DirectProvider create(Provider provider, String model) {
+        String logosModel = routes().get(LogosRoutes.key(provider, model));
+        if (logosModel != null) {
+            return new LogosRelayProvider(
+                require(logosApiKey, provider.name().toLowerCase(Locale.ROOT) + " via Logos requires LOGOS_API_KEY"),
+                require(logosBaseUrl, "Logos base URL (spring.ai.openai.base-url) is not set"),
+                logosCompletionsPath, provider.name().toLowerCase(Locale.ROOT), logosModel);
+        }
         return switch (provider) {
             case OPENAI -> new OpenAiResponsesProvider(
                 require(openaiApiKey, "openai provider requires OPENAI_API_KEY"), openaiBaseUrl, model);
@@ -78,6 +107,21 @@ public class DirectProviders {
                 require(geminiApiKey, "gemini provider requires GEMINI_API_KEY"), geminiBaseUrl, model);
             case LOGOS -> throw new IllegalArgumentException("Logos is not a direct provider");
         };
+    }
+
+    /** A malformed route fails the start, not the first exam that uses it. */
+    @PostConstruct
+    void checkRoutes() {
+        routes();
+    }
+
+    private Map<String, String> routes() {
+        Map<String, String> parsed = routes;
+        if (parsed == null) {
+            parsed = LogosRoutes.parse(logosRoutes);
+            routes = parsed;
+        }
+        return parsed;
     }
 
     private static boolean present(String value) {

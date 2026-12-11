@@ -450,7 +450,10 @@ The ExamLense provider keys (`EXAMLENSE_OPENAI_API_KEY`, `EXAMLENSE_ANTHROPIC_AP
 `EXAMLENSE_GEMINI_API_KEY`) rotate the same way. They are repository secrets and so reach every
 environment, but the server only receives them where the GitHub environment sets the variable
 `HESTIA_EXTERNAL_MODELS` (any non-empty value, e.g. `true`). Staging sets it; Production does not,
-so ExamLense calls no provider outside TUM there until the external models run through Logos.
+so ExamLense calls no provider outside TUM there until the external models run through Logos. The
+variable `HESTIA_AI_LOGOS_ROUTES` (`server/docs/ai.md`) sends GPT and Claude through Logos instead;
+it needs no provider key and does not depend on `HESTIA_EXTERNAL_MODELS`, so set it on Production
+only once the contract for those models is settled. Consent is required either way.
 
 ### Database passwords
 

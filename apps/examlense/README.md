@@ -7,7 +7,7 @@ React 18 + TypeScript SPA for **exam authoring, AI-powered parsing, solving, gra
 - **Client** — Vite (SWC), React 18, TypeScript, Tailwind (HESTIA design system), shadcn/ui (Radix), React Query, React Router v6, Recharts. English-only; there is no i18n layer.
 - **Spring Boot server** (`server/`, JDK 21) — the only service. Owns all CRUD + ownership, parse/solve/metrics endpoints, file storage (local filesystem + HMAC-signed URLs), and SSE realtime. Auth is the session login of the hestia server (TUM SAML). See [`server/README.md`](server/README.md).
 - **PostgreSQL** — plain Postgres (Docker, host port 5433); schema managed by Flyway in `server/src/main/resources/db/migration/`.
-- **AI providers** — native OpenAI, Anthropic, and Gemini APIs for the GPT / Claude / Gemini strategies, each enabled by its own key. The model catalog lives in `client/src/lib/exam/llm-models.ts`.
+- **AI providers** — GPT and Claude strategies through the Logos gateway when `HESTIA_AI_LOGOS_ROUTES` lists them (`server/docs/ai.md`), otherwise the native OpenAI, Anthropic, and Gemini APIs, each enabled by its own key. The model catalog lives in `client/src/lib/exam/llm-models.ts`.
 
 > Supabase (auth, Postgres+RLS, storage, realtime, edge functions) has been fully removed.
 
