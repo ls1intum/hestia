@@ -13,7 +13,8 @@ public final class SolverStrategies {
 
     /**
      * TUM's Qwen 4 on Logos: no consent needed, nothing leaves TUM. Chosen in the December 2026
-     * comparison of the TUM models (solves best, fastest, sees figures); re-checked monthly.
+     * comparison of the TUM models (solves best, fastest, sees figures). Pinned: the default stays
+     * fixed so results stay comparable, and changes only by a deliberate maintainer decision.
      */
     public static final String DEFAULT_ID = "qwen4-35b-a3b";
 

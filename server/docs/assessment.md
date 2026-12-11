@@ -303,6 +303,9 @@ fallback the exam's `parser_model` is updated to the serving model too.
 
 ### Model solution and AI grading
 
+AI grading grades the AI model's own answers against the model solution, to show how solvable an
+exam is for a model. It never grades students: no student answers are uploaded or graded.
+
 1. `POST /api/exams/{id}/solution` (multipart `file`, PDF or .docx) stores the model solution
    under a key of its own (`<org>/<examId>-solution-<uuid>.pdf`), then switches the exam to it in
    the guarded update and deletes the replaced file; it resets the solution status. 409 while an
@@ -312,7 +315,9 @@ fallback the exam's `parser_model` is updated to the serving model too.
    while an AI grading run holds the exam; an exam created by hand is never parsed and can be read
    once it has tasks) or automatically right after a successful exam parse, as part of that parse
    job. A read still running when a re-parse finishes is taken over by that read, so the old one
-   writes nothing to the new tasks. The exam's parser model reads the
+   writes nothing to the new tasks. A read renews its lease (`solution_started_at`) when it starts
+   and before each model call, so only a read whose current call outlasts the 30 minutes is taken
+   over. The exam's parser model reads the
    solution (rasterized pages or the PDF) and must call `submit_reference_answers`; each answer is
    written to the task's `reference_answer`, unknown task ids are ignored. Tasks the model skipped
    are asked for once more; if that second call fails, the first call's answers are kept and the
@@ -330,7 +335,9 @@ fallback the exam's `parser_model` is updated to the serving model too.
    falls back to the default judge when there is no AI grade, when that judge was retired or left
    the catalogue, or when it is an external model: its consent cannot be asked for in the
    background, so the regrade never sends exam content to an external provider on its own. A re-solve drops the running grading
-   run, which stops at its next task. A run the pool refuses (503) still counts as a job: `LlmJobs`
+   run, which stops at its next task. A run renews its lease (`ai_grade_started_at`) before each
+   task and writes a grade only while it still holds the exam, checked under the task lock in the
+   same transaction as the write, so a run that was taken over writes nothing. A run the pool refuses (503) still counts as a job: `LlmJobs`
    cannot take an admission back. The judge sees task, points, reference answer and the AI answer and must call
    `submit_grade` (`score`, `rationale`); the score is clamped to `[0, points]`. Only tasks with
    points, a reference answer and a current answer are graded; a grade a teacher set by hand is

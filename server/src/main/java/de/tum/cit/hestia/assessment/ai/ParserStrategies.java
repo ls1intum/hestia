@@ -13,7 +13,10 @@ import static de.tum.cit.hestia.assessment.ai.ProviderKind.RETIRED;
 
 public final class ParserStrategies {
 
-    /** TUM's open-source vision model on Logos: no consent needed, nothing leaves TUM. */
+    /**
+     * TUM's open-source vision model on Logos: no consent needed, nothing leaves TUM. Pinned like
+     * {@link SolverStrategies#DEFAULT_ID}: it changes only by a deliberate maintainer decision.
+     */
     public static final String DEFAULT_ID = "qwen4-35b-a3b";
     /**
      * Used when an external parser fails transiently (busy/unreachable/5xx). A different provider than

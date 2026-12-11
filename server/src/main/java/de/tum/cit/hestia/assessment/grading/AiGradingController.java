@@ -27,8 +27,10 @@ public class AiGradingController {
     }
 
     @Operation(
-        summary = "Grade an exam's answers with AI",
+        summary = "Grade the AI's answers of an exam",
         description = """
+            Grades the AI model's own answers against the model solution, to show how solvable the \
+            exam is for a model; it never grades students. \
             Lets an AI judge grade every task that has a current AI answer, a reference answer and \
             points, against the reference answer, and returns **202** with \
             `{ ok, judge_model, tasks }` right away (`tasks` 0 = nothing to grade). Each grade is \

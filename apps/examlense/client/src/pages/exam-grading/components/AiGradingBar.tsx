@@ -136,7 +136,7 @@ export const AiGradingBar = ({ exam }: { exam: Examination }) => {
         {busy === "grade" || grading
           ? <Loader2 size={12} className="mr-1 animate-spin" />
           : <Sparkles size={12} className="mr-1" />}
-        {grading ? "AI grading…" : "Grade with AI"}
+        {grading ? "AI grading…" : "Grade the AI's answers"}
       </Button>
       {exam.solution_file_url && exam.solution_error && !reading && (
         <p

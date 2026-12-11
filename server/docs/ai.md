@@ -31,6 +31,18 @@ ExamLense's open-source strategies (`gpt-oss-120b`, `qwen4-35b-a3b`, `qwen3.8-27
 
 The provider host names appear only in `ai.internal` and the configuration.
 
+**Temperature and limits.** `LlmRequest.temperature` (null = `spring.ai.openai.chat.options.temperature`,
+0.0 by default) is sent for Logos' own models on both paths. An external model, relayed or native,
+gets none and runs at its provider's default: the catalogue's reasoning models (GPT-5.5, for
+example) accept no other value. `LlmRequest.limits` (connect and read timeout, attempts) applies on
+every path; without it, Spring AI's path uses the application's retry settings and the Chat
+Completions and native path uses 10 s connect, 8 min read and 3 attempts (`ProviderHttpCaller`).
+
+**Default models are pinned.** ExamLense's default parser, solver and judge
+(`ParserStrategies.DEFAULT_ID`, `SolverStrategies.DEFAULT_ID`) stay fixed so results stay comparable
+over time. They change only by a deliberate maintainer decision, never as routine maintenance; a new
+model is added to the catalogue as a selectable option first.
+
 ## API
 
 - `LlmGateway.chat(LlmRequest)`: one call. The request names the calling `module`, a `purpose`, the

@@ -2,6 +2,8 @@
 
 React 18 + TypeScript SPA for **exam authoring, AI-powered parsing, solving, grading, and results analysis**. Authors upload an exam PDF (or build one from scratch), an LLM parses it into structured tasks, solves them, the author grades the AI's answers, and a results dashboard breaks down performance — including per **Learning Goal**.
 
+AI grading grades the AI model's own answers against the uploaded model solution, to show how solvable an exam is for a model. It never grades students: no student answers are uploaded or graded.
+
 ## Stack
 
 - **Client** — Vite (SWC), React 18, TypeScript, Tailwind (HESTIA design system), shadcn/ui (Radix), React Query, React Router v6, Recharts. English-only; there is no i18n layer.
