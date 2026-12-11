@@ -144,6 +144,12 @@ export interface Examination {
   solver_model?: string | null;
   /** Source document page count (PDF/converted docx); null for manual exams or if unknown. */
   page_count?: number | null;
+  /** The uploaded model solution, if any, and the state of reading it into reference answers. */
+  solution_file_url?: string | null;
+  solution_status?: "parsing" | "done" | "failed" | null;
+  solution_error?: string | null;
+  /** An AI grading run is going on (one at a time per exam). */
+  ai_grading?: boolean;
   created_at: string;
   updated_at: string;
 }

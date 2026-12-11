@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils/utils";
 import { modelMeta } from "@/lib/exam/model-meta";
+import openaiLogo from "@/assets/model-logos/openai.svg";
 
 interface Props {
   modelId: string;
@@ -24,7 +25,7 @@ export const ModelLogo = ({ modelId, className }: Props) => {
         className={cn(
           "max-h-full max-w-full object-contain",
           // The OpenAI mark is black; invert it in dark mode so it stays legible.
-          modelId === "gpt-5.5" ? "dark:brightness-0 dark:invert" : "",
+          meta.logoSrc === openaiLogo ? "dark:brightness-0 dark:invert" : "",
           className,
         )}
       />

@@ -5,17 +5,53 @@ import java.util.Optional;
 
 import static de.tum.cit.hestia.assessment.ai.ProviderKind.ANTHROPIC;
 import static de.tum.cit.hestia.assessment.ai.ProviderKind.GEMINI;
+import static de.tum.cit.hestia.assessment.ai.ProviderKind.LOGOS;
 import static de.tum.cit.hestia.assessment.ai.ProviderKind.OPENAI;
 import static de.tum.cit.hestia.assessment.ai.ProviderKind.RETIRED;
 
 public final class SolverStrategies {
 
-    public static final String DEFAULT_ID = "gpt-5.5";
+    /**
+     * TUM's Qwen 4 on Logos: no consent needed, nothing leaves TUM. Chosen in the December 2026
+     * comparison of the TUM models (solves best, fastest, sees figures). Pinned: the default stays
+     * fixed so results stay comparable, and changes only by a deliberate maintainer decision.
+     */
+    public static final String DEFAULT_ID = "qwen4-35b-a3b";
 
     private static final StrategyRegistry<SolverStrategy> REGISTRY =
         new StrategyRegistry<>(SolverStrategy::id, DEFAULT_ID);
 
     static {
+        REGISTRY.register(new SolverStrategy(
+            "qwen4-35b-a3b",
+            "Qwen 4 35B A3B (TUM)",
+            "Open-source vision model served by TUM's Logos gateway; sees figures.",
+            "Qwen/Qwen4-35B-A3B",
+            LOGOS,
+            true,
+            // Not measured yet through Logos; recorded like Qwen 3.8, which answered without reasoning tokens.
+            "off"
+        ));
+        REGISTRY.register(new SolverStrategy(
+            "gpt-oss-120b",
+            "GPT-OSS 120B (TUM)",
+            "Open-weight reasoning model served by TUM's Logos gateway; text only.",
+            "openai/gpt-oss-120b",
+            LOGOS,
+            false,
+            // Reasoning effort defaults to medium.
+            "medium"
+        ));
+        REGISTRY.register(new SolverStrategy(
+            "qwen3.8-27b",
+            "Qwen 3.8 27B (TUM)",
+            "Open-source vision model served by TUM's Logos gateway; sees figures.",
+            "Qwen/Qwen3.8-27B",
+            LOGOS,
+            true,
+            // Answered without reasoning tokens through Logos.
+            "off"
+        ));
         REGISTRY.register(new SolverStrategy(
             "gemini-3.5-flash",
             "Gemini 3.5 Flash (Google)",

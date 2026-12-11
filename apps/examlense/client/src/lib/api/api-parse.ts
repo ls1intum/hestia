@@ -16,9 +16,10 @@ export interface ParseExamArgs {
  * the request — actual extraction continues in the background and progress
  * is observed via the exam SSE stream.
  *
- * The parser model is chosen entirely by the backend (default Gemini 3.5 Flash,
- * with a transparent fallback to GPT-5.5 on transient failure), so the client
- * never sends a model — it just triggers the parse.
+ * The parser model is chosen entirely by the backend (default Qwen 4 35B A3B on
+ * TUM's Logos gateway, which has no fallback so the exam never moves to a
+ * commercial provider), so the client never sends a model — it just triggers
+ * the parse.
  */
 export async function parseExamPdf(args: ParseExamArgs): Promise<void> {
   await apiRequest<{ ok: boolean }>("/api/parse-exam-pdf", {

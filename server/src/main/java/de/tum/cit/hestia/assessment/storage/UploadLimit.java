@@ -1,23 +1,44 @@
 package de.tum.cit.hestia.assessment.storage;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * The upload limit of this module. The server-wide multipart limit is sized for the largest
- * upload of any module; ExamLense accepts files up to 10 MB (as its client's precheck does) and
- * answers a larger one as Spring's multipart limit did before: with
- * {@link MaxUploadSizeExceededException}, which the container turns into 413.
+ * The document upload limit, set for the platform in {@code hestia.uploads.max-file-size} (Workshopper
+ * checks the same property). The server-wide multipart limit is sized for the largest request of any
+ * module; a file above this limit is answered as Spring's multipart limit would: with
+ * {@link MaxUploadSizeExceededException}, which the container turns into 413. A limit above the
+ * multipart one would be cut silently by the container, so the server refuses to start with one.
  */
-public final class UploadLimit {
+@Component
+public class UploadLimit {
 
-    public static final long MAX_FILE_BYTES = 10L * 1024 * 1024;
+    private final long maxFileBytes;
 
-    private UploadLimit() {}
-
-    public static void check(MultipartFile file) {
-        if (file.getSize() > MAX_FILE_BYTES) {
-            throw new MaxUploadSizeExceededException(MAX_FILE_BYTES);
+    public UploadLimit(@Value("${hestia.uploads.max-file-size:50MB}") DataSize maxFileSize,
+                       @Value("${spring.servlet.multipart.max-file-size:1MB}") DataSize multipartMax) {
+        if (maxFileSize.toBytes() > multipartMax.toBytes()) {
+            throw new IllegalStateException("hestia.uploads.max-file-size (" + maxFileSize
+                + ") exceeds spring.servlet.multipart.max-file-size (" + multipartMax
+                + "); raise the multipart limit too (SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE)");
         }
+        this.maxFileBytes = maxFileSize.toBytes();
+    }
+
+    public long maxFileBytes() {
+        return maxFileBytes;
+    }
+
+    public void check(MultipartFile file) {
+        if (file.getSize() > maxFileBytes) {
+            throw new MaxUploadSizeExceededException(maxFileBytes);
+        }
+    }
+
+    public boolean exceeds(long bytes) {
+        return bytes > maxFileBytes;
     }
 }

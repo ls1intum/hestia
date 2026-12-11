@@ -5,10 +5,10 @@ import { ApiError, confirmGoalReview, patchExam } from "@/lib/api/api-client";
 import { useToast } from "@/hooks/ui/use-toast";
 import { toGoalDisplay } from "@/lib/learning-goals/task-goals";
 import { useQueryClient } from "@tanstack/react-query";
-import { tasksKey } from "@/hooks/data/use-exam";
+import { examKey, tasksKey } from "@/hooks/data/use-exam";
 import { useExamBundle } from "@/hooks/data/use-exam-bundle";
 import { useTaskAnswers } from "@/hooks/data/use-task-answers";
-import { useTaskGrades } from "@/hooks/data/use-task-grades";
+import { taskGradesKey, useTaskGrades } from "@/hooks/data/use-task-grades";
 import { useExamLearningGoals, examLearningGoalsKey } from "@/hooks/data/use-learning-goals";
 import { useExamRealtime } from "@/hooks/data/use-exam-realtime";
 import type { LearningGoalResponse } from "@/lib/learning-goals/learning-goals";
@@ -21,6 +21,7 @@ import { ReadOnlyContextBlock } from "@/components/shared/exam-content/read-only
 import { ReadOnlyFigureBlock } from "@/components/shared/exam-content/read-only/ReadOnlyFigureBlock";
 import { TaskGradingPanel } from "@/pages/exam-grading/components/TaskGradingPanel";
 import { GradingProgressButton } from "@/pages/exam-grading/components/GradingProgressButton";
+import { AiGradingBar } from "@/pages/exam-grading/components/AiGradingBar";
 import { ChromeFooter } from "@/components/shared/chrome/ChromeFooter";
 import { ChromeUtilityCluster } from "@/components/shared/chrome/ChromeUtilityCluster";
 import { StaticTitle } from "@/components/shared/chrome/InlineTitle";
@@ -96,6 +97,9 @@ export const GradingView = ({ examId }: Props) => {
       qc.invalidateQueries({ queryKey: tasksKey(examId) });
       qc.invalidateQueries({ queryKey: examLearningGoalsKey(examId) });
     },
+    // Model-solution status changes, and the AI judge's grades as they land.
+    onExam: () => qc.invalidateQueries({ queryKey: examKey(examId) }),
+    onProgress: () => qc.invalidateQueries({ queryKey: taskGradesKey(examId) }),
   });
 
   const goalsById = useMemo(() => {
@@ -336,6 +340,7 @@ export const GradingView = ({ examId }: Props) => {
             <div className="flex w-full items-center gap-hestia-3 px-hestia-6 py-hestia-2">
               <ClipboardCheck size={16} className="shrink-0" />
               <span className="hestia-eyebrow">Grading Mode</span>
+              <AiGradingBar exam={exam} />
             </div>
           </div>
 

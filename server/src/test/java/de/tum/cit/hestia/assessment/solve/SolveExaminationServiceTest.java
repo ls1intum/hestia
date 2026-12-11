@@ -49,7 +49,8 @@ class SolveExaminationServiceTest {
 
     private final SolveExaminationService service =
         new SolveExaminationService(exams, tasks, answers,
-            mock(EvaluationRunRepository.class), sectionService, executor, access, sse, jobs, consents);
+            mock(EvaluationRunRepository.class), sectionService, executor, access, sse, jobs, consents,
+            mock(de.tum.cit.hestia.assessment.grading.AiGradingService.class));
 
     @BeforeEach
     void consentGiven() {
@@ -98,7 +99,9 @@ class SolveExaminationServiceTest {
     @Test
     void withoutConsentNothingIsResetAndNoJobIsAdmitted() {
         UUID examId = UUID.randomUUID();
-        when(access.requireExaminationForWrite(eq(examId))).thenReturn(examOwnedBy(UUID.randomUUID()));
+        Examination external = examOwnedBy(UUID.randomUUID());
+        external.setSolverModel("gpt-5.5");
+        when(access.requireExaminationForWrite(eq(examId))).thenReturn(external);
         when(consents.status(ConsentScope.EXTERNAL_MODELS))
             .thenReturn(new ConsentApi.Status(ConsentScope.EXTERNAL_MODELS, false, "v", null, null));
 
@@ -106,6 +109,7 @@ class SolveExaminationServiceTest {
             .isInstanceOf(ConsentRequiredException.class);
 
         verify(exams, never()).startEvaluating(any(), any());
+        verify(exams, never()).clearAiGrading(any());
         verify(answers, never()).deleteByExamId(any());
         verify(jobs, never()).admit(any(), any(), any(), any());
     }
@@ -126,5 +130,7 @@ class SolveExaminationServiceTest {
         assertThat(plan.tasks()).isZero();
         verify(exams).updateStatus(eq(examId), eq("grading"));
         verify(executor, never()).execute(any()); // nothing dispatched to the solver pool
+        // A re-solve drops the AI grading run of the old answers, so the next grading can start.
+        verify(exams).clearAiGrading(examId);
     }
 }

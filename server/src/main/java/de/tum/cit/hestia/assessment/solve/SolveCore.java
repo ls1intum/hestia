@@ -269,7 +269,7 @@ class SolveCore {
                 List<Map<String, Object>> answers = (raw instanceof List<?> l)
                     ? new ArrayList<>((List<Map<String, Object>>) l)
                     : List.of();
-                return new AskResult(answers, res.model());
+                return new AskResult(resolveLabels(answers, subset), res.model());
             } catch (AiExceptions.PaymentRequiredException e) {
                 throw e;
             } catch (RuntimeException e) {
@@ -279,6 +279,64 @@ class SolveCore {
             }
         }
         throw lastErr == null ? new RuntimeException("Unknown provider error") : lastErr;
+    }
+
+    private static final java.util.regex.Pattern TASK_LABEL =
+        java.util.regex.Pattern.compile("^\\[?t(\\d+)\\]?$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern OPTION_LABEL =
+        java.util.regex.Pattern.compile("^\\(?([a-z])\\)?$", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /**
+     * The prompt labels tasks "[t1]", "[t2]" ... (by position) and options "a)", "b)" ... next to
+     * their ids, and some models answer with the label instead of the id. Map such labels back onto
+     * the ids of {@code subset}; real ids and anything unknown pass through unchanged. Only the task
+     * label itself ("t3", "[t3]") is mapped, never a bare number, which may mean the exam's own
+     * numbering. When a task is answered twice (by label and by id), the first answer counts.
+     */
+    static List<Map<String, Object>> resolveLabels(
+        List<Map<String, Object>> answers, List<Prompts.TaskBlockPromptInfo> subset
+    ) {
+        List<Prompts.TaskBlockPromptInfo> sorted = new ArrayList<>(subset);
+        sorted.sort(java.util.Comparator.comparingInt(Prompts.TaskBlockPromptInfo::position));
+        Set<String> ids = new HashSet<>();
+        for (Prompts.TaskBlockPromptInfo t : sorted) ids.add(t.id());
+        List<Map<String, Object>> out = new ArrayList<>(answers.size());
+        Set<String> seen = new HashSet<>();
+        for (Map<String, Object> raw : answers) {
+            if (raw == null) continue;
+            Map<String, Object> a = new java.util.HashMap<>(raw);
+            Prompts.TaskBlockPromptInfo task = null;
+            if (a.get("task_id") instanceof String id) {
+                String trimmed = id.trim();
+                java.util.regex.Matcher m = TASK_LABEL.matcher(trimmed);
+                if (!ids.contains(trimmed) && m.matches()) {
+                    int n = Integer.parseInt(m.group(1));
+                    if (n >= 1 && n <= sorted.size()) task = sorted.get(n - 1);
+                } else {
+                    for (Prompts.TaskBlockPromptInfo t : sorted) if (t.id().equals(trimmed)) task = t;
+                }
+                if (task != null) a.put("task_id", task.id());
+            }
+            if (task != null && task.options() != null && a.get("selected_option_ids") instanceof List<?> sel) {
+                Set<String> optionIds = new HashSet<>();
+                for (Prompts.AnswerOptionPromptInfo o : task.options()) optionIds.add(o.id());
+                List<Object> mapped = new ArrayList<>();
+                for (Object o : sel) {
+                    if (o instanceof String s && !optionIds.contains(s.trim())) {
+                        java.util.regex.Matcher m = OPTION_LABEL.matcher(s.trim());
+                        if (m.matches()) {
+                            int i = Character.toLowerCase(m.group(1).charAt(0)) - 'a';
+                            if (i < task.options().size()) { mapped.add(task.options().get(i).id()); continue; }
+                        }
+                    }
+                    mapped.add(o instanceof String s ? s.trim() : o);
+                }
+                a.put("selected_option_ids", mapped);
+            }
+            if (a.get("task_id") instanceof String id && !seen.add(id)) continue;
+            out.add(a);
+        }
+        return out;
     }
 
     /**

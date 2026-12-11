@@ -5,6 +5,8 @@ package de.tum.cit.hestia.assessment.ai;
  * supabase/functions/_shared/ai-provider.ts.
  */
 public enum ProviderKind {
+    /** TUM's Logos gateway serving open-source models; stays inside TUM, needs no consent. */
+    LOGOS,
     /** Native OpenAI Responses API. */
     OPENAI,
     /** Native Anthropic Messages API. */

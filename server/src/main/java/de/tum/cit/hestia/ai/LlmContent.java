@@ -29,6 +29,6 @@ public final class LlmContent {
     /** A whole file (for example a PDF), base64 or as data URL. Only the direct providers accept it. */
     public record FilePart(String filename, String fileData, String mediaType) implements ContentPart {}
 
-    /** OpenAI-style function/tool definition for structured output. Only the direct providers accept it. */
+    /** OpenAI-style function/tool definition for structured output. */
     public record Tool(String name, String description, Map<String, Object> schema) {}
 }

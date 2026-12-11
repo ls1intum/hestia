@@ -10,6 +10,7 @@ import de.tum.cit.hestia.assessment.ai.SolverStrategies;
 import de.tum.cit.hestia.assessment.ai.StrategyModels;
 import de.tum.cit.hestia.assessment.shared.Access;
 import de.tum.cit.hestia.assessment.examination.Examination;
+import de.tum.cit.hestia.assessment.grading.AiGradingService;
 import de.tum.cit.hestia.assessment.examination.EvaluationRun;
 import de.tum.cit.hestia.assessment.examination.EvaluationRunRepository;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlock;
@@ -60,6 +61,7 @@ public class SolveExaminationService {
     private final SseHub sse;
     private final LlmJobs jobs;
     private final ConsentApi consents;
+    private final AiGradingService aiGrading;
 
     public SolveExaminationService(
         ExaminationRepository examRepository,
@@ -71,8 +73,10 @@ public class SolveExaminationService {
         Access access,
         SseHub sse,
         LlmJobs jobs,
-        ConsentApi consents
+        ConsentApi consents,
+        AiGradingService aiGrading
     ) {
+        this.aiGrading = aiGrading;
         this.examRepository = examRepository;
         this.taskRepository = taskRepository;
         this.taskAnswerRepository = taskAnswerRepository;
@@ -116,6 +120,9 @@ public class SolveExaminationService {
         if (examRepository.startEvaluating(examUuid, solverModel) == 0) {
             return new DispatchPlan(0, 0);
         }
+        // An AI grading run of the previous answers stops at its next task; let the grading after
+        // this solve start right away instead of waiting for that run to go stale.
+        examRepository.clearAiGrading(examUuid);
         sse.examUpdated(examUuid);
 
         // Reset previous answers so progress starts at 0/N. Their grades cascade
@@ -215,8 +222,9 @@ public class SolveExaminationService {
         if (answered >= totalTaskBlocks) {
             // Compare-and-set: a since-cancelled exam sits in `ready`, so this
             // matches no row instead of dragging it into `grading`.
-            examRepository.updateStatusIfCurrent(examUuid, "evaluating", "grading");
+            boolean done = examRepository.updateStatusIfCurrent(examUuid, "evaluating", "grading") > 0;
             sse.examUpdated(examUuid);
+            if (done) aiGrading.startAfterSolve(examUuid, jobId);
             return;
         }
 
@@ -243,7 +251,9 @@ public class SolveExaminationService {
         long finalCount = taskAnswerRepository.countByExamId(examUuid);
         if (finalCount >= totalTaskBlocks) {
             // Same compare-and-set guard as above.
-            examRepository.updateStatusIfCurrent(examUuid, "evaluating", "grading");
+            if (examRepository.updateStatusIfCurrent(examUuid, "evaluating", "grading") > 0) {
+                aiGrading.startAfterSolve(examUuid, jobId);
+            }
         } else {
             // markSolveFailed is itself guarded on status='evaluating', so a user
             // cancel (now `ready`, error cleared) isn't clobbered back to `failed`.

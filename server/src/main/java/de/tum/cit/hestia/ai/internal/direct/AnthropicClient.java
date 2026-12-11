@@ -124,7 +124,8 @@ final class AnthropicClient {
         } catch (AiExceptions.ProviderException e) {
             throw e;
         } catch (Exception e) {
-            throw new AiExceptions.MalformedModelOutputException("Failed to parse Anthropic response: " + e.getMessage());
+            // Only the error type: parser messages quote the model output, which is exam content.
+            throw new AiExceptions.MalformedModelOutputException("Failed to parse Anthropic response: " + e.getClass().getSimpleName());
         }
     }
 

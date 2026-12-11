@@ -10,6 +10,7 @@ import de.tum.cit.hestia.ai.Provider;
 import de.tum.cit.hestia.assessment.ai.ParserStrategies;
 import de.tum.cit.hestia.assessment.ai.ParserStrategy;
 import de.tum.cit.hestia.assessment.examination.ExaminationRepository;
+import de.tum.cit.hestia.assessment.solution.SolutionParseService;
 import de.tum.cit.hestia.assessment.storage.StorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,9 +30,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Covers the parser fallback: when the default parser (Gemini) fails transiently or
+ * Covers the parser fallback: when an external parser (Gemini) fails transiently or
  * its account is out of credits, the pipeline retries once with
- * {@link ParserStrategies#FALLBACK_ID} (GPT-5.5); other failures do not fall back.
+ * {@link ParserStrategies#FALLBACK_ID} (GPT-5.5); other failures do not fall back,
+ * and a parse on TUM's Logos model never falls back to a commercial one.
  */
 class ParseFallbackTest {
 
@@ -45,11 +47,13 @@ class ParseFallbackTest {
     private ParseMetricsRecorder metricsRecorder;
     private ParseProgress progress;
     private ParseExaminationService service;
+    private SolutionParseService solutionParse;
 
     /** One gateway; each parser model has its own stubbing, matched on the model id of the request. */
     private LlmGateway gateway;
 
-    private static final String GEMINI_MODEL = ParserStrategies.resolve(ParserStrategies.DEFAULT_ID).providerModel();
+    private static final ParserStrategy GEMINI = ParserStrategies.resolve("gemini-3.5-flash");
+    private static final String GEMINI_MODEL = GEMINI.providerModel();
     private static final String GPT_MODEL = ParserStrategies.resolve(ParserStrategies.FALLBACK_ID).providerModel();
 
     private static LlmRequest requestFor(String modelId) {
@@ -66,12 +70,15 @@ class ParseFallbackTest {
         persister = mock(ParsedExaminationPersister.class);
         metricsRecorder = mock(ParseMetricsRecorder.class);
         progress = mock(ParseProgress.class);
+        solutionParse = mock(SolutionParseService.class);
 
         service = new ParseExaminationService(
             examRepository, storage, gateway, pageCounter,
             inputBuilder, persister, metricsRecorder, progress,
             mock(de.tum.cit.hestia.assessment.parse.figures.FigureExtractionService.class), mock(LlmJobs.class),
-            mock(de.tum.cit.hestia.assessment.shared.Access.class)
+            mock(de.tum.cit.hestia.assessment.shared.Access.class),
+            solutionParse,
+            new de.tum.cit.hestia.assessment.storage.UploadLimit(org.springframework.util.unit.DataSize.ofMegabytes(50), org.springframework.util.unit.DataSize.ofMegabytes(100))
         );
 
         when(storage.download(eq("exam-pdfs"), anyString())).thenReturn(new byte[]{1, 2, 3});
@@ -83,10 +90,29 @@ class ParseFallbackTest {
     }
 
     private void runParse() {
+        runParse(GEMINI);
+    }
+
+    private void runParse(ParserStrategy primary) {
         service.runAsync(
             EXAM_ID.toString(), UUID.randomUUID().toString(), "exam-pdfs/file.pdf",
-            ParserStrategies.resolve(ParserStrategies.DEFAULT_ID), UUID.randomUUID(), System.nanoTime()
+            primary, UUID.randomUUID(), System.nanoTime()
         );
+    }
+
+    @Test
+    void transientFailureOfTheLogosDefaultDoesNotFallBackToACommercialModel() {
+        ParserStrategy logos = ParserStrategies.resolve(ParserStrategies.DEFAULT_ID);
+        when(gateway.chat(requestFor(logos.providerModel())))
+            .thenThrow(new AiExceptions.ProviderException("logos busy", 503));
+
+        runParse(logos);
+
+        verify(gateway).chat(requestFor(logos.providerModel()));
+        verify(gateway, never()).chat(requestFor(GPT_MODEL));
+        verify(gateway, never()).chat(requestFor(GEMINI_MODEL));
+        verify(progress).fail(eq(EXAM_ID), anyString());
+        verify(persister, never()).persist(any(), any(), any());
     }
 
     @Test
@@ -106,6 +132,8 @@ class ParseFallbackTest {
         verify(persister).persist(any(), any(), any());
         // The exam is restamped with the serving model and metrics reflect it.
         verify(progress).setParserModel(EXAM_ID, "gpt-5.5");
+        // A model solution uploaded with the exam is read once its tasks exist.
+        verify(solutionParse).startAfterExamParse(eq(EXAM_ID), any());
 
         ArgumentCaptor<ParseAttempt> captor = ArgumentCaptor.forClass(ParseAttempt.class);
         verify(metricsRecorder).record(captor.capture());
@@ -142,12 +170,13 @@ class ParseFallbackTest {
         // No fallback attempt; the exam fails with the structured-output message.
         verify(gateway, never()).chat(requestFor(GPT_MODEL));
         verify(progress).fail(eq(EXAM_ID), eq(ParseErrorMessages.NOT_STRUCTURED));
+        verify(solutionParse, never()).startAfterExamParse(any(), any());
         verify(progress, never()).setParserModel(any(), anyString());
         verify(persister, never()).persist(any(), any(), any());
 
         ArgumentCaptor<ParseAttempt> captor = ArgumentCaptor.forClass(ParseAttempt.class);
         verify(metricsRecorder).record(captor.capture());
-        assertThat(captor.getValue().parserModel).isEqualTo(ParserStrategies.DEFAULT_ID);
+        assertThat(captor.getValue().parserModel).isEqualTo(GEMINI.id());
     }
 
     /**

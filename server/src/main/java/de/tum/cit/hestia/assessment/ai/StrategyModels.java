@@ -27,6 +27,7 @@ public final class StrategyModels {
 
     public static ModelRef of(ProviderKind kind, String model) {
         return switch (kind) {
+            case LOGOS -> ModelRef.logos(model);
             case OPENAI -> ModelRef.of(Provider.OPENAI, model);
             case ANTHROPIC -> ModelRef.of(Provider.ANTHROPIC, model);
             case GEMINI -> ModelRef.of(Provider.GEMINI, model);

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  DEFAULT_PARSER_MODEL_ID,
+  DEFAULT_SOLVER_MODEL_ID,
   PARSER_MODELS,
   SOLVER_MODELS,
   parserModelLabel,
@@ -15,6 +17,18 @@ const RETIRED_GWDG_IDS = [
   "gemma-4-31b-it",
   "qwen3.5-397b-a17b",
 ];
+
+describe("TUM models by default", () => {
+  it("defaults to TUM's open-source models and marks the commercial ones external", () => {
+    expect(DEFAULT_PARSER_MODEL_ID).toBe("qwen4-35b-a3b");
+    expect(DEFAULT_SOLVER_MODEL_ID).toBe("qwen4-35b-a3b");
+    const all = [...PARSER_MODELS, ...SOLVER_MODELS];
+    expect(all.find((m) => m.id === DEFAULT_SOLVER_MODEL_ID)?.external).toBe(false);
+    for (const id of ["gpt-5.5", "claude-opus-4-8", "gemini-3.5-flash"]) {
+      expect(SOLVER_MODELS.find((m) => m.id === id)?.external).toBe(true);
+    }
+  });
+});
 
 describe("GWDG model removal", () => {
   it("offers no GWDG model for parsing or solving", () => {

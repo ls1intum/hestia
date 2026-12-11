@@ -8,6 +8,7 @@ import de.tum.cit.hestia.assessment.examination.EvaluationRunRepository;
 import de.tum.cit.hestia.assessment.examination.Examination;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlock;
 import de.tum.cit.hestia.assessment.examination.ExaminationRepository;
+import de.tum.cit.hestia.assessment.grading.AiGradingService;
 import de.tum.cit.hestia.assessment.section.SectionRepository;
 import de.tum.cit.hestia.assessment.taskblock.AIAnswerRepository;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
@@ -26,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,6 +41,7 @@ import static org.mockito.Mockito.when;
 class SolveExaminationServiceAsyncTest {
 
     private final ExecutorService executor = Executors.newFixedThreadPool(4);
+    private final AiGradingService aiGrading = mock(AiGradingService.class);
 
     private static LlmJobs jobs() {
         LlmJobs jobs = mock(LlmJobs.class);
@@ -95,7 +98,8 @@ class SolveExaminationServiceAsyncTest {
         SolveExaminationService service = new SolveExaminationService(
             examRepository, taskRepository, answerRepository,
             mock(EvaluationRunRepository.class),
-            sectionService, executor, access, sse, jobs(), consents());
+            sectionService, executor, access, sse, jobs(), consents(), aiGrading);
+        when(examRepository.updateStatusIfCurrent(examId, "evaluating", "grading")).thenReturn(1);
 
         SolveExaminationService.DispatchPlan plan = service.startEvaluation(examId.toString());
 
@@ -115,6 +119,8 @@ class SolveExaminationServiceAsyncTest {
         assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
         verify(examRepository).updateStatusIfCurrent(examId, "evaluating", "grading");
         verify(answerRepository).deleteByExamId(examId);
+        // A finished solve hands the exam to the AI judge, in the solve's job.
+        verify(aiGrading).startAfterSolve(eq(examId), any());
     }
 
     @Test
@@ -139,7 +145,7 @@ class SolveExaminationServiceAsyncTest {
         SolveExaminationService service = new SolveExaminationService(
             examRepository, taskRepository, answerRepository,
             mock(EvaluationRunRepository.class),
-            sectionService, executor, access, sse, jobs(), consents());
+            sectionService, executor, access, sse, jobs(), consents(), aiGrading);
 
         SolveExaminationService.DispatchPlan plan = service.startEvaluation(examId.toString());
 

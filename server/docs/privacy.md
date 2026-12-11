@@ -14,7 +14,7 @@ personal data of others (for example student names or ID numbers).
 
 - **Server-side check.** Every endpoint that accepts an upload calls
   `core.UploadConfirmation.requireConfirmed()` after its access check and before it stores
-  anything: LearningGoalHub documents, ExamLense exam PDFs and figures, Workshopper slide templates
+  anything: LearningGoalHub documents, ExamLense exam PDFs, model solutions and figures, Workshopper slide templates
   (session, course, and a template sent with an export). Without a confirmation of the current
   notice version the answer is `428` with `code: UPLOAD_CONFIRMATION_REQUIRED`.
   The intake page (`/learninggoalhub/start`) is not checked: its terms, which the submitter accepts
@@ -31,6 +31,14 @@ personal data of others (for example student names or ID numbers).
   leaves no empty course behind.
 - `hestia.privacy.upload-confirmation.enforced=false` turns the check off; only the test
   configuration does that (the module tests upload without a confirmation).
+
+## External models and Logos
+
+Content goes to a commercial provider only with the user's consent (`ai.consent_event`, see
+`server/docs/ai.md`). This holds when TUM's Logos gateway relays a commercial model too: Logos
+forwards the content to the provider (Microsoft Azure for OpenAI models, Anthropic), so a relayed
+model needs the same consent as a direct call. Which models are relayed is set in
+`hestia.ai.logos-routes`. Logos' own models run on TUM infrastructure and need no consent.
 
 ## Inactivity deletion
 

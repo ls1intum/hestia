@@ -310,7 +310,7 @@ Names only (never commit or paste values; generate each random value with `opens
 | `HESTIA_APP_PASSWORD` | role `hestia_app` (the application) | yes |
 | `HESTIA_LOGOS_API_KEY` | Logos gateway (one key for the whole server) | yes |
 | `EXAMLENSE_FILES_SIGNING_SECRET` | HMAC key of signed file URLs; without it every restart invalidates all file URLs | yes |
-| `EXAMLENSE_OPENAI_API_KEY`, `EXAMLENSE_ANTHROPIC_API_KEY`, `EXAMLENSE_GEMINI_API_KEY` | ExamLense's direct provider calls; a missing key turns the matching strategies off. Passed on only with `HESTIA_EXTERNAL_MODELS` set | no |
+| `EXAMLENSE_OPENAI_API_KEY`, `EXAMLENSE_ANTHROPIC_API_KEY`, `EXAMLENSE_GEMINI_API_KEY` | ExamLense's direct provider calls for models without a Logos route; a missing key turns them off. Passed on only with `HESTIA_EXTERNAL_MODELS` set | no |
 | `VM_SSH_PRIVATE_KEY` | CI's SSH access to the VM (step 8) | yes |
 
 **Variables**
@@ -322,7 +322,9 @@ Names only (never commit or paste values; generate each random value with `opens
 | `SAML_IDP_ENTITY_ID`, `SAML_IDP_METADATA_URI` | the identity provider (default: TUM's) | no |
 | `HESTIA_FEDERATION_ENABLED`, `HESTIA_FEDERATION_METADATA_URL` | logins through the DFN-AAI federation (default: off; production aggregate), see step 6 | no |
 | `HESTIA_PLATFORM_ADMINS` | comma-separated eduPersonPrincipalNames with ExamLense's admin role | no |
-| `HESTIA_AI_LIMIT_EXAM_PARSE`, `HESTIA_AI_LIMIT_EXAM_SOLVE` | per-user limits per 24 hours: exams read in (default 10) and solve runs (default 30); 0 = off | no |
+| `HESTIA_AI_LOGOS_ROUTES` | ExamLense's external models that go through Logos instead of the provider's own API: `<provider>:<model>=<Logos model id>`, comma-separated (see `server/docs/ai.md`) | no |
+| `HESTIA_AI_LIMIT_EXAM_PARSE`, `HESTIA_AI_LIMIT_EXAM_SOLVE`, `HESTIA_AI_LIMIT_EXAM_SOLUTION`, `HESTIA_AI_LIMIT_EXAM_GRADE` | per-user limits per 24 hours: exams read in (default 10), solve runs (default 30), model solutions read (default 10) and AI grading runs (default 30); 0 = off | no |
+| `HESTIA_UPLOAD_MAX_FILE_SIZE` | largest exam, model solution or slide template one upload may hold (default `50MB`; Materials is capped by the server's multipart limit of 100MB instead). At most that multipart limit, or the server does not start; above about 55MB also raise `client_max_body_size` in the client's `nginx.conf` and rebuild it | no |
 | `JAVA_OPTS`, `BACKUP_DIR`, `BACKUP_KEEP_DAYS`, `BACKUP_AT`, `BACKUP_TZ`, `API_RATELIMIT_BEHIND_PROXY`, `API_RATELIMIT_TRUSTED_PROXY_HOPS`, `OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL` | tuning, defaults in the compose file | no |
 
 Set automatically by the deploy: `ENVIRONMENT` (`Staging` or `Production`, becomes the Spring profile

@@ -43,7 +43,8 @@ class ParseRetiredModelTest {
             mock(PdfPageCounter.class), inputBuilder, mock(ParsedExaminationPersister.class),
             mock(ParseMetricsRecorder.class), progress,
             mock(de.tum.cit.hestia.assessment.parse.figures.FigureExtractionService.class), jobs,
-            access);
+            access, mock(de.tum.cit.hestia.assessment.solution.SolutionParseService.class),
+            new de.tum.cit.hestia.assessment.storage.UploadLimit(org.springframework.util.unit.DataSize.ofMegabytes(50), org.springframework.util.unit.DataSize.ofMegabytes(100)));
     }
 
     private void withExamination() {
@@ -87,7 +88,7 @@ class ParseRetiredModelTest {
         // Unknown ≠ retired: a typo or a client from a newer build should not
         // block a parse, and the registry's default already covers it.
         assertThat(service().preflight(EXAM_ID.toString(), "not-a-model").strategy().id())
-            .isEqualTo("gemini-3.5-flash");
+            .isEqualTo(de.tum.cit.hestia.assessment.ai.ParserStrategies.DEFAULT_ID);
         verify(progress, never()).fail(any(), anyString());
     }
 }

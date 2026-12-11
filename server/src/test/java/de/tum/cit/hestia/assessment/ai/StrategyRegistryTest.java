@@ -6,6 +6,7 @@ import static de.tum.cit.hestia.assessment.ai.ParserStrategy.PdfMode.PDF_DIRECT;
 import static de.tum.cit.hestia.assessment.ai.ParserStrategy.PdfMode.RASTERIZE;
 import static de.tum.cit.hestia.assessment.ai.ProviderKind.ANTHROPIC;
 import static de.tum.cit.hestia.assessment.ai.ProviderKind.GEMINI;
+import static de.tum.cit.hestia.assessment.ai.ProviderKind.LOGOS;
 import static de.tum.cit.hestia.assessment.ai.ProviderKind.OPENAI;
 import static de.tum.cit.hestia.assessment.ai.ProviderKind.RETIRED;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -14,10 +15,12 @@ class StrategyRegistryTest {
 
     @Test
     void parserCatalogExposesOnlyActiveModelsInDisplayOrder() {
-        assertThat(ParserStrategies.DEFAULT_ID).isEqualTo("gemini-3.5-flash");
+        assertThat(ParserStrategies.DEFAULT_ID).isEqualTo("qwen4-35b-a3b");
         assertThat(ParserStrategies.all())
             .extracting(ParserStrategy::id)
             .containsExactly(
+                "qwen4-35b-a3b",
+                "qwen3.8-27b",
                 "gemini-3.5-flash",
                 "claude-opus-4-8",
                 "gpt-5.5"
@@ -25,15 +28,34 @@ class StrategyRegistryTest {
     }
 
     @Test
-    void parserFallbackIsGptOnADifferentProviderThanTheDefault() {
-        assertThat(ParserStrategies.FALLBACK_ID).isEqualTo("gpt-5.5");
-        assertThat(ParserStrategies.FALLBACK_ID).isNotEqualTo(ParserStrategies.DEFAULT_ID);
-
-        ParserStrategy fallback = ParserStrategies.resolve(ParserStrategies.FALLBACK_ID);
+    void defaultParserIsTheTumVisionModelOnLogos() {
         ParserStrategy defaultStrategy = ParserStrategies.resolve(ParserStrategies.DEFAULT_ID);
-        assertThat(fallback.id()).isEqualTo("gpt-5.5");
-        // A Gemini outage takes both Gemini variants down, so the fallback must be a different provider.
-        assertThat(fallback.providerKind()).isNotEqualTo(defaultStrategy.providerKind());
+        assertThat(defaultStrategy.providerKind()).isEqualTo(LOGOS);
+        assertThat(defaultStrategy.providerModel()).isEqualTo("Qwen/Qwen4-35B-A3B");
+        assertThat(defaultStrategy.pdfMode()).isEqualTo(RASTERIZE);
+        assertThat(StrategyModels.of(defaultStrategy).external()).isFalse();
+    }
+
+    /** A parse on TUM's models must never quietly continue on a commercial provider. */
+    @Test
+    void aLogosParserHasNoFallback() {
+        for (ParserStrategy s : ParserStrategies.all()) {
+            if (s.providerKind() == LOGOS) {
+                assertThat(ParserStrategies.fallbackFor(s)).as("parser %s", s.id()).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    void anExternalParserFallsBackToGptOnADifferentProvider() {
+        ParserStrategy gemini = ParserStrategies.resolve("gemini-3.5-flash");
+        assertThat(ParserStrategies.fallbackFor(gemini)).get()
+            .satisfies(fallback -> {
+                assertThat(fallback.id()).isEqualTo(ParserStrategies.FALLBACK_ID).isEqualTo("gpt-5.5");
+                // A Gemini outage takes both Gemini variants down, so the fallback must be a different provider.
+                assertThat(fallback.providerKind()).isNotEqualTo(gemini.providerKind());
+            });
+        assertThat(ParserStrategies.fallbackFor(ParserStrategies.resolve("gpt-5.5"))).isEmpty();
     }
 
     @Test
@@ -75,14 +97,38 @@ class StrategyRegistryTest {
 
     @Test
     void solverCatalogExposesActiveModelsInDisplayOrder() {
-        assertThat(SolverStrategies.DEFAULT_ID).isEqualTo("gpt-5.5");
+        assertThat(SolverStrategies.DEFAULT_ID).isEqualTo("qwen4-35b-a3b");
         assertThat(SolverStrategies.all())
             .extracting(SolverStrategy::id)
             .containsExactly(
+                "qwen4-35b-a3b",
+                "gpt-oss-120b",
+                "qwen3.8-27b",
                 "gemini-3.5-flash",
                 "gpt-5.5",
                 "claude-opus-4-8"
             );
+    }
+
+    @Test
+    void tumSolversRunOnLogos() {
+        SolverStrategy gptOss = SolverStrategies.resolve("gpt-oss-120b");
+        SolverStrategy qwen = SolverStrategies.resolve("qwen3.8-27b");
+
+        assertThat(gptOss.providerKind()).isEqualTo(LOGOS);
+        assertThat(gptOss.providerModel()).isEqualTo("openai/gpt-oss-120b");
+        assertThat(gptOss.supportsVision()).isFalse();
+        assertThat(gptOss.defaultThinking()).isEqualTo("medium");
+        assertThat(qwen.providerKind()).isEqualTo(LOGOS);
+        assertThat(qwen.providerModel()).isEqualTo("Qwen/Qwen3.8-27B");
+        assertThat(qwen.supportsVision()).isTrue();
+        SolverStrategy qwen4 = SolverStrategies.resolve("qwen4-35b-a3b");
+        assertThat(qwen4.providerKind()).isEqualTo(LOGOS);
+        assertThat(qwen4.providerModel()).isEqualTo("Qwen/Qwen4-35B-A3B");
+        assertThat(qwen4.supportsVision()).isTrue();
+        assertThat(StrategyModels.of(gptOss).external()).isFalse();
+        // The commercial models stay selectable.
+        assertThat(StrategyModels.of(SolverStrategies.resolve("gpt-5.5")).external()).isTrue();
     }
 
     @Test

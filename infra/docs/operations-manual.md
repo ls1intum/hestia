@@ -196,6 +196,19 @@ a change is merged, pull and recreate on purpose: `hc pull && hc up -d` for the 
 `cd /opt/hestia/traefik && sudo docker compose pull && sudo docker compose up -d`. A new Postgres
 minor version is a drop-in replacement, a new major version is not (do a dump and restore).
 
+### Upgrade notes
+
+Changes an operator has to know about when updating; the newest first.
+
+- **Upload limit raised from 10 MB to 50 MB** (ExamLense model solutions and grading against them).
+  ExamLense's exams and model solutions and Workshopper's slide templates now accept files up to
+  `HESTIA_UPLOAD_MAX_FILE_SIZE` (default `50MB`; before: 10 MB for exams, 30 MB through
+  Workshopper's proxy for templates). The ExamLense and Workshopper clients' nginx allow 60 MB
+  requests. To keep the old limit set `HESTIA_UPLOAD_MAX_FILE_SIZE=10MB`; to go above about 55 MB
+  raise `client_max_body_size` in the client's `nginx.conf` too, and above 100 MB the server's
+  multipart limit (`SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE`), or the server does not start.
+  Materials is unchanged (up to 100 MB per file).
+
 ### Image scan and SBOMs
 
 After the build, CI scans every image with Trivy (`.github/workflows/image-scan.yml`, job
@@ -450,7 +463,10 @@ The ExamLense provider keys (`EXAMLENSE_OPENAI_API_KEY`, `EXAMLENSE_ANTHROPIC_AP
 `EXAMLENSE_GEMINI_API_KEY`) rotate the same way. They are repository secrets and so reach every
 environment, but the server only receives them where the GitHub environment sets the variable
 `HESTIA_EXTERNAL_MODELS` (any non-empty value, e.g. `true`). Staging sets it; Production does not,
-so ExamLense calls no provider outside TUM there until the external models run through Logos.
+so ExamLense calls no provider outside TUM there until the external models run through Logos. The
+variable `HESTIA_AI_LOGOS_ROUTES` (`server/docs/ai.md`) sends GPT and Claude through Logos instead;
+it needs no provider key and does not depend on `HESTIA_EXTERNAL_MODELS`, so set it on Production
+only once the contract for those models is settled. Consent is required either way.
 
 ### Database passwords
 
