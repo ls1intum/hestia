@@ -11,7 +11,8 @@ name: hestia CI/CD
 #                        Production + smoke check
 #                        (the Production environment's required reviewer approves first)
 #   workflow_dispatch -> all tests + build + image scan of the image to deploy + deploy to the
-#                        chosen environment (optionally an existing image tag) + smoke check
+#                        chosen environment (optionally an existing image tag) + smoke check;
+#                        Production only for a published release tag (job release-gate)
 #   schedule (weekly) -> all tests on ubuntu-latest, no build, no deploy   [early warning]
 #
 # Every job runs on a pinned runner image (ubuntu-24.04) and the ls1intum reusable workflows are
@@ -71,10 +72,34 @@ env:
   DEPLOY_PATH: /opt/hestia/app
 
 jobs:
+  # A Production deploy is always a published release (vX.Y.Z). A manual run with environment
+  # Production must name that release's tag as image tag and run from the same tag ("Use workflow
+  # from"), so that code, configuration and image belong to one release. Fails within seconds,
+  # before any other job starts. Every other trigger passes; the release event deploys its own tag.
+  release-gate:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: A manual Production deploy needs a published release tag
+        if: github.event_name == 'workflow_dispatch' && inputs.environment == 'Production'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_TAG: ${{ inputs.image-tag }}
+          REF: ${{ github.ref }}
+        run: |
+          fail() { echo "::error title=Production needs a release::$1"; exit 1; }
+          [[ "$IMAGE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || fail "image-tag is '${IMAGE_TAG}'; a Production deploy takes a release tag vX.Y.Z (not empty, not sha-...). Publish a release, or roll back to an earlier one."
+          [[ "$REF" == "refs/tags/$IMAGE_TAG" ]] \
+            || fail "The run uses '${REF}'; choose the tag ${IMAGE_TAG} under 'Use workflow from' (gh workflow run --ref ${IMAGE_TAG})."
+          [[ "$(gh release view "$IMAGE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" == "false" ]] \
+            || fail "${IMAGE_TAG} is not a published GitHub release (missing or still a draft)."
+          echo "Production deploy of release ${IMAGE_TAG}."
+
   # Server test suites: unit, Testcontainers-Postgres integration, HTTP flow tests
   # and the module boundary test. GitHub-hosted runners provide the Docker daemon.
   # The test jobs use ubuntu-latest only in the weekly run (see the header).
   test-server:
+    needs: [release-gate]
     runs-on: ${{ github.event_name == 'schedule' && 'ubuntu-latest' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
@@ -95,6 +120,7 @@ jobs:
           retention-days: 7
 
   test-clients:
+    needs: [release-gate]
     runs-on: ${{ github.event_name == 'schedule' && 'ubuntu-latest' || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
@@ -119,6 +145,7 @@ jobs:
   # LearningGoalHub browser tests: the built server against a Postgres service and a fake model
   # (client/e2e/fake-llm.mjs), driven through the Vite dev server by Playwright.
   test-e2e:
+    needs: [release-gate]
     # Also pinned in the weekly run: Playwright cannot install its browser on ubuntu-latest (26.04)
     # yet. Move it to the same expression as the other test jobs once it can.
     runs-on: ubuntu-24.04
@@ -182,6 +209,7 @@ jobs:
   # Checks in every pull request what the deploy will find after the merge: where the compose file
   # sits, that its bind mounts reach the VM, and that `docker compose config` accepts it.
   deploy-preflight:
+    needs: [release-gate]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
