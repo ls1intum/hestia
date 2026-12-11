@@ -5,15 +5,10 @@ plugins {
     alias(libs.plugins.spring.dependency.management)
 }
 
-// Versions newer than Boot's BOM, for security fixes. The dependency-management plugin resolves the
-// BOM's ${spring-security.version}, ${tomcat.version}, ... from these project properties.
-extra["spring-security.version"] = libs.versions.spring.security.get()
-extra["tomcat.version"] = libs.versions.tomcat.get()
-extra["jackson-bom.version"] = libs.versions.jackson.get()
-extra["httpcore5.version"] = libs.versions.httpcore5.get()
-extra["httpclient5.version"] = libs.versions.httpclient5.get()
+// Security floors newer than Boot's BOM. The dependency-management plugin resolves the BOM's
+// ${postgresql.version} and ${jackson-2-bom.version} from these project properties.
 extra["postgresql.version"] = libs.versions.postgresql.get()
-extra["netty.version"] = libs.versions.netty.get()
+extra["jackson-2-bom.version"] = libs.versions.jackson2.get()
 
 dependencyManagement {
     imports {
@@ -34,12 +29,6 @@ dependencyManagement {
                 .forEach { entry("batik-$it") }
         }
         dependency("org.apache.xmlgraphics:xmlgraphics-commons:${libs.versions.xmlgraphics.commons.get()}")
-        // Spring Security 6.5 declares OpenSAML 4, which is end of life; its OpenSaml5* classes
-        // (used in core.internal.security) run on OpenSAML 5.
-        dependencySet("org.opensaml:${libs.versions.opensaml.get()}") {
-            entry("opensaml-saml-api")
-            entry("opensaml-saml-impl")
-        }
         // OpenSAML 5 still declares Guava 33.0, Tika's parsers jsoup 1.22 and junrar 7.6.0, opencsv
         // commons-beanutils 1.9.4; all with known flaws fixed in these versions.
         dependency("com.google.guava:guava:${libs.versions.guava.get()}")
@@ -62,10 +51,9 @@ tasks.jar {
 dependencies {
     // Model calls (module ai): Spring AI's OpenAI client, pointed at the Logos gateway
     implementation("org.springframework.ai:spring-ai-starter-model-openai")
-    implementation("org.springframework.boot:spring-boot-starter-web")
-    implementation("org.springframework.boot:spring-boot-starter-webflux")
+    implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-security")
-    implementation("org.springframework.security:spring-security-saml2-service-provider")
+    implementation("org.springframework.boot:spring-boot-starter-security-saml2")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     // Prometheus format for /actuator/prometheus (management port only, see CoreSecurityConfig); version from Boot's BOM
     runtimeOnly("io.micrometer:micrometer-registry-prometheus")
@@ -74,7 +62,7 @@ dependencies {
     implementation("org.springframework.modulith:spring-modulith-starter-core")
     implementation(libs.springdoc.webmvc.ui)
 
-    implementation("org.flywaydb:flyway-core")
+    implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
 
@@ -91,11 +79,13 @@ dependencies {
     implementation(libs.docx4j.export.fo)
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
-    testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.springframework.modulith:spring-modulith-starter-test")
-    testImplementation("org.testcontainers:junit-jupiter")
-    testImplementation("org.testcontainers:postgresql")
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation(libs.archunit.junit5)
     // Self-signed certificates for the simulated identity providers and federation signer
     testImplementation(libs.bouncycastle.pkix)

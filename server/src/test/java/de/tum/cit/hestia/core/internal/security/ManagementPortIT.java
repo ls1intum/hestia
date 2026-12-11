@@ -12,7 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -25,9 +25,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
  * The actuator as deployed: on its own management port, health open without details, the
  * Prometheus metrics only with the bearer token, and nothing of either on the application port
  * that the clients' nginx proxies to. Tests switch metrics export off unless asked
- * ({@link AutoConfigureObservability}).
+ * ({@link AutoConfigureMetrics}).
  */
-@AutoConfigureObservability(tracing = false)
+@AutoConfigureMetrics
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ManagementPortIT {
 

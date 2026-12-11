@@ -19,11 +19,11 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
 /**
  * Who sees which exam. An exam follows the roles in its course (viewer reads, editor writes); an exam
@@ -75,7 +75,7 @@ class OwnershipIsolationIT extends AbstractIntegrationTest {
     }
 
     /** One request per endpoint family that reaches an exam; {@code write} marks changing calls. */
-    private record Call(String name, boolean write, MockHttpServletRequestBuilder request) {}
+    private record Call(String name, boolean write, AbstractMockHttpServletRequestBuilder<?> request) {}
 
     private List<Call> callsOn(UUID exam) {
         String base = "/examlense/api";

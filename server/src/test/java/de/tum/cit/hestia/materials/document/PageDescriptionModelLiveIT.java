@@ -1,6 +1,6 @@
 package de.tum.cit.hestia.materials.document;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import de.tum.cit.hestia.materials.llm.LiveLogosGateway;
 import de.tum.cit.hestia.materials.llm.LlmClient;
 import java.awt.image.BufferedImage;

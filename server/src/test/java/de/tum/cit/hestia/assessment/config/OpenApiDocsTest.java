@@ -1,11 +1,11 @@
 package de.tum.cit.hestia.assessment.config;
 
 import de.tum.cit.hestia.assessment.AbstractIntegrationTest;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -57,7 +57,7 @@ class OpenApiDocsTest extends AbstractIntegrationTest {
     @Test
     void groupHoldsOnlyAssessmentPaths() throws Exception {
         List<String> foreign = new ArrayList<>();
-        spec().get("paths").fieldNames().forEachRemaining(p -> {
+        spec().get("paths").propertyNames().forEach(p -> {
             if (!p.startsWith("/examlense/")) foreign.add(p);
         });
         assertThat(foreign).as("the assessment group must not contain other modules' paths").isEmpty();
@@ -164,7 +164,7 @@ class OpenApiDocsTest extends AbstractIntegrationTest {
     /** Located by prefix: springdoc's rendering of the {@code {*path}} wildcard is its own business. */
     private static String signedFilePath(JsonNode spec) {
         List<String> matches = new ArrayList<>();
-        spec.path("paths").fieldNames().forEachRemaining(p -> {
+        spec.path("paths").propertyNames().forEach(p -> {
             if (p.startsWith("/examlense/api/files/")) matches.add(p);
         });
         assertThat(matches).as("the signed file download endpoint").hasSize(1);
@@ -186,8 +186,8 @@ class OpenApiDocsTest extends AbstractIntegrationTest {
 
     private static void forEachOperation(JsonNode spec, OperationVisitor visitor) {
         JsonNode paths = spec.get("paths");
-        paths.fieldNames().forEachRemaining(path ->
-            paths.get(path).fieldNames().forEachRemaining(method ->
+        paths.propertyNames().forEach(path ->
+            paths.get(path).propertyNames().forEach(method ->
                 visitor.visit(path, method, paths.get(path).get(method))));
     }
 

@@ -43,10 +43,11 @@ stay unclassified.
 
 ## When a call fails
 
-- **Retries.** `429` and `5xx` answers are retried up to 8 attempts, with backoff starting at 1 s,
-  doubling, capped at 60 s, plus random jitter so parallel workers do not retry together
-  (`spring.ai.retry`, `ai.internal.AiRetryConfiguration`). Other `4xx` answers fail at once.
-- **Timeouts.** 20 s to connect and 10 min to read (`hestia.llm.*`, `ai.internal.LlmHttpTimeoutConfig`).
+- **Retries.** Rate limits (`429`), `5xx` answers, timeouts and transport failures are retried up to
+  8 attempts, with backoff starting at 1 s, doubling, capped at 60 s, plus random jitter so parallel
+  workers do not retry together (`hestia.llm.retry`, `ai.internal.LogosChat`; the OpenAI SDK's own
+  retries are off). Other `4xx` answers fail at once.
+- **Timeouts.** 20 s to connect and 10 min to read (`hestia.llm.*`, `ai.internal.LogosChat`).
   Without a read timeout a dead connection once held a run for three and a half hours. The
   bookmark judge runs inside the upload request and gives up after 30 s; the document is then
   split along its bookmarks.

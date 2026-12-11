@@ -1,7 +1,7 @@
 package de.tum.cit.hestia.teaching.controller;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import de.tum.cit.hestia.teaching.dto.*;
 import de.tum.cit.hestia.teaching.facade.WorkshopSessionFacade;
 import de.tum.cit.hestia.teaching.service.PdfExportService;

@@ -27,10 +27,6 @@ updates:
       gradle:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-    ignore:
-      # springdoc 3 needs Spring Boot 4; it moves with the Boot 4 upgrade.
-      - dependency-name: "org.springdoc:*"
-        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: build
   - package-ecosystem: npm

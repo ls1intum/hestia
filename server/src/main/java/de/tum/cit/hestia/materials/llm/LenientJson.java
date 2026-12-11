@@ -1,11 +1,11 @@
 package de.tum.cit.hestia.materials.llm;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.json.JsonReadFeature;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.json.JsonReadFeature;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.cfg.EnumFeature;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.ai.converter.CompositeResponseTextCleaner;
 import org.springframework.ai.converter.MarkdownCodeBlockCleaner;
@@ -47,11 +47,11 @@ import org.springframework.core.ParameterizedTypeReference;
  */
 public final class LenientJson {
 
-    private static final ObjectMapper MAPPER = JsonMapper.builder()
+    private static final JsonMapper MAPPER = JsonMapper.builder()
             .addModules(JacksonUtils.instantiateAvailableModules())
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
-            .configure(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL, true)
-            .configure(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY, true)
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .enable(EnumFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL)
+            .enable(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
             .enable(JsonReadFeature.ALLOW_BACKSLASH_ESCAPING_ANY_CHARACTER)
             .build();
 
@@ -86,7 +86,7 @@ public final class LenientJson {
         try {
             JsonNode tree = MAPPER.readTree(text);
             return MAPPER.writeValueAsString(tree);
-        } catch (JsonProcessingException notJson) {
+        } catch (JacksonException notJson) {
             return text;
         }
     }

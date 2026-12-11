@@ -2,7 +2,7 @@ package de.tum.cit.hestia;
 
 import java.nio.file.Path;
 import org.springframework.test.context.DynamicPropertyRegistry;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
 
 /**
@@ -27,7 +27,7 @@ public final class TestDatabase {
     private static final Path ROLES_SCRIPT = Path.of("..", "infra", "postgres", "init", "01-roles.sql");
 
     @SuppressWarnings("resource")
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16")
             .withDatabaseName("hestia")
             // Every cached Spring context of the run keeps its own pool open on this one database.
             .withCommand("postgres", "-c", "fsync=off", "-c", "max_connections=300")
@@ -52,7 +52,7 @@ public final class TestDatabase {
     }
 
     /** The running container, e.g. for a test that connects with plain JDBC. */
-    public static PostgreSQLContainer<?> container() {
+    public static PostgreSQLContainer container() {
         start();
         return POSTGRES;
     }

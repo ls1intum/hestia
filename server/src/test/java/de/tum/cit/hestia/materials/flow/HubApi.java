@@ -1,7 +1,8 @@
 package de.tum.cit.hestia.materials.flow;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import de.tum.cit.hestia.materials.TestTenant;
@@ -131,7 +132,7 @@ final class HubApi {
             JsonNode json;
             try {
                 json = raw.isBlank() ? JSON.missingNode() : JSON.readTree(raw);
-            } catch (IOException notJson) {
+            } catch (JacksonException notJson) {
                 json = JSON.missingNode();
             }
             return new Response(response.statusCode(), raw, json);
@@ -146,7 +147,7 @@ final class HubApi {
     private static String toJson(Object body) {
         try {
             return JSON.writeValueAsString(body);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }

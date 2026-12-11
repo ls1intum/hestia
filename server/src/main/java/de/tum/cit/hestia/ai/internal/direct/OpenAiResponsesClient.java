@@ -4,8 +4,8 @@ import de.tum.cit.hestia.ai.LlmContent;
 
 import de.tum.cit.hestia.ai.AiExceptions;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
 
 import java.util.ArrayList;

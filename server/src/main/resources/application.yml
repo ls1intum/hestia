@@ -87,22 +87,24 @@ spring:
     openai:
       # Chat and vision run on the TUM AET Logos gateway (defaults in ai.internal.HestiaLlmDefaults).
       api-key: ${LOGOS_API_KEY:}
-    # The gateway rate-limits bursts (HTTP 429). By default Spring AI treats 4xx as non-transient and
-    # fails immediately; retry 429 specifically (other 4xx still fail fast) with a gentle backoff
-    # so the hundreds of extraction/classification/synthesis calls in one run spread out under the limit.
+
+hestia:
+  # Calls to the Logos gateway (ai.internal.LogosChat). A dead connection must turn into a failure,
+  # not a hang, so every call has a deadline; legitimate extraction calls can take minutes.
+  llm:
+    connect-timeout: 20s
+    read-timeout: 10m
+    # The gateway rate-limits bursts (HTTP 429). Rate limits, 5xx answers, timeouts and transport
+    # failures are retried with randomized exponential back-off, so concurrent workers do not retry
+    # in lockstep; other 4xx answers fail at once. Eight attempts across a ladder capped at a minute
+    # ride out roughly two minutes of throttling. They cannot ride out an exhausted hourly quota, for
+    # which the only remedy is making fewer calls.
     retry:
-      # 5xx responses are transient provider failures. Retry them alongside rate limiting; the
-      # application supplies randomized exponential backoff so concurrent workers do not retry in lockstep.
-      on-http-codes: [429, 500, 502, 503, 504]
-      # Eight attempts across a ladder capped at a minute rides out roughly two minutes of throttling.
-      # It cannot ride out an exhausted hourly quota, for which the only remedy is making fewer calls.
       max-attempts: 8
       backoff:
         initial-interval: 1s
         multiplier: 2
         max-interval: 60s
-
-hestia:
   security:
     # External ids (eduPersonPrincipalName) of the platform admins, comma-separated. They get
     # ROLE_ADMIN (ExamLense's admin and parse-metrics endpoints) and no additional data access.

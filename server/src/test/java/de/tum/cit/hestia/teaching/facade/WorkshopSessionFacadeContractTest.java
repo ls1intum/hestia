@@ -33,7 +33,7 @@ public class WorkshopSessionFacadeContractTest {
     private WorkshopSessionRepository repository;
 
     @Mock
-    private com.fasterxml.jackson.databind.ObjectMapper mapper;
+    private tools.jackson.databind.ObjectMapper mapper;
 
     @Mock
     private CurrentUser currentUser;
