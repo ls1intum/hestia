@@ -15,14 +15,18 @@ Hestia is developed by the team of the chair and by students who work on it in a
 
 ## Releases
 
-Hestia uses [Semantic Versioning](https://semver.org) with tags `vX.Y.Z`. Before 1.0.0, a new feature, a change to a model or prompt, a database schema change or a breaking change raises the minor version (use `feat`, or `!` for a breaking change); a fix, a dependency update or an operations change raises the patch version.
+Hestia uses [Semantic Versioning](https://semver.org) with tags `vX.Y.Z`. Before 1.0.0:
 
-1. **Changelog.** Every pull request is squash-merged, and its Conventional Commit title becomes the line in `CHANGELOG.md`. release-please (`.github/workflows/release-please.yml`) keeps a release pull request open on `main` that collects these lines and raises `version.txt` and `CITATION.cff`.
-2. **Release pull request.** When a release makes sense, close and reopen the release pull request so its checks run, then merge it. This creates the tag and a draft GitHub release.
+- **Minor version:** `feat`, and a breaking change (`!`). House rule: a change to a model or prompt and a database schema change are typed `feat` too, even when they fix something.
+- **Patch version:** `fix`, `perf`, `revert`, `build` (dependencies) and `ci`.
+- **No release on their own:** `docs`, `refactor`, `test` and `chore`. They do not appear in the changelog.
+
+1. **Changelog.** Every pull request is squash-merged with its title as the commit message, so the title must be a Conventional Commit (the `pr title` check tests it). The maintainer corrects a title before merging. The title becomes the line in `CHANGELOG.md`. release-please (`.github/workflows/release-please.yml`) keeps a release pull request open on `main` that collects these lines and raises `version.txt` and `CITATION.cff`.
+2. **Release pull request.** When a release makes sense, close and reopen the release pull request so its checks run, then merge it. release-please updates the pull request after every merge to `main` without running the checks, so close and reopen it right before merging, not earlier. This creates the tag and a draft GitHub release.
 3. **Release notes.** Before publishing the draft, add by hand: *Highlights for lecturers* (three to five lines), *Upgrade notes* (migrations, new configuration), *Models and prompts* (changed model IDs or prompt files) and *Privacy* (new personal data, purposes or recipients, if any). No personal data and no infrastructure internals (see the list below).
 4. **Staging first.** `main` deploys to Staging on every merge. Check the release there before publishing.
 5. **Publish.** Publishing the draft builds the images with the release tag, attaches an SBOM per image and deploys to Production after the environment's reviewer approves.
-6. **Rollback.** Run `hestia-cicd.yml` manually with environment Production and the previous release tag as image tag. A database migration is not rolled back: fix forward or restore the database backup.
+6. **Rollback.** Run `hestia-cicd.yml` manually ("Run workflow"): under "Use workflow from" choose the previous release tag (e.g. `v0.0.2`), environment Production, and that tag again as image tag. This way the run tests and deploys that release's code and configuration, not `main`'s. The landing page has its own workflow (`landing-page-cicd.yml`); roll it back the same way if needed. The run scans the old image again, so a critical vulnerability found since that release blocks the rollback too. A database migration is not rolled back: fix forward or restore the database backup.
 
 Schema changes follow expand and contract, so the previous release still runs on the new schema.
 

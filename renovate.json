@@ -110,6 +110,11 @@
       "matchPackageNames": ["postgres"],
       "matchUpdateTypes": ["major"],
       "enabled": false
+    },
+    {
+      "description": "Every update is a `build` commit, so it lands under 'Dependencies and build' in CHANGELOG.md and raises the patch version (release-please-config.json). Last rule: overrides the chore/fix types that config:recommended sets.",
+      "matchPackageNames": ["*"],
+      "semanticCommitType": "build"
     }
   ]
 }

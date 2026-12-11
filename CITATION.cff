@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use Hestia in your research, please cite it as below. Each GitHub release is archived with its own DOI."
+message: "If you use Hestia in your research, please cite it as below."
 type: software
 title: "Hestia"
 abstract: "A tool to create meaningful teaching based on constructive alignment: LearningGoalHub, Workshopper and ExamLense in one application."

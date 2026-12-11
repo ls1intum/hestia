@@ -6,7 +6,6 @@
   "bump-patch-for-minor-pre-major": false,
   "draft": true,
   "force-tag-creation": true,
-  "bootstrap-sha": "274fd32937c3998a04bbe1c95a138b507e699c58",
   "pull-request-title-pattern": "chore: release ${version}",
   "changelog-sections": [
     { "type": "feat", "section": "Added" },
