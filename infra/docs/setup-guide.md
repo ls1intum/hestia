@@ -384,7 +384,8 @@ different folder on the VM makes the deploy copy files to a place the compose bi
 2. Trigger a deploy. Staging: push to `main`, or
    `gh workflow run "hestia CI/CD" --ref main`. Production: publish a GitHub release of `main`
    (`gh release create v1.0.0 --target main --generate-notes`) and approve the waiting deploy in the
-   run; or `gh workflow run "hestia CI/CD" --ref main -f environment=Production`. The run tests,
+   run; a manual Production run is only accepted for a published release tag
+   (`gh workflow run "hestia CI/CD" --ref v1.0.0 -f environment=Production -f image-tag=v1.0.0`). The run tests,
    builds the four images, copies the role script, writes `.env`, pulls and starts the stack, and
    runs the smoke test. A release also deploys the landing page.
 3. Watch the run (`gh run watch`). The smoke test waits up to five minutes for the server's health
