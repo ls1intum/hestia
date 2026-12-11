@@ -61,16 +61,18 @@ public class GradeService {
     }
 
     /**
-     * Record the AI judge's grade for {@code answerId}, under the same task lock as {@link #upsert}.
-     * Writes nothing (and returns false) if the exam left {@code grading}, the answer was replaced
-     * meanwhile, or a person already graded it: a teacher's grade always wins.
+     * Record the AI judge's grade for {@code answerId} from grading run {@code runId}, under the same
+     * task lock as {@link #upsert}. Writes nothing (and returns false) if the exam left
+     * {@code grading}, the run no longer holds the exam (a later run took over: its grade wins), the
+     * answer was replaced meanwhile, or a person already graded it: a teacher's grade always wins.
      */
     @Transactional
-    public boolean recordAiGrade(UUID taskId, UUID answerId, BigDecimal score, String rationale, String graderModel) {
+    public boolean recordAiGrade(UUID taskId, UUID answerId, UUID runId, BigDecimal score, String rationale,
+                                 String graderModel) {
         TaskBlock task = tasks.findByIdForUpdate(taskId).orElse(null);
         if (task == null) return false;
-        Examination exam = exams.findById(task.getExamId()).orElse(null);
-        if (exam == null || !"grading".equals(exam.getStatus())) return false;
+        // Checked while the task lock is held: a run that takes over grades this task only after it.
+        if (!exams.aiGradingStillCurrent(task.getExamId(), runId)) return false;
         AIAnswer answer = answers.findByTaskId(taskId).orElse(null);
         if (answer == null || !answer.getId().equals(answerId)) return false;
 

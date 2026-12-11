@@ -134,6 +134,16 @@ public interface ExaminationRepository extends JpaRepository<Examination, UUID> 
     int finishSolutionParsing(@Param("id") UUID id, @Param("runId") UUID runId,
                               @Param("status") String status, @Param("error") String error);
 
+    /**
+     * Renew the lease of read {@code runId} before each model call, so a long read is never taken for
+     * one that never finished. 0 once a new upload or a later read took over.
+     */
+    @Modifying
+    @Transactional
+    @Query(nativeQuery = true, value = "update assessment.exams set solution_started_at = :now "
+        + "where id = :id and solution_status = 'parsing' and solution_run_id = :runId")
+    int renewSolutionParsing(@Param("id") UUID id, @Param("runId") UUID runId, @Param("now") OffsetDateTime now);
+
     /** Undo claim {@code runId} that never started reading: back to the state it replaced. */
     @Modifying
     @Transactional
@@ -168,6 +178,17 @@ public interface ExaminationRepository extends JpaRepository<Examination, UUID> 
     @Query(nativeQuery = true, value = "update assessment.exams set ai_grade_run_id = null, "
         + "ai_grade_started_at = null where id = :id")
     int clearAiGrading(@Param("id") UUID id);
+
+    /**
+     * Renew the lease of grading run {@code runId} before each task, so a long run is never taken for
+     * one that never finished. 0 once the exam left {@code grading} or another run holds it: the run
+     * then stops.
+     */
+    @Modifying
+    @Transactional
+    @Query(nativeQuery = true, value = "update assessment.exams set ai_grade_started_at = :now "
+        + "where id = :id and status = 'grading' and ai_grade_run_id = :runId")
+    int renewAiGrading(@Param("id") UUID id, @Param("runId") UUID runId, @Param("now") OffsetDateTime now);
 
     /** Release the exam if AI grading run {@code runId} still holds it. */
     @Modifying

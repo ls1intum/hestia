@@ -72,6 +72,28 @@ class SolutionParseServiceTest {
         when(rasterizer.rasterize(any(), anyFloat())).thenReturn(List.of(new byte[] {2}, new byte[] {3}));
         when(tasks.findByExamIdOrderByPositionAsc(EXAM)).thenReturn(List.of(task(TASK_A, 1), task(TASK_B, 2)));
         when(tasks.updateReferenceAnswer(any(), eq(EXAM), eq(RUN), anyString())).thenReturn(1);
+        when(exams.renewSolutionParsing(eq(EXAM), eq(RUN), any())).thenReturn(1);
+    }
+
+    @Test
+    void theReadRenewsItsLeaseWhenItStartsAndBeforeEveryModelCall() {
+        when(gateway.chat(any()))
+            .thenReturn(answer(List.of(Map.of("task_id", TASK_A.toString(), "reference_answer", "first"))))
+            .thenReturn(answer(List.of(Map.of("task_id", TASK_B.toString(), "reference_answer", "second"))));
+
+        service.run(EXAM, RUN, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
+
+        verify(exams, times(3)).renewSolutionParsing(eq(EXAM), eq(RUN), any());
+    }
+
+    @Test
+    void aReadThatWasTakenOverWhileQueuedCallsNoModel() {
+        when(exams.renewSolutionParsing(eq(EXAM), eq(RUN), any())).thenReturn(0);
+
+        service.run(EXAM, RUN, "org/exam-solution.pdf", logosParser(), UUID.randomUUID());
+
+        verify(gateway, never()).chat(any());
+        verify(tasks, never()).updateReferenceAnswer(any(), any(), any(), any());
     }
 
     @Test

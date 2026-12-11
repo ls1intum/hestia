@@ -334,7 +334,11 @@ class SolutionGradingIT extends AbstractIntegrationTest {
         answer.setModel("openai/gpt-oss-120b");
         answer = answers.save(answer);
 
-        assertThat(gradeService.recordAiGrade(task.getId(), answer.getId(), new BigDecimal("2.50"),
+        OffsetDateTime now = OffsetDateTime.now();
+        java.util.UUID run = java.util.UUID.randomUUID();
+        assertThat(exams.acquireAiGrading(exam.getId(), run, now, now.minus(Examination.AI_GRADING_STALE_AFTER), now))
+            .isEqualTo(1);
+        assertThat(gradeService.recordAiGrade(task.getId(), answer.getId(), run, new BigDecimal("2.50"),
             "Half right.", "gpt-oss-120b")).isTrue();
 
         mvc.perform(get(API + exam.getId() + "/grades").with(as("alice")))
@@ -347,7 +351,72 @@ class SolutionGradingIT extends AbstractIntegrationTest {
         Grade grade = grades.findByAnswerId(answer.getId()).orElseThrow();
         grade.setAutoGraded(false);
         grades.save(grade);
-        assertThat(gradeService.recordAiGrade(task.getId(), answer.getId(), BigDecimal.ZERO, "No.", "gpt-oss-120b"))
+        assertThat(gradeService.recordAiGrade(task.getId(), answer.getId(), run, BigDecimal.ZERO, "No.", "gpt-oss-120b"))
             .isFalse();
+    }
+
+    @Test
+    void renewedLeasesKeepLongRunsFromBeingTakenOver() {
+        Examination exam = examination("grading");
+        exams.setSolutionFile(exam.getId(), orgId() + "/" + exam.getId() + "-solution.pdf", OffsetDateTime.now());
+        OffsetDateTime start = OffsetDateTime.now().minusMinutes(50);
+        java.util.UUID read = java.util.UUID.randomUUID();
+        assertThat(exams.startSolutionParsing(exam.getId(), read, start,
+            start.minus(Examination.SOLUTION_READ_STALE_AFTER), start)).isEqualTo(1);
+        OffsetDateTime now = OffsetDateTime.now();
+
+        // Fifty minutes in, the read renewed its lease before its last model call: still running.
+        assertThat(exams.renewSolutionParsing(exam.getId(), read, now.minusMinutes(5))).isEqualTo(1);
+        assertThat(exams.startSolutionParsing(exam.getId(), java.util.UUID.randomUUID(), now,
+            now.minus(Examination.SOLUTION_READ_STALE_AFTER), now)).isZero();
+        assertThat(exams.acquireAiGrading(exam.getId(), java.util.UUID.randomUUID(), now,
+            now.minus(Examination.AI_GRADING_STALE_AFTER), now.minus(Examination.SOLUTION_READ_STALE_AFTER))).isZero();
+        // Another run's renewal changes nothing.
+        assertThat(exams.renewSolutionParsing(exam.getId(), java.util.UUID.randomUUID(), now)).isZero();
+        assertThat(exams.finishSolutionParsing(exam.getId(), read, "done", null)).isEqualTo(1);
+
+        java.util.UUID grading = java.util.UUID.randomUUID();
+        OffsetDateTime gradingStart = now.minusMinutes(90);
+        assertThat(exams.acquireAiGrading(exam.getId(), grading, gradingStart,
+            gradingStart.minus(Examination.AI_GRADING_STALE_AFTER), now)).isEqualTo(1);
+        assertThat(exams.renewAiGrading(exam.getId(), grading, now.minusMinutes(1))).isEqualTo(1);
+        assertThat(exams.acquireAiGrading(exam.getId(), java.util.UUID.randomUUID(), now,
+            now.minus(Examination.AI_GRADING_STALE_AFTER), now)).isZero();
+        assertThat(exams.renewAiGrading(exam.getId(), java.util.UUID.randomUUID(), now)).isZero();
+        // Once the exam leaves grading the run's renewal fails, which stops it.
+        exams.updateStatus(exam.getId(), "finished");
+        assertThat(exams.renewAiGrading(exam.getId(), grading, now)).isZero();
+    }
+
+    @Test
+    void aSupersededGradingRunWritesNoGrade() {
+        Examination exam = examination("grading");
+        TaskBlock task = new TaskBlock();
+        task.setExamId(exam.getId());
+        task.setPosition(0);
+        task.setType("text");
+        task.setPoints(BigDecimal.valueOf(4));
+        task = tasks.save(task);
+        AIAnswer answer = new AIAnswer();
+        answer.setTaskId(task.getId());
+        answer.setExamId(exam.getId());
+        answer.setProvider("logos");
+        answer.setModel("m");
+        answer = answers.save(answer);
+        OffsetDateTime start = OffsetDateTime.now().minusHours(2);
+        java.util.UUID stale = java.util.UUID.randomUUID();
+        assertThat(exams.acquireAiGrading(exam.getId(), stale, start, start.minus(Examination.AI_GRADING_STALE_AFTER),
+            start)).isEqualTo(1);
+        // The stale run is taken over while one of its judge calls is still under way.
+        OffsetDateTime now = OffsetDateTime.now();
+        java.util.UUID current = java.util.UUID.randomUUID();
+        assertThat(exams.acquireAiGrading(exam.getId(), current, now, now.minus(Examination.AI_GRADING_STALE_AFTER), now))
+            .isEqualTo(1);
+
+        assertThat(gradeService.recordAiGrade(task.getId(), answer.getId(), current, new BigDecimal("3"),
+            "New reference.", "qwen4-35b-a3b")).isTrue();
+        assertThat(gradeService.recordAiGrade(task.getId(), answer.getId(), stale, new BigDecimal("1"),
+            "Old reference.", "qwen4-35b-a3b")).isFalse();
+        assertThat(grades.findByAnswerId(answer.getId()).orElseThrow().getScore()).isEqualByComparingTo("3");
     }
 }

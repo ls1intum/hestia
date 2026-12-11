@@ -263,13 +263,14 @@ public class AiGradingService {
         try {
             items = gradable(examId);
         } catch (RuntimeException e) {
-            log.error("ai-grade[{}] could not load the exam", examId, e);
+            log.error("ai-grade[{}] could not load the exam: {}", examId, AiExceptions.describe(e));
             return;
         }
         ModelRef model = StrategyModels.of(judge);
         for (Item item : items) {
             // A re-solve, a finished exam or a run that took over makes the remaining calls pointless.
-            if (!exams.aiGradingStillCurrent(examId, runId)) {
+            // Renewing the lease per task keeps a long run from counting as one that never finished.
+            if (exams.renewAiGrading(examId, runId, OffsetDateTime.now()) == 0) {
                 log.info("ai-grade[{}] stopped: the exam is no longer being graded by this run", examId);
                 break;
             }
@@ -286,7 +287,8 @@ public class AiGradingService {
                     continue;
                 }
                 String rationale = args.get("rationale") instanceof String s && !s.isBlank() ? s.trim() : null;
-                if (gradeService.recordAiGrade(item.task().getId(), item.answer().getId(), score, rationale, judge.id())) {
+                if (gradeService.recordAiGrade(item.task().getId(), item.answer().getId(), runId, score, rationale,
+                        judge.id())) {
                     graded++;
                     sse.progress(examId);
                 }

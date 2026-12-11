@@ -85,6 +85,7 @@ class AiGradingServiceTest {
         when(access.requireExaminationForWrite(EXAM)).thenReturn(exam);
         when(exams.acquireAiGrading(eq(EXAM), any(), any(), any(), any())).thenReturn(1);
         when(exams.aiGradingStillCurrent(eq(EXAM), any())).thenReturn(true);
+        when(exams.renewAiGrading(eq(EXAM), any(), any())).thenReturn(1);
     }
 
     @Test
@@ -135,7 +136,7 @@ class AiGradingServiceTest {
         when(grades.findByAnswerId(answer.getId())).thenReturn(Optional.of(human));
         judgeSays(4, "Full marks.");
 
-        assertThat(gradeService.recordAiGrade(task.getId(), answer.getId(), BigDecimal.valueOf(4), "Full marks.", "gpt-oss-120b"))
+        assertThat(gradeService.recordAiGrade(task.getId(), answer.getId(), RUN, BigDecimal.valueOf(4), "Full marks.", "gpt-oss-120b"))
             .isFalse();
         verify(grades, never()).save(any());
 
@@ -161,12 +162,14 @@ class AiGradingServiceTest {
     }
 
     @Test
-    void writesNothingOnceTheExamLeftGrading() {
-        exam.setStatus("finished");
+    void writesNothingOnceTheRunNoLongerHoldsTheExamWhenTheJudgeAnswers() {
+        // Still current before the call; meanwhile the exam left grading or a later run took over.
+        when(exams.aiGradingStillCurrent(EXAM, RUN)).thenReturn(false);
         judgeSays(4, "Full marks.");
 
         service.run(EXAM, RUN, AiGradingService.judge(null), UUID.randomUUID());
 
+        verify(gateway).chat(any());
         verify(grades, never()).save(any());
     }
 
@@ -241,7 +244,7 @@ class AiGradingServiceTest {
 
     @Test
     void aRunStopsCallingTheJudgeOnceItNoLongerHoldsTheExamAndReleasesIt() {
-        when(exams.aiGradingStillCurrent(eq(EXAM), any())).thenReturn(false);
+        when(exams.renewAiGrading(eq(EXAM), any(), any())).thenReturn(0);
         judgeSays(4, "Full marks.");
 
         service.run(EXAM, RUN, AiGradingService.judge(null), UUID.randomUUID());
@@ -343,6 +346,26 @@ class AiGradingServiceTest {
         org.springframework.test.util.ReflectionTestUtils.setField(g, "updatedAt",
             java.time.OffsetDateTime.now().minusMinutes(100 - order));
         return g;
+    }
+
+    @Test
+    void theRunRenewsItsLeaseBeforeEveryTask() {
+        TaskBlock second = new TaskBlock();
+        second.setExamId(EXAM);
+        second.setType("text");
+        second.setPrompt("Name one status code.");
+        second.setPoints(BigDecimal.ONE);
+        second.setReferenceAnswer("200");
+        AIAnswer secondAnswer = new AIAnswer();
+        secondAnswer.setTaskId(second.getId());
+        secondAnswer.setExamId(EXAM);
+        when(tasks.findByExamIdOrderByPositionAsc(EXAM)).thenReturn(List.of(task, second));
+        when(answers.findByExamId(EXAM)).thenReturn(List.of(answer, secondAnswer));
+        judgeSays(1, "ok");
+
+        service.run(EXAM, RUN, AiGradingService.judge(null), UUID.randomUUID());
+
+        verify(exams, org.mockito.Mockito.times(2)).renewAiGrading(eq(EXAM), eq(RUN), any());
     }
 
     @Test

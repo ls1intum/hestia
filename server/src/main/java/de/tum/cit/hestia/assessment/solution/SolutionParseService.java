@@ -247,6 +247,10 @@ public class SolutionParseService {
 
     void run(UUID examId, UUID runId, String path, ParserStrategy strategy, UUID jobId) {
         try {
+            // The lease counts from here, not from the claim: time in the pool's queue is not reading.
+            if (!renew(examId, runId)) {
+                return;
+            }
             byte[] pdf = storage.download(BUCKET, path);
             if (pdf == null) {
                 finish(examId, runId, ERR_OPEN);
@@ -262,14 +266,14 @@ public class SolutionParseService {
                 finish(examId, runId, ERR_NO_TASKS);
                 return;
             }
-            Map<UUID, String> answers = read(strategy, taskList, pdf, jobId);
+            Map<UUID, String> answers = read(examId, runId, strategy, taskList, pdf, jobId);
             // Models skip tasks now and then on a long task list. Ask once more for the tasks still
             // without an answer, on their own, so a skip does not cost those tasks their reference.
             List<TaskBlock> missing = taskList.stream().filter(t -> !answers.containsKey(t.getId())).toList();
             String partialError = null;
             if (!missing.isEmpty() && missing.size() < taskList.size()) {
                 try {
-                    answers.putAll(read(strategy, missing, pdf, jobId));
+                    answers.putAll(read(examId, runId, strategy, missing, pdf, jobId));
                 } catch (RuntimeException e) {
                     // The first pass's answers are good: keep them and report the rest as missing.
                     log.warn("solution[{}] second pass for {} skipped tasks failed: {}",
@@ -301,7 +305,7 @@ public class SolutionParseService {
             log.error("solution[{}] model call failed: {}", examId, AiExceptions.describe(e));
             finish(examId, runId, ERR_AI);
         } catch (RuntimeException e) {
-            log.error("solution[{}] failed", examId, e);
+            log.error("solution[{}] failed: {}", examId, AiExceptions.describe(e));
             finish(examId, runId, ERR_UNEXPECTED);
         } catch (Error e) {
             // Record the outcome even here, or the exam would show "reading" until it goes stale. Log
@@ -312,8 +316,20 @@ public class SolutionParseService {
         }
     }
 
-    /** One model call for {@code taskList}: the reference answers it found, by task id. */
-    private Map<UUID, String> read(ParserStrategy strategy, List<TaskBlock> taskList, byte[] pdf, UUID jobId) {
+    /** Renew the read's lease; false once a new upload or a later read took over. */
+    private boolean renew(UUID examId, UUID runId) {
+        return exams.renewSolutionParsing(examId, runId, OffsetDateTime.now()) > 0;
+    }
+
+    /**
+     * One model call for {@code taskList}: the reference answers it found, by task id. Renews the
+     * lease first, so each call (up to three attempts of 8 minutes) has the full stale window.
+     */
+    private Map<UUID, String> read(UUID examId, UUID runId, ParserStrategy strategy, List<TaskBlock> taskList,
+                                   byte[] pdf, UUID jobId) {
+        if (!renew(examId, runId)) {
+            return new HashMap<>();
+        }
         LlmResponse res = gateway.chat(LlmRequest.of(MODULE, PURPOSE, content(strategy, taskList, pdf))
             .withModel(StrategyModels.of(strategy))
             .withSystem(SolutionPrompts.SYSTEM_PROMPT)
