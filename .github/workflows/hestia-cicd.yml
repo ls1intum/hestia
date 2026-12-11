@@ -51,7 +51,7 @@ on:
         options: [Staging, Production]
         default: Staging
       image-tag:
-        description: "Image tag to deploy (must already exist in GHCR); empty = the image this run builds (sha-<commit>)"
+        description: "Image tag to deploy (must already exist in GHCR). Staging: empty = the image this run builds (sha-<commit>). Production: the release tag vX.Y.Z, the same as under 'Use workflow from'"
         type: string
         default: ""
   schedule:
@@ -78,6 +78,9 @@ jobs:
   # before any other job starts. Every other trigger passes; the release event deploys its own tag.
   release-gate:
     runs-on: ubuntu-24.04
+    # Only reads the release; does not inherit the workflow's packages: write.
+    permissions:
+      contents: read
     steps:
       - name: A manual Production deploy needs a published release tag
         if: github.event_name == 'workflow_dispatch' && inputs.environment == 'Production'
