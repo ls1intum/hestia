@@ -7,17 +7,24 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * The upload limit of this module, set once for the whole platform in
- * {@code hestia.uploads.max-file-size}. The server-wide multipart limit is sized for the largest
- * request of any module; a file above this limit is answered as Spring's multipart limit would:
- * with {@link MaxUploadSizeExceededException}, which the container turns into 413.
+ * The document upload limit, set for the platform in {@code hestia.uploads.max-file-size} (Workshopper
+ * checks the same property). The server-wide multipart limit is sized for the largest request of any
+ * module; a file above this limit is answered as Spring's multipart limit would: with
+ * {@link MaxUploadSizeExceededException}, which the container turns into 413. A limit above the
+ * multipart one would be cut silently by the container, so the server refuses to start with one.
  */
 @Component
 public class UploadLimit {
 
     private final long maxFileBytes;
 
-    public UploadLimit(@Value("${hestia.uploads.max-file-size:50MB}") DataSize maxFileSize) {
+    public UploadLimit(@Value("${hestia.uploads.max-file-size:50MB}") DataSize maxFileSize,
+                       @Value("${spring.servlet.multipart.max-file-size:1MB}") DataSize multipartMax) {
+        if (maxFileSize.toBytes() > multipartMax.toBytes()) {
+            throw new IllegalStateException("hestia.uploads.max-file-size (" + maxFileSize
+                + ") exceeds spring.servlet.multipart.max-file-size (" + multipartMax
+                + "); raise the multipart limit too (SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE)");
+        }
         this.maxFileBytes = maxFileSize.toBytes();
     }
 

@@ -49,9 +49,14 @@ public class WorkshopController {
     private final WorkshopSessionFacade facade;
     private final UploadConfirmation uploadConfirmation;
     private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
+    /** The platform's document upload limit ({@code hestia.uploads.max-file-size}), 413 above it. */
+    private final long maxTemplateBytes;
 
     public WorkshopController(WorkshopService service, PdfExportService pdfService, WorkshopSessionFacade facade,
-            UploadConfirmation uploadConfirmation) {
+            UploadConfirmation uploadConfirmation,
+            @org.springframework.beans.factory.annotation.Value("${hestia.uploads.max-file-size:50MB}")
+            org.springframework.util.unit.DataSize maxTemplateSize) {
+        this.maxTemplateBytes = maxTemplateSize.toBytes();
         this.service = service;
         this.uploadConfirmation = uploadConfirmation;
         this.pdfService = pdfService;
@@ -295,7 +300,10 @@ public class WorkshopController {
     }
 
     /** The uploaded template's bytes, if it opens as a PowerPoint file (400 otherwise, instead of failing at export). */
-    private static byte[] readTemplate(MultipartFile template) throws IOException {
+    private byte[] readTemplate(MultipartFile template) throws IOException {
+        if (template.getSize() > maxTemplateBytes) {
+            throw new org.springframework.web.multipart.MaxUploadSizeExceededException(maxTemplateBytes);
+        }
         byte[] bytes = template.getBytes();
         try (XMLSlideShow ignored = new XMLSlideShow(new ByteArrayInputStream(bytes))) {
             return bytes;

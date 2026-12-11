@@ -246,4 +246,17 @@ class WorkshopControllerSecurityTest {
         assertThat(mvc.perform(get(API + "/sessions").with(as(uniA, "alice"))).andReturn().getResponse()
                 .getContentAsString()).contains(session);
     }
+
+    @Test
+    @DisplayName("a slide template above the platform upload limit answers 413")
+    void aTemplateAboveTheUploadLimitIsRejected() throws Exception {
+        String course = createCourse(as(uniA, "alice"), "Algorithms");
+        String session = createSession(as(uniA, "alice"), course);
+        var tooBig = new org.springframework.mock.web.MockMultipartFile("template", "big.pptx",
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation", new byte[50 * 1024 * 1024 + 1]);
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart(API + "/sessions/" + session + "/template").file(tooBig).with(as(uniA, "alice")))
+                .andExpect(status().isPayloadTooLarge());
+    }
 }

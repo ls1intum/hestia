@@ -90,6 +90,9 @@ services:
       HESTIA_AI_LIMIT_EXAM_SOLVE: ${HESTIA_AI_LIMIT_EXAM_SOLVE:-30}
       HESTIA_AI_LIMIT_EXAM_SOLUTION: ${HESTIA_AI_LIMIT_EXAM_SOLUTION:-10}
       HESTIA_AI_LIMIT_EXAM_GRADE: ${HESTIA_AI_LIMIT_EXAM_GRADE:-30}
+      # Largest exam, model solution or slide template (server/src/main/resources/application.yml).
+      # Above about 55MB also raise client_max_body_size in the client's nginx.conf.
+      HESTIA_UPLOAD_MAX_FILE_SIZE: ${HESTIA_UPLOAD_MAX_FILE_SIZE:-50MB}
       # Deletion after a year without login (server/docs/privacy.md). ENABLED=false stops the daily
       # run; deletion is live on every deployment (DRY_RUN=false); DRY_RUN=true only logs what it would delete.
       HESTIA_INACTIVITY_ENABLED: ${HESTIA_INACTIVITY_ENABLED:-true}
