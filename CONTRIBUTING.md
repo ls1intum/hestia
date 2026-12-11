@@ -12,6 +12,31 @@ Hestia is developed by the team of the chair and by students who work on it in a
 2. **Pull Requests**: Open a PR against `main`. Ensure all CI checks (tests, builds) pass before requesting review.
 3. **Commit Messages**: Follow standard conventional commits.
 4. **Code Quality**: Keep tests updated. Do not commit secrets, student data (PII), or copyrighted materials.
+5. **Review of agent-written pull requests**: Much of the code here is written by AI coding agents. The maintainer reviews every such pull request before it is merged. A GitHub approval is not possible for these pull requests, because the agents open them under the maintainer's own account and GitHub does not let an author approve their own pull request. In addition, every such pull request gets an independent second review by an agent that starts in a fresh context, without the context of the agent that wrote the change. A pull request is merged only after both reviews and with the maintainer's explicit OK.
+
+## Releases
+
+Hestia uses [Semantic Versioning](https://semver.org) with tags `vX.Y.Z`. Before 1.0.0:
+
+- **Minor version:** `feat`, and a breaking change (`!`). House rule: a change to a model or prompt and a database schema change are typed `feat` too, even when they fix something.
+- **Patch version:** `fix`, `perf`, `revert`, `build` (dependencies) and `ci`.
+- **No release on their own:** `docs`, `refactor`, `test` and `chore`. They do not appear in the changelog.
+
+1. **Changelog.** Every pull request is squash-merged with its title as the commit message, so the title must be a Conventional Commit (the `pr title` check tests it). The maintainer corrects a title before merging. The title becomes the line in `CHANGELOG.md`. release-please (`.github/workflows/release-please.yml`) keeps a release pull request open on `main` that collects these lines and raises `version.txt` and `CITATION.cff`.
+2. **Release pull request.** When a release makes sense, close and reopen the release pull request so its checks run, then merge it. release-please updates the pull request after every merge to `main` without running the checks, so close and reopen it right before merging, not earlier. This creates the tag and a draft GitHub release.
+3. **Release notes.** Before publishing the draft, add by hand:
+   - *Highlights for lecturers* (three to five lines).
+   - *Upgrade notes*: what an administrator must do to upgrade, as numbered steps (new or changed configuration, manual steps, the order of steps). **Required** whenever the release contains a breaking change (`!`) or a database migration that is not backwards compatible; then also say whether the previous release can still run after the upgrade and how to go back (see the operations manual: a restore from a dump loses all data written after the dump). Otherwise write "None".
+   - *Models and prompts* (changed model IDs or prompt files).
+   - *Privacy* (new personal data, purposes or recipients, if any).
+   - *Security*: the security vulnerabilities this release fixes, marked as such, with a severity and the advisory or CVE ID if there is one. Name a vulnerability only after its fix is merged, describe the impact, not how to exploit it, and give no proof of concept. A vulnerability whose advisory is still private stays out until the advisory is published (`SECURITY.md`).
+
+   No personal data and no infrastructure internals (see the list below).
+4. **Staging first.** `main` deploys to Staging on every merge. Check the release there before publishing.
+5. **Publish.** Publishing the draft builds the images with the release tag, attaches an SBOM per image and deploys to Production after the environment's reviewer approves.
+6. **Rollback.** Run `hestia-cicd.yml` manually ("Run workflow"): under "Use workflow from" choose the previous release tag (e.g. `v0.0.2`), environment Production, and that tag again as image tag (`gh workflow run "hestia CI/CD" --ref v0.0.2 -f environment=Production -f image-tag=v0.0.2`). A Production run with any other image tag, or from another ref, fails at once in the job `release-gate`: every Production deploy is a published release. This way the run tests and deploys that release's code and configuration, not `main`'s. The landing page has its own workflow (`landing-page-cicd.yml`); roll it back the same way if needed. The run scans the old image again, so a critical vulnerability found since that release blocks the rollback too. A database migration is not rolled back: fix forward or restore the database backup (a restore loses all data written after the backup was taken).
+
+Schema changes follow expand and contract, so the previous release still runs on the new schema.
 
 ## One-Time Clone Setup
 

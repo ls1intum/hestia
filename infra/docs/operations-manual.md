@@ -171,24 +171,51 @@ A change takes effect after the next deploy, or at once with `hc up -d hestia-se
 
 ### How a deploy works
 
-Every push to `main` runs the whole pipeline: tests, build of four images tagged
-`sha-<full commit hash>`, image scan, copy of the role script, deploy, smoke test. A failed test
-stops before any image is built; a failed image scan stops before the deploy. The deploy writes `.env` (with `IMAGE_TAG=sha-<commit>`), runs
+Every run of "hestia CI/CD" goes through the same pipeline: tests, build of four images, image scan,
+copy of the role script, deploy, smoke test. A failed test stops before any image is built; a failed
+image scan stops before the deploy. The deploy writes `.env` (with `IMAGE_TAG=<tag>`), runs
 `docker compose pull` and `up -d`; only containers whose image changed are recreated, Postgres and
 its volume stay. Flyway applies new migrations when the server starts.
 
+There are two environments with two paths:
+
+- **Staging** gets every push to `main`, with images tagged `sha-<full commit hash>`.
+- **Production** only gets published releases, with images tagged `vX.Y.Z`. Every Production deploy
+  is a release; there is no Production deploy of an untagged commit.
+
+### Release process
+
+The steps are in "Releases" in `CONTRIBUTING.md`. In short:
+
+1. release-please keeps a release pull request open on `main`. Merging it creates the tag `vX.Y.Z`
+   and a draft GitHub release.
+2. The maintainer checks the release on Staging, completes the release notes and publishes the
+   draft.
+3. Publishing starts "hestia CI/CD" and "landing-page CI/CD" for the tag. Both deploy jobs wait for
+   the required reviewer of the `Production` environment; after the approval they deploy and run
+   the smoke test.
+
+A manual run with environment Production is accepted only for a published release: the job
+`release-gate` fails within seconds when `image-tag` is not a release tag `vX.Y.Z` (empty or
+`sha-…`), when the run does not use that same tag as its ref ("Use workflow from"), or when the tag
+has no published release.
+
 ### Update
 
-Normal path: merge a pull request into `main`; CI deploys. To redeploy without a code change, run the
-workflow by hand:
+Staging: merge a pull request into `main`; CI deploys. Production: publish a release (above). To
+redeploy without a code change, for example after changing a secret, run the workflow by hand:
 
 ```bash
+# Staging, current main
 gh workflow run "hestia CI/CD" --ref main
+# Production, the release that is running now (see the tag in hestia-server's image)
+gh workflow run "hestia CI/CD" --ref vX.Y.Z -f environment=Production -f image-tag=vX.Y.Z
 gh run watch
 ```
 
 Check afterwards: the run is green including the smoke test, and `sudo docker inspect -f
-'{{.Config.Image}}' hestia-server` shows the expected `sha-` tag.
+'{{.Config.Image}}' hestia-server` shows the expected tag (`sha-…` on Staging, `vX.Y.Z` on
+Production).
 
 Base images are pinned by digest (`server/Dockerfile`, `infra/compose.prod.yaml`,
 `infra/traefik/compose.yaml`); Dependabot proposes new digests weekly as pull requests. After such
@@ -230,26 +257,45 @@ release.
 
 ### Rollback
 
-Redeploy a known-good image tag. Find it in the list of successful runs (`gh run list --workflow
-"hestia CI/CD"`) or in GHCR. Then:
+**Production** goes back to the previous release. Find its tag with `gh release list`, then run the
+pipeline from that tag with the same tag as image tag:
 
 ```bash
-gh workflow run "hestia CI/CD" --ref main -f image-tag=sha-<good-commit-hash>
+gh workflow run "hestia CI/CD" --ref vX.Y.Z -f environment=Production -f image-tag=vX.Y.Z
 gh run watch
 ```
 
-The `image-tag` input must be an existing tag of the server image in GHCR (the pipeline still runs
-the tests and builds a new image for the current commit; the deploy uses the tag you passed). The
-tag is written into `.env` as `IMAGE_TAG` and applies to the server and all three clients.
+`environment=Production` is required: without it the run deploys to Staging (the default). Running
+from the tag (`--ref`) means the run tests and deploys that release's code and configuration, not
+`main`'s. The deploy waits for the Production reviewer like a release does. The run scans the old
+image again, so a critical vulnerability found since that release blocks the rollback too; then fix
+forward with a new release. If the landing page needs it too, run "landing-page CI/CD" the same way.
 
-By hand on the VM, when CI is unavailable: set `IMAGE_TAG=sha-<good-commit-hash>` in `.env` and run
-`hc pull && hc up -d`. The next CI deploy overwrites `.env` again.
+**Staging** can go back to any earlier `main` commit:
+
+```bash
+gh workflow run "hestia CI/CD" --ref main -f image-tag=sha-<good-commit-hash>
+```
+
+The `image-tag` input must be an existing tag of the server image in GHCR. The tag is written into
+`.env` as `IMAGE_TAG` and applies to the server and all three clients.
+
+By hand on the VM, only when CI is unavailable: set `IMAGE_TAG` in `.env` to the previous release tag
+(Production) or `sha-<good-commit-hash>` (Staging) and run `hc pull && hc up -d`. The next CI deploy
+overwrites `.env` again. Afterwards run the pipeline as above, so that the deployed state is a
+release again.
 
 **A rollback restores code, not the database.** A Flyway migration that already ran stays applied.
 The older server may refuse to start on a newer schema, or run on it incorrectly. If a migration is
 the problem, either ship a new forward migration that undoes it (never edit an applied migration:
 Flyway validates checksums and the server refuses to start on a mismatch) or restore a backup taken
-before the update (section 4). Before an update that contains a migration, take a fresh dump:
+before the update (section 4).
+
+**A restore from a dump loses data.** Everything written after the dump was taken is gone: new
+accounts, courses, submissions, uploads, changes and deletions. Prefer a forward migration
+whenever the data since the update matters, and tell the affected users which time span they lose
+before you restore. Before an update that contains a migration, take a fresh dump, so that this span
+is as short as possible:
 
 ```bash
 sudo docker exec hestia-postgres sh -c 'pg_dump -U postgres -Fc hestia' \
@@ -310,7 +356,8 @@ sudo docker logs --tail 5 hestia-backup
 
 ### Restore into the running database
 
-Use this when the data is damaged and you accept losing everything since the dump. It runs as the
+Use this when the data is damaged and you accept losing everything since the dump: **all data
+written after the dump was taken is lost** and cannot be recovered from this backup. It runs as the
 `postgres` superuser and keeps the original owners and grants (`hestia_owner`, `hestia_app`), which
 Flyway and the application need, so do **not** add `--no-owner`.
 
@@ -392,8 +439,9 @@ table you care about). Write the date and result into the operator's log.
 Rotate on a schedule (the SAML certificate before it expires, keys at least yearly) and immediately
 when a key may have leaked. General rule: the GitHub environment is the source of truth for every
 value in `.env`. Change the secret there, then redeploy so the deploy rewrites `.env` and recreates
-the containers (`gh workflow run "hestia CI/CD" --ref main`). A change made only in `.env` on the VM
-is lost at the next deploy.
+the containers: `gh workflow run "hestia CI/CD" --ref main` for Staging, and for Production the
+running release again (`gh workflow run "hestia CI/CD" --ref vX.Y.Z -f environment=Production -f
+image-tag=vX.Y.Z`, section 3). A change made only in `.env` on the VM is lost at the next deploy.
 
 ### SAML keys
 
@@ -481,8 +529,9 @@ printf '%s\n' "alter role hestia_app password :'pw';" \
    line for now).
 3. Replace the GitHub secret `VM_SSH_PRIVATE_KEY` with the new private key and delete the local
    copy.
-4. Run a deploy (`gh workflow run "hestia CI/CD" --ref main`). It must be green, including the
-   smoke test, which also logs in over SSH.
+4. Run a deploy (Staging: `gh workflow run "hestia CI/CD" --ref main`; Production: redeploy the
+   running release, section 3). It must be green, including the smoke test, which also logs in over
+   SSH.
 5. Remove the old public key line from `authorized_keys`.
 
 The gateway keys (`DEPLOYMENT_GATEWAY_*`) belong to the chair's organisation-level configuration;
@@ -563,5 +612,7 @@ hc pull && hc up -d                                # refresh with the tag in .en
 hc stop hestia-server                              # stop writes during a restore
 ls -lh /opt/hestia/backups/hestia                  # backups
 sudo rbg-cert --reinstall                          # certificate hook
-gh workflow run "hestia CI/CD" --ref main -f image-tag=sha-<hash>   # deploy / rollback
+gh workflow run "hestia CI/CD" --ref main -f image-tag=sha-<hash>   # Staging deploy / rollback
+gh workflow run "hestia CI/CD" --ref vX.Y.Z -f environment=Production -f image-tag=vX.Y.Z
+                                                   # Production redeploy / rollback (release tag)
 ```

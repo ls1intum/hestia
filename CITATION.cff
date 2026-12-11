@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use Hestia in your research, please cite it as below."
+type: software
+title: "Hestia"
+abstract: "A tool to create meaningful teaching based on constructive alignment: LearningGoalHub, Workshopper and ExamLense in one application."
+authors:
+  - family-names: "Lenk-Ostendorf"
+    given-names: "Ben"
+    affiliation: "Technical University of Munich"
+repository-code: "https://github.com/ls1intum/hestia"
+license: MIT
+version: 0.0.2 # x-release-please-version
+keywords:
+  - higher education
+  - course planning
+  - learning goals
+  - assessment

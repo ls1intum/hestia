@@ -9,7 +9,8 @@ name: landing-page CI/CD
 #   push to main      -> lint + build (sha-<commit>) + image scan + deploy to Staging
 #   release published -> lint + build (<tag>) + image scan + SBOM on the release + deploy to
 #                        Production (approval gate via the env)
-#   workflow_dispatch -> lint + build + image scan + deploy to the chosen environment/tag (manual)
+#   workflow_dispatch -> lint + build + image scan + deploy to the chosen environment/tag (manual);
+#                        Production only for a published release tag (job release-gate)
 #
 # The image scan (image-scan.yml) fails on a CRITICAL vulnerability with a fixed version and so
 # stops the deploy; see infra/docs/operations-manual.md.
@@ -40,7 +41,7 @@ on:
         options: [Staging, Production]
         default: Staging
       image-tag:
-        description: "Image tag to deploy (must already exist in GHCR); empty = the image this run builds (sha-<commit>)"
+        description: "Image tag to deploy (must already exist in GHCR). Staging: empty = the image this run builds (sha-<commit>). Production: the release tag vX.Y.Z, the same as under 'Use workflow from'"
         type: string
         default: ""
 
@@ -53,7 +54,34 @@ permissions:
   packages: write
 
 jobs:
+  # A Production deploy is always a published release (vX.Y.Z). A manual run with environment
+  # Production must name that release's tag as image tag and run from the same tag ("Use workflow
+  # from"), so that code, configuration and image belong to one release. Fails within seconds,
+  # before any other job starts. Same check as in hestia-cicd.yml. Every other trigger passes; the release event deploys its own tag.
+  release-gate:
+    runs-on: ubuntu-24.04
+    # Only reads the release; does not inherit the workflow's packages: write.
+    permissions:
+      contents: read
+    steps:
+      - name: A manual Production deploy needs a published release tag
+        if: github.event_name == 'workflow_dispatch' && inputs.environment == 'Production'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_TAG: ${{ inputs.image-tag }}
+          REF: ${{ github.ref }}
+        run: |
+          fail() { echo "::error title=Production needs a release::$1"; exit 1; }
+          [[ "$IMAGE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || fail "image-tag is '${IMAGE_TAG}'; a Production deploy takes a release tag vX.Y.Z (not empty, not sha-...). Publish a release, or roll back to an earlier one."
+          [[ "$REF" == "refs/tags/$IMAGE_TAG" ]] \
+            || fail "The run uses '${REF}'; choose the tag ${IMAGE_TAG} under 'Use workflow from' (gh workflow run --ref ${IMAGE_TAG})."
+          [[ "$(gh release view "$IMAGE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" == "false" ]] \
+            || fail "${IMAGE_TAG} is not a published GitHub release (missing or still a draft)."
+          echo "Production deploy of release ${IMAGE_TAG}."
+
   lint:
+    needs: [release-gate]
     runs-on: ubuntu-24.04
     defaults:
       run:

@@ -1,0 +1,36 @@
+name: release-please
+
+# Keeps one release pull request open on main. It collects the Conventional Commit titles merged
+# since the last release into CHANGELOG.md and raises version.txt (configuration:
+# release-please-config.json, .release-please-manifest.json). Merging it creates the tag and a
+# DRAFT GitHub release. A maintainer completes the notes and publishes the draft; publishing
+# starts hestia-cicd.yml (release: published), whose Production deploy waits for the
+# environment's required reviewer.
+#
+# This job runs with the default GITHUB_TOKEN, so the release pull request it opens does not start
+# the CI by itself, and the draft release does not deploy anything. Both steps need a person:
+# re-run the checks on the release pull request (close and reopen it) and publish the draft.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
