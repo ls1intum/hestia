@@ -20,6 +20,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -101,13 +102,7 @@ class LogosChat {
         }
         Prompt prompt = new Prompt(messages, options.build());
         Target target = request.limits() == null ? standard : limited.computeIfAbsent(request.limits(), this::target);
-        ChatResponse response = target.retry().invoke(() -> {
-            try {
-                return target.model().call(prompt);
-            } catch (RuntimeException e) {
-                throw translate(e);
-            }
-        });
+        ChatResponse response = invoke(target.retry(), () -> target.model().call(prompt));
 
         String text = response.getResult() == null ? null : response.getResult().getOutput().getText();
         String actualModel = response.getMetadata() == null ? request.model().id() : response.getMetadata().getModel();
@@ -219,8 +214,22 @@ class LogosChat {
         return new Target(model, retry);
     }
 
+    /**
+     * Calls the model, translating its errors, and retries the transient ones (rate limit, 5xx,
+     * timeouts) along the ladder. The caller gets the last error once the attempts run out.
+     */
+    static <T> T invoke(RetryTemplate retry, Supplier<T> call) {
+        return retry.invoke(() -> {
+            try {
+                return call.get();
+            } catch (RuntimeException e) {
+                throw translate(e);
+            }
+        });
+    }
+
     /** Randomized exponential back-off, so concurrent workers do not retry in lockstep. */
-    private static RetryTemplate retry(int maxAttempts, Duration initial, double multiplier, Duration max) {
+    static RetryTemplate retry(int maxAttempts, Duration initial, double multiplier, Duration max) {
         return new RetryTemplate(RetryPolicy.builder()
                 .maxRetries(maxAttempts - 1)
                 .predicate(e -> e instanceof RuntimeException runtime && AiExceptions.isTransient(runtime))

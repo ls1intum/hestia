@@ -165,7 +165,7 @@ Core LearningGoalHub concepts:
 
 Use this stack unless the project owner explicitly changes it:
 
-- server: Spring Boot 3.5, Java 21
+- server: Spring Boot 4.2 (Spring Framework 7, Jackson 3 in `tools.jackson.*`), Java 21
 - LLM integration: the module's `LlmClient`, an adapter to the `ai` module's `LlmGateway`, against the TUM AET Logos gateway
 - database: PostgreSQL with Flyway migrations
 - client: React, TypeScript and Tailwind CSS (Vite)

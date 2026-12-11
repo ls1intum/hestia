@@ -7,7 +7,7 @@ sibling Hestia modules (assessment, teaching) read the goals in-process from `co
 
 | Part | What it is | Docs |
 | --- | --- | --- |
-| `../../server/` | the `materials` module of the hestia server (Spring Boot 3.5 + Spring AI, PostgreSQL, Flyway) | [server/docs/materials.md](../../server/docs/materials.md) |
+| `../../server/` | the `materials` module of the hestia server (Spring Boot 4.2 + Spring AI 2, PostgreSQL, Flyway) | [server/docs/materials.md](../../server/docs/materials.md) |
 | `client/` | React 18 + TypeScript + Tailwind CSS, built with Vite | [client/README.md](client/README.md) |
 | `docs/CLIENT.md` | which component renders which part of the UI, data, styling | [docs/CLIENT.md](docs/CLIENT.md) |
 | `docs/ARCHITECTURE.md` | containers, client, data model, legacy values | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |

@@ -1,6 +1,6 @@
 # Materials module (LearningGoalHub)
 
-The `materials` module of the hestia server (Spring Boot 3.5 on Java 21, model calls through the `ai` module,
+The `materials` module of the hestia server (Spring Boot 4.2 on Java 21, model calls through the `ai` module,
 PostgreSQL through Spring Data JPA, Flyway for the schema). Its controllers are served under
 `/learninggoalhub`, its tables live in the `materials` schema, and its settings are in
 `src/main/resources/modules/materials.yml`. To run it locally, see the
@@ -19,7 +19,7 @@ fails the build when two of them depend on each other.
 
 | Package | Responsibility | Main classes |
 | --- | --- | --- |
-| `llm` | the single gateway to the chat models: retry, HTTP timeouts, usage logging, lenient JSON binding | `LlmClient`, `LenientJson`, `AiRetryConfiguration` |
+| `llm` | the single gateway to the chat models: usage logging, lenient JSON binding (retry and HTTP timeouts are in the `ai` module's `LogosChat`) | `LlmClient`, `LenientJson` |
 | `course` | courses, their settings and extraction status | `CourseController`, `CourseService` |
 | `document` | upload, PDF parsing (Tika, PDFBox), sessions from bookmarks, language detection, figure descriptions, highlight geometry | `DocumentService`, `DocumentParser`, `DocumentStructureService`, `PageDescriptionService` |
 | `hierarchy` | the module → session → exercise nodes goals hang off | `HierarchyNode`, `HierarchyNodeController` |

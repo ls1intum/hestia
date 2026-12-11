@@ -41,5 +41,8 @@ class ExtractionErrorsTest {
         assertThat(ExtractionErrors.describe(new CompletionException(new IllegalStateException("1 session failed"))))
                 .isEqualTo("1 session failed");
         assertThat(ExtractionErrors.describe(new IllegalStateException())).isEqualTo("IllegalStateException");
+        // A reply the model got wrong is no rejected request; it keeps its message, as on Boot 3.
+        assertThat(ExtractionErrors.describe(new AiExceptions.MalformedModelOutputException("OpenAI returned no output")))
+                .isEqualTo("OpenAI returned no output");
     }
 }

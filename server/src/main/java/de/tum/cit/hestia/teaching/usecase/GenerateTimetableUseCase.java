@@ -20,6 +20,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class GenerateTimetableUseCase {
@@ -38,7 +39,7 @@ public class GenerateTimetableUseCase {
                                       ) throws Exception {
 
         
-        ObjectMapper mapper = new ObjectMapper();
+        ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
         String sessionTypeLabel = "workshop".equals(input.sessionType()) ? "interactive workshop" : "university lecture";
 

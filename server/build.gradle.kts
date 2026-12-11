@@ -49,8 +49,12 @@ tasks.jar {
 }
 
 dependencies {
-    // Model calls (module ai): Spring AI's OpenAI client, pointed at the Logos gateway
-    implementation("org.springframework.ai:spring-ai-starter-model-openai")
+    // Model calls (module ai): Spring AI's OpenAI client, pointed at the Logos gateway. It talks HTTP
+    // through the OpenAI Java SDK (OkHttp); the starter's WebClient (WebFlux, Reactor Netty) is unused
+    // in this servlet app, so it stays off the classpath.
+    implementation("org.springframework.ai:spring-ai-starter-model-openai") {
+        exclude(group = "org.springframework.boot", module = "spring-boot-starter-webclient")
+    }
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-security-saml2")

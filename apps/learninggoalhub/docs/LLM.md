@@ -43,7 +43,7 @@ stay unclassified.
 
 ## When a call fails
 
-- **Retries.** Rate limits (`429`), `5xx` answers, timeouts and transport failures are retried up to
+- **Retries.** Rate limits (`429`), `408`, `425` and `5xx` answers, timeouts and transport failures are retried up to
   8 attempts, with backoff starting at 1 s, doubling, capped at 60 s, plus random jitter so parallel
   workers do not retry together (`hestia.llm.retry`, `ai.internal.LogosChat`; the OpenAI SDK's own
   retries are off). Other `4xx` answers fail at once.

@@ -35,6 +35,7 @@ import de.tum.cit.hestia.core.CourseApi;
 import de.tum.cit.hestia.core.CourseRole;
 import de.tum.cit.hestia.core.CurrentUser;
 import java.util.UUID;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class WorkshopService {
@@ -46,7 +47,7 @@ public class WorkshopService {
 
     private final WorkshopSessionRepository repo;
     private final SlideTemplateRepository templateRepo;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     private final CourseApi courseApi;
     private final CourseAccess courseAccess;

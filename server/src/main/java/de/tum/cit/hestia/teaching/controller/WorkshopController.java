@@ -29,6 +29,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Sessions, generation and exports. Errors are turned into HTTP answers by {@link ApiExceptionHandler};
@@ -47,7 +48,7 @@ public class WorkshopController {
     private final PdfExportService pdfService;
     private final WorkshopSessionFacade facade;
     private final UploadConfirmation uploadConfirmation;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     public WorkshopController(WorkshopService service, PdfExportService pdfService, WorkshopSessionFacade facade,
             UploadConfirmation uploadConfirmation) {

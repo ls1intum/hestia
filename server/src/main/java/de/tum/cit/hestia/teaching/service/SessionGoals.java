@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The learning goals of a session. The goals themselves live in {@code core}; a session's plan
@@ -53,7 +54,7 @@ public class SessionGoals {
 
     private final LearningGoalApi goals;
     private final AlignmentApi alignment;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     public SessionGoals(LearningGoalApi goals, AlignmentApi alignment) {
         this.goals = goals;

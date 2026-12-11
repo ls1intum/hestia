@@ -47,7 +47,9 @@ import org.springframework.core.ParameterizedTypeReference;
  */
 public final class LenientJson {
 
-    private static final JsonMapper MAPPER = JsonMapper.builder()
+    // Jackson 2 defaults: a null or missing number reads as 0 and text after the JSON is ignored
+    // (Jackson 3 would reject both, failing the whole model reply).
+    private static final JsonMapper MAPPER = JsonMapper.builderWithJackson2Defaults()
             .addModules(JacksonUtils.instantiateAvailableModules())
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .enable(EnumFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL)

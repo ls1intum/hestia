@@ -15,7 +15,7 @@ Core Workshopper concepts:
 - session persistence, draft management and unsaved-changes protection in the wizard
 
 ## Technical Direction
-- server: Spring Boot 3.5 (Java 21), package `de.tum.cit.hestia.teaching` of the one server (Gradle module `:server`, `/workshopper` URL prefix)
+- server: Spring Boot 4.2 (Java 21; Spring Framework 7, Jackson 3 in `tools.jackson.*`), package `de.tum.cit.hestia.teaching` of the one server (Gradle module `:server`, `/workshopper` URL prefix)
 - LLM integration: the `ai` module's `LlmGateway` (TUM AET Logos gateway, key `LOGOS_API_KEY`); prompts are `.st` files in `/server/src/main/resources/prompts`
 - database: PostgreSQL with Flyway migrations (`/server/src/main/resources/db/migration`, one history for all modules, schema `teaching`); never edit an applied migration, add a new one
 - client: React, Vite, Tailwind CSS; wizard state lives in `client/src/hooks/useWizardState.ts` (plain React state)

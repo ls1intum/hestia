@@ -4,6 +4,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * System prompt + JSON schema for the `extract_exam` tool call. Kept
@@ -151,7 +152,7 @@ public final class ParseExaminationPrompts {
     private static final Map<String, Object> SCHEMA;
     static {
         try {
-            SCHEMA = new ObjectMapper().readValue(SCHEMA_JSON, new TypeReference<>() {});
+            SCHEMA = JsonMapper.builderWithJackson2Defaults().build().readValue(SCHEMA_JSON, new TypeReference<>() {});
         } catch (Exception e) {
             throw new IllegalStateException("Bad extract_exam schema JSON", e);
         }

@@ -41,7 +41,10 @@ public final class ExtractionErrors {
             if (cause instanceof RuntimeException runtime && AiExceptions.isTransient(runtime)) {
                 return "The language model is unavailable or rate-limited right now. Try again in a few minutes.";
             }
-            if (cause instanceof AiExceptions.ProviderException || cause instanceof AiExceptions.PaymentRequiredException) {
+            // A reply the model got wrong keeps its own message, as before.
+            if ((cause instanceof AiExceptions.ProviderException
+                    && !(cause instanceof AiExceptions.MalformedModelOutputException))
+                    || cause instanceof AiExceptions.PaymentRequiredException) {
                 return "The language model rejected a request.";
             }
             if (cause instanceof ResourceAccessException || cause instanceof IOException) {
