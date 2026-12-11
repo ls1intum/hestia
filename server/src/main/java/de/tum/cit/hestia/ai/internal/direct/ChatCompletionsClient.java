@@ -1,7 +1,8 @@
 package de.tum.cit.hestia.ai.internal.direct;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import de.tum.cit.hestia.ai.AiExceptions;
 import de.tum.cit.hestia.ai.LlmContent;
 import java.util.ArrayList;
@@ -17,7 +18,7 @@ import org.springframework.http.HttpHeaders;
  */
 final class ChatCompletionsClient {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
     private static final int MAX_COMPLETION_TOKENS = 16_000;
 
     static ProviderHttpCaller.Adapter adapter(String completionsPath) {
