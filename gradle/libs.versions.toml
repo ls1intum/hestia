@@ -15,7 +15,7 @@ spring-ai = "2.1.0"
 # springdoc 3.2 builds on swagger-core 3 and needs Jackson 3.2; it follows once Boot brings Jackson 3.2.
 springdoc = "3.1.1"
 pdfbox = "3.0.8"
-tika = "3.3.2"
+tika = "4.2.0"
 docx4j = "11.5.14"
 # docx4j-export-fo brings FOP 2.11 and Batik 1.19; server/build.gradle.kts raises them to these.
 fop = "2.12"
