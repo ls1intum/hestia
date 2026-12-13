@@ -4,6 +4,14 @@ All notable changes to Hestia are listed here. The version follows [Semantic Ver
 
 release-please writes the entries from the Conventional Commit titles of the merged pull requests. Each GitHub release adds hand-written notes on top; see "Releases" in `CONTRIBUTING.md`.
 
+## [0.0.3](https://github.com/ls1intum/hestia/compare/v0.0.2...v0.0.3) (2026-12-11)
+
+
+### Dependencies and build
+
+* **server:** upgrade to Spring Boot 4.2, Spring Framework 7 and Spring AI 2.1 ([#302](https://github.com/ls1intum/hestia/issues/302)) ([44d9aca](https://github.com/ls1intum/hestia/commit/44d9aca76953991dfc76a53af96497bd0429d856))
+* set up release-please and allow Production deploys only for published releases ([#303](https://github.com/ls1intum/hestia/issues/303)) ([c01d191](https://github.com/ls1intum/hestia/commit/c01d19129b429bca1c2af0ad5023d783951f74f6))
+
 ## 0.0.2 and earlier
 
 See the [GitHub releases](https://github.com/ls1intum/hestia/releases) `v0.0.1` and `v0.0.2`.
