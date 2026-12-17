@@ -196,7 +196,7 @@ public class ExaminationController {
         summary = "Delete an exam",
         description = """
             Deletes the exam and cascades to its sections, tasks, blocks, figures, answers, and \
-            grades. The source PDF and figure objects are removed from storage on a best-effort \
+            grades. The source PDF, the model solution and figure objects are removed from storage on a best-effort \
             basis — a storage failure does not block the delete. Parse metrics survive by design.""")
     @ApiResponse(responseCode = "204", description = "Deleted.")
     @ApiResponse(responseCode = "403", description = "The caller may only read the exam's course.")
@@ -209,6 +209,9 @@ public class ExaminationController {
         // answers/grades) cascade via FKs.
         if (e.getSourceFileUrl() != null && !e.getSourceFileUrl().isBlank()) {
             try { storage.delete("exam-pdfs", e.getSourceFileUrl()); } catch (RuntimeException ignored) {}
+        }
+        if (e.getSolutionFileUrl() != null) {
+            try { storage.delete("exam-pdfs", e.getSolutionFileUrl()); } catch (RuntimeException ignored) {}
         }
         try { storage.deletePrefix("exam-figures", OrgContext.require() + "/" + e.getId()); } catch (RuntimeException ignored) {}
         examService.deleteExamination(e);

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getAiConsent, getMe, grantAiConsent, revokeAiConsent } from "@/lib/api/api-client";
 import type { AiConsent, Me } from "@/lib/api/api-client";
+import { setMaxUploadBytes } from "@/lib/parsing/pdf-precheck";
 
 export const meKey = ["me"] as const;
 
@@ -11,7 +12,11 @@ export const meKey = ["me"] as const;
 export function useMe() {
   return useQuery({
     queryKey: meKey,
-    queryFn: async () => (await getMe()) as Me,
+    queryFn: async () => {
+      const me = (await getMe()) as Me;
+      setMaxUploadBytes(me.max_upload_bytes);
+      return me;
+    },
     // A missing session is not a transient failure; retrying just delays the login.
     retry: false,
     staleTime: 60_000,

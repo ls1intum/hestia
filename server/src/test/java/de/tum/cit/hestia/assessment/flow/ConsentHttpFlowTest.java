@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * The external models (all of ExamLense's parsers and solvers) need the user's consent. Without it a
+ * The external models (ExamLense's commercial parsers and solvers) need the user's consent. Without it a
  * parse and a solve are refused with 428 {@code CONSENT_REQUIRED} and nothing reaches the provider;
  * granting through {@code /api/ai-consent} lets the same start through, revoking refuses it again.
  */
@@ -25,7 +25,8 @@ class ConsentHttpFlowTest extends AbstractHttpFlowTest {
             "exam.pdf", "application/pdf", FlowFixtures.tinyExamPdf()).json().get("storage_path").asText();
 
         String solveExam = http.postJson(FlowPaths.api("/exams"), Map.of(
-            "title", "Consent solve", "source", "manual", "status", "evaluating")).json().get("id").asText();
+            "title", "Consent solve", "source", "manual", "status", "evaluating",
+            "solver_model", "gpt-5.5")).json().get("id").asText();
         assertThat(http.postJson(FlowPaths.api("/tasks"), Map.of(
             "exam_id", solveExam, "position", 1, "type", "single_choice",
             "prompt", "Which keyword declares a constant in Java?", "points", 2,
@@ -67,7 +68,8 @@ class ConsentHttpFlowTest extends AbstractHttpFlowTest {
     }
 
     private FlowHttp.Reply startParse(String examId, String storagePath) {
-        return http.postJson(FlowPaths.api("/parse-exam-pdf"), Map.of("exam_id", examId, "storage_path", storagePath));
+        return http.postJson(FlowPaths.api("/parse-exam-pdf"),
+            Map.of("exam_id", examId, "storage_path", storagePath, "parser_model", "gemini-3.5-flash"));
     }
 
     private FlowHttp.Reply startSolve(String examId) {

@@ -13,6 +13,8 @@ import de.tum.cit.hestia.assessment.taskblock.AIAnswer;
 import de.tum.cit.hestia.assessment.section.SectionRepository;
 import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
 import de.tum.cit.hestia.assessment.prompts.Prompts;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -34,6 +36,23 @@ import java.util.UUID;
  */
 @Service
 public class SolveSectionService {
+
+    private static final Logger log = LoggerFactory.getLogger(SolveSectionService.class);
+    private static final java.util.regex.Pattern UUID_SHAPE =
+        java.util.regex.Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+    private static final java.util.regex.Pattern LABEL_SHAPE = java.util.regex.Pattern.compile("^\\[?t\\d+\\]?$");
+
+    /** How many returned task ids look like an id, a task label or something else, e.g. "uuid=0 label=35 other=0". */
+    static String idShapes(List<Map<String, Object>> answers) {
+        int uuid = 0, label = 0, other = 0;
+        for (Map<String, Object> a : answers) {
+            String id = a.get("task_id") instanceof String s ? s.trim() : "";
+            if (UUID_SHAPE.matcher(id).matches()) uuid++;
+            else if (LABEL_SHAPE.matcher(id).matches()) label++;
+            else other++;
+        }
+        return "uuid=" + uuid + " label=" + label + " other=" + other;
+    }
 
     /**
      * A solve makes up to four provider calls (2 attempts × first pass +
@@ -172,6 +191,13 @@ public class SolveSectionService {
             rows.add(core.toAnswerRow(task, examId, a, call.providerName(), model));
         }
 
+        if (rows.size() < tasks.size()) {
+            // Answers that match no task are dropped; log what came back so a model that
+            // mangles the ids (or returns nothing) is visible instead of a bare "0/N answered".
+            // Only the shape of the returned ids: the raw values are model output and may be exam text.
+            log.warn("solve[{}] section {}: {} of {} tasks answered by {} ({} answers returned, ids: {})",
+                examId, sectionId, rows.size(), tasks.size(), model, allAnswers.size(), idShapes(allAnswers));
+        }
         core.replaceAnswers(examId, rows);
         return new Result("ok", tasks.size(), rows.size());
     }

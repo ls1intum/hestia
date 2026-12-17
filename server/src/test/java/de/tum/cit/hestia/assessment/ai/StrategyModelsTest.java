@@ -24,6 +24,13 @@ class StrategyModelsTest {
     }
 
     @Test
+    void logosModelsStayInsideTum() {
+        assertThat(StrategyModels.of(ProviderKind.LOGOS, "openai/gpt-oss-120b"))
+            .isEqualTo(ModelRef.logos("openai/gpt-oss-120b"));
+        assertThat(StrategyModels.of(ProviderKind.LOGOS, "openai/gpt-oss-120b").external()).isFalse();
+    }
+
+    @Test
     void retiredModelIsRefusedRatherThanCalled() {
         assertThatThrownBy(() -> StrategyModels.of(RETIRED, "qwen3.6-35b-a3b"))
             .isInstanceOf(AiExceptions.ProviderException.class)

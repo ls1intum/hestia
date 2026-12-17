@@ -20,6 +20,10 @@ export interface Grade {
   score: number | null;
   auto_graded: boolean;
   graded_by: string | null;
+  /** The AI judge's reasoning; kept when a teacher overrides the score. */
+  rationale?: string | null;
+  /** Solver-catalog id of the judge model; null for a grade set by hand. */
+  grader_model?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -54,6 +58,32 @@ export const autoGradeChoiceTask = (
     correctSet.size === pickedSet.size &&
     [...correctSet].every((id) => pickedSet.has(id));
   return { isCorrect, score: isCorrect ? task.points : 0 };
+};
+
+/**
+ * Whether a score set in the grading panel differs from the saved one. Saving
+ * an unchanged score would turn an AI grade into a manual one.
+ */
+export const scoreChanged = (next: number | null, saved: number | null | undefined): boolean =>
+  next !== (saved ?? null);
+
+/**
+ * A typed score on leaving the input: clamped to `[0, points]`, null for an
+ * emptied field, and whether it differs from the score shown before the edit
+ * (only a change is saved, so an AI grade a teacher merely clicked into stays
+ * an AI grade). Null when the input is not a number.
+ */
+export const scoreEdit = (
+  input: string,
+  shown: number | null,
+  points: number | null,
+): { score: number | null; changed: boolean } | null => {
+  if (input.trim() === "") return { score: null, changed: scoreChanged(null, shown) };
+  let score = Number(input);
+  if (!Number.isFinite(score)) return null;
+  score = Math.max(0, score);
+  if (points != null) score = Math.min(score, points);
+  return { score, changed: scoreChanged(score, shown) };
 };
 
 /** Effective score the UI should display for a task. */

@@ -20,7 +20,8 @@ interface ModelPickerListProps {
  * Shared model-option list for the create-exam parser (multi-select) and solver
  * (single-select) steps. Selection-shape-agnostic: callers decide what
  * "selected" means and what activating an option does. Filters to models with
- * display metadata and sorts by the canonical `MODEL_ORDER`.
+ * display metadata and sorts by the canonical `MODEL_ORDER`; TUM's own models
+ * come first, the commercial ones (which need the user's consent) after.
  */
 export const ModelPickerList = ({
   models,
@@ -40,15 +41,27 @@ export const ModelPickerList = ({
     );
   }
 
+  const groups = [
+    { label: "TUM (open source)", models: known.filter((m) => !m.external) },
+    { label: "Commercial (consent required)", models: known.filter((m) => m.external) },
+  ].filter((g) => g.models.length > 0);
+
   return (
-    <div className="grid gap-hestia-2">
-      {known.map((m) => (
-        <ModelOptionButton
-          key={m.id}
-          model={m}
-          selected={selected(m.id)}
-          onSelect={() => onSelect(m.id)}
-        />
+    <div className="grid gap-hestia-3">
+      {groups.map((group) => (
+        <div key={group.label} className="grid gap-hestia-2">
+          {groups.length > 1 && (
+            <span className="hestia-eyebrow text-hestia-text-muted">{group.label}</span>
+          )}
+          {group.models.map((m) => (
+            <ModelOptionButton
+              key={m.id}
+              model={m}
+              selected={selected(m.id)}
+              onSelect={() => onSelect(m.id)}
+            />
+          ))}
+        </div>
       ))}
     </div>
   );

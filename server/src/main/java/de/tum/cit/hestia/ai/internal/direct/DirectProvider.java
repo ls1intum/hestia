@@ -1,6 +1,7 @@
 package de.tum.cit.hestia.ai.internal.direct;
 
 import de.tum.cit.hestia.ai.LlmContent;
+import de.tum.cit.hestia.ai.LlmRequest;
 import java.util.Map;
 
 /**
@@ -14,7 +15,17 @@ interface DirectProvider {
 
     ChatResponse chat(ChatRequest req);
 
-    record ChatRequest(String systemPrompt, LlmContent.UserContent userContent, LlmContent.Tool tool) {}
+    /**
+     * @param temperature sent where the API takes it (Logos' Chat Completions); null = not sent.
+     * @param limits      timeouts and attempts for this call; null = the transport's defaults.
+     */
+    record ChatRequest(String systemPrompt, LlmContent.UserContent userContent, LlmContent.Tool tool,
+                       Double temperature, LlmRequest.Limits limits) {
+
+        ChatRequest(String systemPrompt, LlmContent.UserContent userContent, LlmContent.Tool tool) {
+            this(systemPrompt, userContent, tool, null, null);
+        }
+    }
 
     /** Token usage reported by the provider; any field may be null if omitted. */
     record Usage(Integer promptTokens, Integer completionTokens, Integer totalTokens) {}

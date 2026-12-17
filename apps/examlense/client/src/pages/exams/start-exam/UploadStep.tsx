@@ -1,32 +1,36 @@
 import { useRef, useState } from "react";
 import { FileText, FileUp, X } from "lucide-react";
-import { quickCheckUpload, UPLOAD_ACCEPT } from "@/lib/parsing/pdf-precheck";
+import { maxUploadLabel, quickCheckUpload, UPLOAD_ACCEPT } from "@/lib/parsing/pdf-precheck";
 import { formatBytes, truncateFilename } from "./shared";
 
 interface Props {
   file: File | null;
   onChange: (file: File | null) => void;
+  /** Optional model solution, uploaded with the exam and read after it is parsed. */
+  solutionFile: File | null;
+  onSolutionChange: (file: File | null) => void;
   onError: (msg: string) => void;
 }
 
 /**
- * First step of the PDF flow: drop or browse for an exam PDF or Word .docx.
- * Validates type and size; the selected file is lifted to the orchestrator via
- * onChange.
+ * First step of the PDF flow: drop or browse for an exam PDF or Word .docx,
+ * plus an optional model solution. Validates type and size; the selected files
+ * are lifted to the orchestrator.
  */
-export const UploadStep = ({ file, onChange, onError }: Props) => {
+export const UploadStep = ({ file, onChange, solutionFile, onSolutionChange, onError }: Props) => {
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleFile = (f: File | null | undefined) => {
+  const checked = (f: File | null | undefined, accept: (f: File) => void) => {
     if (!f) return;
     const msg = quickCheckUpload(f);
     if (msg) {
       onError(msg);
       return;
     }
-    onChange(f);
+    accept(f);
   };
+  const handleFile = (f: File | null | undefined) => checked(f, onChange);
 
   const fileArea = file ? (
     <div className="relative flex min-h-[200px] w-full flex-col justify-between overflow-hidden rounded-hestia-lg border border-hestia-border bg-hestia-surface px-hestia-5 py-hestia-5 shadow-hestia-sm">
@@ -87,7 +91,7 @@ export const UploadStep = ({ file, onChange, onError }: Props) => {
         Drop your PDF or Word (.docx) file here
       </p>
       <p className="text-xs text-hestia-text-muted">
-        or click to browse · PDF or .docx · max 10 MB
+        or click to browse · PDF or .docx · max {maxUploadLabel()}
       </p>
       <input
         ref={inputRef}
@@ -99,5 +103,43 @@ export const UploadStep = ({ file, onChange, onError }: Props) => {
     </label>
   );
 
-  return <div className="space-y-hestia-3">{fileArea}</div>;
+  const solutionRow = (
+    <div className="flex items-center justify-between gap-hestia-3 rounded-hestia-md border border-hestia-border bg-hestia-bg/40 px-hestia-3 py-hestia-2">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-hestia-text">Model solution (optional)</p>
+        <p className="truncate text-xs text-hestia-text-muted" title={solutionFile?.name}>
+          {solutionFile
+            ? `${truncateFilename(solutionFile.name)} · ${formatBytes(solutionFile.size)}`
+            : "Lets the AI grade its answers against your solution · PDF or .docx"}
+        </p>
+      </div>
+      {solutionFile ? (
+        <button
+          type="button"
+          onClick={() => onSolutionChange(null)}
+          aria-label="Remove the model solution"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-hestia-md text-hestia-text-muted transition-colors hover:bg-hestia-primary-muted hover:text-hestia-text"
+        >
+          <X size={14} />
+        </button>
+      ) : (
+        <label className="shrink-0 cursor-pointer rounded-hestia-md border border-hestia-border bg-hestia-surface px-hestia-3 py-1.5 text-xs font-medium text-hestia-text transition-colors hover:border-hestia-primary/60">
+          Choose file
+          <input
+            type="file"
+            accept={UPLOAD_ACCEPT}
+            className="sr-only"
+            onChange={(e) => checked(e.target.files?.[0], onSolutionChange)}
+          />
+        </label>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="space-y-hestia-3">
+      {fileArea}
+      {solutionRow}
+    </div>
+  );
 };

@@ -193,6 +193,8 @@ export interface Me {
   /** Platform admin: may see the parse-metrics dashboard. */
   is_admin: boolean;
   quota: Quota;
+  /** Largest file one upload may hold, in bytes (set on the server). */
+  max_upload_bytes?: number;
 }
 
 /** Doubles as the session probe: a 200 means the user is signed in. */
@@ -415,3 +417,17 @@ export function uploadExamPdf(examId: string, file: File) {
   form.append("file", file);
   return apiRequest<{ storage_path: string }>(`/api/exams/${examId}/pdf`, { method: "POST", body: form });
 }
+/** Stores the model solution; it is read automatically once the exam is parsed, else via `readSolution`. */
+export function uploadSolution(examId: string, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return apiRequest<{ storage_path: string }>(`/api/exams/${examId}/solution`, { method: "POST", body: form });
+}
+export const readSolution = (examId: string) =>
+  apiRequest<{ ok: boolean }>(`/api/exams/${examId}/solution/parse`, { method: "POST" });
+/** Starts the AI judge; `judgeModel` is a solver-catalog id (server default when omitted). */
+export const startAiGrading = (examId: string, judgeModel?: string) =>
+  apiRequest<{ ok: boolean; judge_model: string; tasks: number }>(`/api/exams/${examId}/ai-grade`, {
+    method: "POST",
+    json: judgeModel ? { judge_model: judgeModel } : {},
+  });

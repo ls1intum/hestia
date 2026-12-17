@@ -251,12 +251,15 @@ class ExamCourseIT extends AbstractIntegrationTest {
         link("alice", otherGoal, taskId);
         String pdf = orgId() + "/" + examId + "/source.pdf";
         String figure = orgId() + "/" + examId + "/fig-1.png";
+        String solution = orgId() + "/" + examId + "-solution.pdf";
         storage.store("exam-pdfs", pdf, new byte[] {1});
         storage.store("exam-figures", figure, new byte[] {2});
+        storage.store("exam-pdfs", solution, new byte[] {3});
         runAs("alice", () -> {
             var exam = exams.findById(UUID.fromString(examId)).orElseThrow();
             exam.setSourceFileUrl(pdf);
             exams.save(exam);
+            exams.setSolutionFile(exam.getId(), solution, java.time.OffsetDateTime.now());
         });
 
         runAs("alice", () -> courseApi.delete(doomed));
@@ -265,6 +268,7 @@ class ExamCourseIT extends AbstractIntegrationTest {
         assertThat(linkedGoals("alice", taskId)).isEmpty();
         assertThat(runAs("alice", () -> alignment.linksOfGoal(otherGoal.id()))).isEmpty();
         assertThat(storage.download("exam-pdfs", pdf)).isNull();
+        assertThat(storage.download("exam-pdfs", solution)).isNull();
         assertThat(storage.download("exam-figures", figure)).isNull();
     }
 }

@@ -84,7 +84,9 @@ spring:
   servlet:
     multipart:
       # The largest upload is a whole course's slides in materials; the other modules check
-      # their own, smaller limits. Uploads are buffered on disk, but some modules read a whole
+      # hestia.uploads.max-file-size, which must not exceed max-file-size here (the server refuses
+      # to start otherwise; raise both with SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE /
+      # _MAX_REQUEST_SIZE). Uploads are buffered on disk, but some modules read a whole
       # file into memory, so the request total stays well below the heap.
       max-file-size: 100MB
       max-request-size: 200MB
@@ -114,6 +116,13 @@ hestia:
         initial-interval: 1s
         multiplier: 2
         max-interval: 60s
+  uploads:
+    # Largest file of one document upload: ExamLense's exams and model solutions, Workshopper's slide
+    # templates. Materials takes whole courses' slides and is capped by the multipart limit above
+    # instead. ExamLense's client reads the value from the server. Each client's reverse proxy
+    # (client_max_body_size in apps/*/client/nginx.conf, 60m for ExamLense and Workshopper) must allow
+    # this much plus some multipart overhead; above about 55MB raise it there and rebuild the client.
+    max-file-size: ${HESTIA_UPLOAD_MAX_FILE_SIZE:50MB}
   security:
     # External ids (eduPersonPrincipalName) of the platform admins, comma-separated. They get
     # ROLE_ADMIN (ExamLense's admin and parse-metrics endpoints) and no additional data access.

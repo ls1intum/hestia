@@ -47,10 +47,13 @@ public class FigureController {
     private final SignedUrls signedUrls;
     private final FigureCleanupService figureCleanup;
     private final UploadConfirmation uploadConfirmation;
+    private final UploadLimit uploadLimit;
 
     public FigureController(SectionFigureRepository figureRepository, SectionBlockRepository blockRepository,
                             Access access, StorageService storage, SignedUrls signedUrls,
-                            FigureCleanupService figureCleanup, UploadConfirmation uploadConfirmation) {
+                            FigureCleanupService figureCleanup, UploadConfirmation uploadConfirmation,
+                            UploadLimit uploadLimit) {
+        this.uploadLimit = uploadLimit;
         this.uploadConfirmation = uploadConfirmation;
         this.figureRepository = figureRepository;
         this.blockRepository = blockRepository;
@@ -92,7 +95,7 @@ public class FigureController {
         UUID bid = Access.id(blockId);
         SectionBlock block = requireBlock(bid, true);
         uploadConfirmation.requireConfirmed();
-        UploadLimit.check(file);
+        uploadLimit.check(file);
 
         String ext = extensionFor(file);
         if (ext.isEmpty() || !ext.matches("png|jpg|jpeg|webp|gif")) {

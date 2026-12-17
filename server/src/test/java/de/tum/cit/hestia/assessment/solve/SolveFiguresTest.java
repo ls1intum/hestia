@@ -158,11 +158,14 @@ class SolveFiguresTest {
         verify(storage, never()).download(anyString(), anyString());
     }
 
+    /** gpt-oss-120b is the one deliberately text-only solver (it gets figure captions only); a new one must be a conscious choice. */
     @Test
-    void everyActiveSolverModelCanAcceptImages() {
+    void everyActiveSolverModelCanAcceptImagesExceptTheTextOnlyLogosDefault() {
         assertThat(SolverStrategies.all())
+            .filteredOn(s -> !s.id().equals("gpt-oss-120b"))
             .allSatisfy(s -> assertThat(s.supportsVision())
                 .as("active solver %s", s.id()).isTrue());
+        assertThat(SolverStrategies.resolve("gpt-oss-120b").supportsVision()).isFalse();
     }
 
     @Test

@@ -14,7 +14,9 @@ public final class UserDtos {
         String display_name,
         @Schema(description = "Platform admin: may open the parse-metrics dashboard.")
         boolean is_admin,
-        QuotaResponse quota
+        QuotaResponse quota,
+        @Schema(description = "Largest file one upload may hold, in bytes (hestia.uploads.max-file-size).")
+        long max_upload_bytes
     ) {}
 
     @Schema(description = "Remaining LLM jobs in the current window, per kind.")

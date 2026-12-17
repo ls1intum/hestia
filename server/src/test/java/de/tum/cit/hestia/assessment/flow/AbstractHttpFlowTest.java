@@ -30,7 +30,7 @@ abstract class AbstractHttpFlowTest extends AbstractIntegrationTest {
     @BeforeEach
     void connect() {
         http = new FlowHttp(port);
-        // The three providers are external: without the user's consent a parse or a solve is refused (428).
+        // The commercial providers are external: without the user's consent a parse or a solve on one is refused (428).
         // The dev user of the "local" profile is shared by all flow tests, so every test sets it up itself.
         grantConsent();
     }
@@ -51,5 +51,7 @@ abstract class AbstractHttpFlowTest extends AbstractIntegrationTest {
         registry.add("hestia.ai.anthropic.base-url", () -> FAKE_MODEL.url("/anthropic"));
         registry.add("hestia.ai.gemini.api-key", () -> FAKE_KEY);
         registry.add("hestia.ai.gemini.base-url", () -> FAKE_MODEL.url("/gemini"));
+        registry.add("spring.ai.openai.api-key", () -> FAKE_KEY);
+        registry.add("spring.ai.openai.base-url", () -> FAKE_MODEL.url("/logos"));
     }
 }

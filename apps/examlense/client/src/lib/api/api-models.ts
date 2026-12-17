@@ -23,7 +23,7 @@ import {
 } from "@/lib/exam/llm-models";
 
 interface ModelListResponse {
-  models: Array<{ id: string; label: string; description?: string | null }>;
+  models: Array<{ id: string; label: string; description?: string | null; external?: boolean }>;
   defaultId: string;
 }
 
@@ -49,6 +49,7 @@ async function fetchCatalog(
       id: m.id,
       label: m.label,
       description: m.description ?? undefined,
+      external: m.external,
     }));
     const models = preserveFallbackModels
       ? mergeWithFallbackModels(serverModels, fallback)
@@ -76,7 +77,11 @@ function mergeWithFallbackModels(
   fallbackModels: LlmModel[],
 ): LlmModel[] {
   const serverById = new Map(serverModels.map((m) => [m.id, m]));
-  const merged = fallbackModels.map((fallback) => serverById.get(fallback.id) ?? fallback);
+  // The server entry wins but keeps fields only the client mirror carries (defaultThinking).
+  const merged = fallbackModels.map((fallback) => {
+    const server = serverById.get(fallback.id);
+    return server ? { ...fallback, ...server, external: server.external ?? fallback.external } : fallback;
+  });
   for (const serverModel of serverModels) {
     if (!fallbackModels.some((fallback) => fallback.id === serverModel.id)) {
       merged.push(serverModel);

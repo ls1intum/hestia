@@ -21,6 +21,8 @@ public final class ExaminationDtos {
         String parser_model, String solver_model,
         Integer page_count, OffsetDateTime parse_started_at,
         OffsetDateTime parsed_at,
+        String solution_file_url, String solution_status, String solution_error,
+        boolean ai_grading,
         OffsetDateTime created_at, OffsetDateTime updated_at
     ) {
         public static ExaminationDto from(Examination e) {
@@ -30,6 +32,10 @@ public final class ExaminationDtos {
                 e.getParserModel(), e.getSolverModel(),
                 e.getPageCount(), e.getParseStartedAt(),
                 e.getParsedAt(),
+                e.getSolutionFileUrl(),
+                e.solutionReadStale(OffsetDateTime.now()) ? "failed" : e.getSolutionStatus(),
+                e.solutionReadStale(OffsetDateTime.now()) ? Examination.SOLUTION_READ_INTERRUPTED : e.getSolutionError(),
+                e.aiGradingRunning(OffsetDateTime.now()),
                 e.getCreatedAt(), e.getUpdatedAt());
         }
     }

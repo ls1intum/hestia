@@ -3,8 +3,8 @@ package de.tum.cit.hestia.ai;
 import java.util.Map;
 
 /**
- * A model's answer: the text (Logos) or the parsed tool arguments (direct providers, which always
- * answer through the forced tool), the model id the provider reports and the token usage.
+ * A model's answer: the text, or the parsed tool arguments when the request forced a tool, the model
+ * id the provider reports and the token usage.
  */
 public record LlmResponse(String text, Map<String, Object> toolArgs, String model, Provider provider, Usage usage) {
 

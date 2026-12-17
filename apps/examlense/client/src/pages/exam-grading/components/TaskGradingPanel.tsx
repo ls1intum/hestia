@@ -7,12 +7,13 @@ import { useUpsertTaskGrade } from "@/hooks/data/use-task-grades";
 import { usePatchTask } from "@/hooks/data/use-exam";
 import { useClickToEdit } from "@/hooks/ui/use-click-to-edit";
 import { taskAnswersKey } from "@/hooks/data/use-task-answers";
-import { autoGradeChoiceTask, type AIAnswer, type Grade } from "@/lib/grading/grading";
+import { autoGradeChoiceTask, scoreChanged, scoreEdit, type AIAnswer, type Grade } from "@/lib/grading/grading";
 import { AiAnswerBlock } from "@/components/shared/exam-content/read-only/AiAnswerBlock";
 import { AnswerCard } from "@/components/shared/exam-content/read-only/AnswerCard";
 import type { TaskBlock } from "@/lib/exam/exam-helpers";
 import { cn, preventNumberWheelChange } from "@/lib/utils/utils";
 import { solveTask } from "@/lib/api/api-solve";
+import { solverModelLabel } from "@/lib/exam/llm-models";
 
 /** Grading increment shared by the slider and the number input. */
 const SCORE_STEP = 0.5;
@@ -83,16 +84,10 @@ export const TaskGradingPanel = ({ task, examId, answer, grade }: Props) => {
   );
 
   const onScoreBlur = () => {
-    if (scoreStr === "") {
-      persist(null, false);
-      return;
-    }
-    let score = Number(scoreStr);
-    if (!Number.isFinite(score)) return;
-    score = Math.max(0, score);
-    if (task.points != null) score = Math.min(score, task.points);
-    setScoreStr(String(score));
-    persist(score, false);
+    const edit = scoreEdit(scoreStr, grade?.score ?? auto?.score ?? null, task.points);
+    if (!edit) return;
+    setScoreStr(edit.score == null ? "" : String(edit.score));
+    if (edit.changed) persist(edit.score, false);
   };
 
   // Radix Slider only fires onValueChange/onValueCommit when the value actually
@@ -195,9 +190,13 @@ export const TaskGradingPanel = ({ task, examId, answer, grade }: Props) => {
                   changedDuringSlideRef.current = true;
                   setScoreStr(String(v[0]));
                 }}
-                onValueCommit={(v) => persist(v[0], false)}
+                onValueCommit={(v) => {
+                  if (scoreChanged(v[0], grade?.score)) persist(v[0], false);
+                }}
                 onPointerUp={() => {
-                  if (!changedDuringSlideRef.current) persist(sliderValue, false);
+                  if (!changedDuringSlideRef.current && scoreChanged(sliderValue, grade?.score)) {
+                    persist(sliderValue, false);
+                  }
                 }}
               />
               {showTicks && (
@@ -263,6 +262,15 @@ export const TaskGradingPanel = ({ task, examId, answer, grade }: Props) => {
             )}
           </div>
         </div>
+        {grade?.rationale && (
+          <p className="mt-hestia-2 text-xs leading-relaxed text-hestia-text-muted">
+            <span className="font-medium text-hestia-text">
+              {grade.auto_graded ? "AI grade" : "AI suggestion (overridden)"}
+              {grade.grader_model ? ` · ${solverModelLabel(grade.grader_model)}` : ""}:
+            </span>{" "}
+            {grade.rationale}
+          </p>
+        )}
       </div>
     </div>
   );

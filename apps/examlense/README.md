@@ -2,12 +2,14 @@
 
 React 18 + TypeScript SPA for **exam authoring, AI-powered parsing, solving, grading, and results analysis**. Authors upload an exam PDF (or build one from scratch), an LLM parses it into structured tasks, solves them, the author grades the AI's answers, and a results dashboard breaks down performance — including per **Learning Goal**.
 
+AI grading grades the AI model's own answers against the uploaded model solution, to show how solvable an exam is for a model. It never grades students: no student answers are uploaded or graded.
+
 ## Stack
 
 - **Client** — Vite (SWC), React 18, TypeScript, Tailwind (HESTIA design system), shadcn/ui (Radix), React Query, React Router v6, Recharts. English-only; there is no i18n layer.
 - **Spring Boot server** (`server/`, JDK 21) — the only service. Owns all CRUD + ownership, parse/solve/metrics endpoints, file storage (local filesystem + HMAC-signed URLs), and SSE realtime. Auth is the session login of the hestia server (TUM SAML). See [`server/README.md`](server/README.md).
 - **PostgreSQL** — plain Postgres (Docker, host port 5433); schema managed by Flyway in `server/src/main/resources/db/migration/`.
-- **AI providers** — native OpenAI, Anthropic, and Gemini APIs for the GPT / Claude / Gemini strategies, each enabled by its own key. The model catalog lives in `client/src/lib/exam/llm-models.ts`.
+- **AI providers** — by default the TUM Logos open-source models (Qwen 4 35B A3B as parser, solver and judge), no consent needed; commercial GPT and Claude strategies through the Logos gateway when `HESTIA_AI_LOGOS_ROUTES` lists them (`server/docs/ai.md`), otherwise the native OpenAI, Anthropic, and Gemini APIs, each enabled by its own key. The model catalog lives in `client/src/lib/exam/llm-models.ts`.
 
 > Supabase (auth, Postgres+RLS, storage, realtime, edge functions) has been fully removed.
 
@@ -123,7 +125,7 @@ Client tests run under Vitest + jsdom with `npm run test`.
 - **PDF parsing** → structured sections, tasks (single/multiple choice, text), context blocks, and figures.
 - **From-scratch authoring** with a drag-and-drop editor (dnd-kit).
 - **Solver model** selected at exam creation and locked for the run.
-- **AI grading** with manual override; auto-grading for choice questions.
+- **AI grading** against an optional model solution: an LLM judge (choosable per run) grades each AI answer with a rationale; manual override; auto-grading for choice questions.
 - **Learning Goals** — derived automatically per task by the **LearningGoalHub** functionality of the materials module: link an LGH course at exam creation, and confirming a section passes its tasks to the goal derivation of the materials module. Goals show read-only in grading and roll up per goal (with Bloom/SOLO) on the results screen. Server integration in `server/src/main/java/de/tum/cit/hestia/assessment/lgh/` (in-process ports to the materials module).
 - **Results dashboard** — overall score, learning goals, per-question-type and per-task breakdowns (Recharts).
 

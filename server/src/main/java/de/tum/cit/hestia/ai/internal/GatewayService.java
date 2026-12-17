@@ -56,7 +56,9 @@ class GatewayService implements LlmGateway {
         if (model.external() && !consents.isGranted(userId, ConsentScope.EXTERNAL_MODELS)) {
             throw new ConsentRequiredException(ConsentScope.EXTERNAL_MODELS);
         }
-        LlmResponse response = model.external() ? direct.call(request) : logos.call(request);
+        // Spring AI's chat model cannot force a tool, so a Logos call with one goes to Logos' Chat
+        // Completions API directly; it stays on Logos (no consent).
+        LlmResponse response = model.external() || request.tool() != null ? direct.call(request) : logos.call(request);
         record(request, job.map(LlmJob::getId).orElse(null), userId, courseId, response);
         return response;
     }

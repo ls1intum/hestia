@@ -15,6 +15,7 @@ import {
   createExam,
   deleteExam,
   uploadExamPdf,
+  uploadSolution,
   createSection,
   createBlock,
   createTask,
@@ -40,7 +41,7 @@ const SCAFFOLD_TASK =
 
 /**
  * Guided, one-question-per-step exam creation. Driven by `mode`:
- * - "pdf":    Drop PDF → choose course → pick solver →
+ * - "pdf":    Drop PDF (+ optional model solution) → choose course → pick solver →
  *             lands on the parsing loading screen. Nothing is created until the
  *             final confirm: the exam is created, the PDF uploaded, and parsing
  *             fired only when the last step ("Open exam") is confirmed. The
@@ -54,6 +55,7 @@ interface WizardState {
   stepIndex: number;
   busy: boolean;
   file: File | null;
+  solutionFile: File | null;
   /** Page count of the uploaded PDF (for the pre-parse estimate); null = unknown. */
   pageCount: number | null;
   solverId: string;
@@ -71,6 +73,7 @@ const initialWizardState = (solverId: string): WizardState => ({
   stepIndex: 0,
   busy: false,
   file: null,
+  solutionFile: null,
   pageCount: null,
   solverId,
   courseValue: NO_COURSE,
@@ -102,10 +105,11 @@ export const StartExamDialog = ({
   // an open counter), which re-runs the initializer — so there is deliberately
   // no reset-on-open effect here.
   const [form, dispatch] = useReducer(wizardReducer, defaultSolverId, initialWizardState);
-  const { stepIndex, busy, file, pageCount, solverId, courseValue, newCourseName, title } = form;
+  const { stepIndex, busy, file, solutionFile, pageCount, solverId, courseValue, newCourseName, title } = form;
   const setStepIndex = (stepIndex: number) => dispatch({ stepIndex });
   const setBusy = (busy: boolean) => dispatch({ busy });
   const setFile = (file: File | null) => dispatch({ file });
+  const setSolutionFile = (solutionFile: File | null) => dispatch({ solutionFile });
   const setPageCount = (pageCount: number | null) => dispatch({ pageCount });
   const setSolverId = (solverId: string) => dispatch({ solverId });
   const setCourseValue = (courseValue: string) => dispatch({ courseValue });
@@ -186,6 +190,17 @@ export const StartExamDialog = ({
         (e as Error)?.message || "Couldn't start parsing. Please try again.",
       );
       return null;
+    }
+
+    // Uploaded before the parse starts: the server reads it right after the
+    // exam's tasks exist. A failure here must not block the exam itself.
+    if (solutionFile) {
+      try {
+        await uploadSolution(examRow.id, solutionFile);
+      } catch (e) {
+        console.error("solution upload failed", e);
+        onError("The model solution could not be uploaded; you can add it later while grading.");
+      }
     }
 
     parseExamPdf({
@@ -287,6 +302,10 @@ export const StartExamDialog = ({
           if (error) return onError(error);
           setPageCount(pageCount);
         }
+        if (solutionFile) {
+          const { error } = await validateUploadFile(solutionFile);
+          if (error) return onError(`Model solution: ${error}`);
+        }
         return setStepIndex(1);
       }
       if (step === "course") {
@@ -327,6 +346,8 @@ export const StartExamDialog = ({
             <UploadStep
               file={file}
               onChange={setFile}
+              solutionFile={solutionFile}
+              onSolutionChange={setSolutionFile}
               onError={onError}
             />
           ),
