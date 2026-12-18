@@ -4,6 +4,18 @@ All notable changes to Hestia are listed here. The version follows [Semantic Ver
 
 release-please writes the entries from the Conventional Commit titles of the merged pull requests. Each GitHub release adds hand-written notes on top; see "Releases" in `CONTRIBUTING.md`.
 
+## [0.1.0](https://github.com/ls1intum/hestia/compare/v0.0.3...v0.1.0) (2026-12-18)
+
+
+### Added
+
+* **examlense:** read model solutions and grade the AI's answers against them ([#301](https://github.com/ls1intum/hestia/issues/301)) ([9cbce20](https://github.com/ls1intum/hestia/commit/9cbce2078fcf6b6785f43d8c0de1003e9e10c60f))
+
+
+### Dependencies and build
+
+* bump eclipse-temurin from `8ad118b` to `a23dfda` in /server ([#315](https://github.com/ls1intum/hestia/issues/315)) ([49d6354](https://github.com/ls1intum/hestia/commit/49d6354615add47acddc96c84078bf757b8b9b9c))
+
 ## [0.0.3](https://github.com/ls1intum/hestia/compare/v0.0.2...v0.0.3) (2026-12-11)
 
 
