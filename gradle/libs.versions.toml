@@ -3,7 +3,7 @@
 # Jackson, Testcontainers, JUnit, ...); this file only holds what Boot does not manage.
 
 [versions]
-spring-boot = "4.2.0"
+spring-boot = "4.2.1"
 # Security floors above what Boot 4.2 manages. server/build.gradle.kts sets them as the BOM
 # properties postgresql.version / jackson-2-bom.version; drop each once Boot's BOM catches up.
 postgresql = "42.7.15"
@@ -11,7 +11,7 @@ postgresql = "42.7.15"
 # Boot 4.2 brings 2.21.8, the OpenAI SDK is built against 2.22.1.
 jackson2 = "2.22.4"
 spring-dependency-management = "1.1.7"
-spring-ai = "2.1.0"
+spring-ai = "2.1.1"
 # springdoc 3.2 builds on swagger-core 3 and needs Jackson 3.2; it follows once Boot brings Jackson 3.2.
 springdoc = "3.1.1"
 pdfbox = "3.0.8"
