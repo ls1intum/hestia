@@ -1,15 +1,6 @@
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect } from "react";
 import { Loader2, Moon, Sun, ArrowLeft, ArrowRight } from "lucide-react";
-import WorkshopFormStep1 from "@/components/WorkshopFormStep1";
-import WorkshopFormStep2 from "@/components/WorkshopFormStep2";
-import WorkshopFormStep2b from "@/components/WorkshopFormStep2b";
-import WorkshopGoalEntry from "@/components/WorkshopGoalEntry";
-import WorkshopGeneratedTimetable from "@/components/WorkshopGeneratedTimetable";
-import { SlideWorkstation } from "@/components/SlideWorkstation";
 import SessionsDashboard from "@/components/SessionsDashboard";
-import CourseSummary from "@/components/CourseSummary";
-import CourseTemplateStep from "@/components/CourseTemplateStep";
-import WorkshopFinalReview from "@/components/WorkshopFinalReview";
 import { MoveSessionDialog } from "@/components/MoveSessionDialog";
 import { PERSONAL_COURSE_LABEL } from "@/lib/workshop-generator";
 import { Toaster } from "@/components/ui/toaster";
@@ -23,6 +14,22 @@ import { remapSlidesToBlocks } from "@/hooks/useSlideDeck";
 import { toast } from "@/hooks/use-toast";
 import type { WorkshopInput } from "@/lib/workshop-generator";
 import { useWizardState, type Step } from "@/hooks/useWizardState";
+import { lazyPage, preloadWhenIdle } from "@/lib/lazy-page";
+
+// The dashboard is the start page and stays in the main bundle; every wizard step is its own chunk.
+const WorkshopFormStep1 = lazyPage(() => import("@/components/WorkshopFormStep1"));
+const WorkshopFormStep2 = lazyPage(() => import("@/components/WorkshopFormStep2"));
+const WorkshopFormStep2b = lazyPage(() => import("@/components/WorkshopFormStep2b"));
+const WorkshopGoalEntry = lazyPage(() => import("@/components/WorkshopGoalEntry"));
+const WorkshopGeneratedTimetable = lazyPage(() => import("@/components/WorkshopGeneratedTimetable"));
+const SlideWorkstation = lazyPage(() => import("@/components/SlideWorkstation").then((m) => ({ default: m.SlideWorkstation })));
+const CourseSummary = lazyPage(() => import("@/components/CourseSummary"));
+const CourseTemplateStep = lazyPage(() => import("@/components/CourseTemplateStep"));
+const WorkshopFinalReview = lazyPage(() => import("@/components/WorkshopFinalReview"));
+const WIZARD_STEPS = [
+  WorkshopFormStep1, WorkshopFormStep2, WorkshopFormStep2b, WorkshopGoalEntry, WorkshopGeneratedTimetable,
+  SlideWorkstation, CourseSummary, CourseTemplateStep, WorkshopFinalReview,
+];
 
 const FEEDBACK_CLASSES: FeedbackClasses = {
   button:
@@ -41,6 +48,8 @@ const FORM_STEPS: Step[] = ["input-1", "input-2", "input-2b"];
 
 export default function App() {
   const wizard = useWizardState();
+  // Fetched right after the start page, so moving through the wizard needs no download.
+  useEffect(() => preloadWhenIdle(WIZARD_STEPS), []);
   /** The step to open once the user confirms leaving an edited timetable. */
   const [timelineBackTarget, setTimelineBackTarget] = useState<Step>("goals");
   /** Open while asking about unsaved settings on the form steps. */
@@ -186,6 +195,7 @@ export default function App() {
 
       {/* Main */}
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+        <Suspense fallback={null}>
         {step === "input-1" && (
           // N-4: pass onBack when in course-session mode so user isn't trapped on Step 1
           <WorkshopFormStep1
@@ -386,6 +396,7 @@ export default function App() {
             }}
           />
         )}
+        </Suspense>
       </main>
 
       {isLoading && (

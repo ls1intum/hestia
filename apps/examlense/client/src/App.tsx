@@ -1,3 +1,4 @@
+import { Suspense, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -6,15 +7,20 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Navigate } from "react-router-dom";
 import NotFound from "./pages/NotFound.tsx";
 import Exams from "./pages/exams/Exams.tsx";
-import ExamEdit from "./pages/exam-edit/ExamEdit.tsx";
-import GradeRoute from "./pages/exam-grading/GradeRoute.tsx";
-import ExamResults from "./pages/exam-results/ExamResults.tsx";
 import { SignInGate } from "./pages/sign-in/SignInGate.tsx";
-import { AdminRoute } from "./pages/admin/AdminRoute.tsx";
+import { lazyPage, preloadWhenIdle } from "./lib/lazy-page.ts";
 import { AiConsentDialog } from "./components/shared/chrome/AiConsentDialog.tsx";
 import { UploadConfirmationDialog } from "./components/shared/chrome/UploadConfirmationDialog.tsx";
 import { InactivityNoticeDialog } from "./components/shared/chrome/InactivityNoticeDialog.tsx";
 import { FeedbackButton, type FeedbackClasses } from "./components/shared/chrome/FeedbackButton.tsx";
+
+// The exam list is the start page and stays in the main bundle; every other page is its own chunk.
+const ExamEdit = lazyPage(() => import("./pages/exam-edit/ExamEdit.tsx"));
+const GradeRoute = lazyPage(() => import("./pages/exam-grading/GradeRoute.tsx"));
+const ExamResults = lazyPage(() => import("./pages/exam-results/ExamResults.tsx"));
+const AdminRoute = lazyPage(() =>
+  import("./pages/admin/AdminRoute.tsx").then((m) => ({ default: m.AdminRoute })),
+);
 
 const queryClient = new QueryClient();
 
@@ -36,19 +42,24 @@ const FEEDBACK_CLASSES: FeedbackClasses = {
 const routerBasename = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
 
 const AppRoutes = () => {
+  // Not the admin page: only a few users ever open it.
+  useEffect(() => preloadWhenIdle([ExamEdit, ExamResults, GradeRoute]), []);
+
   return (
     <BrowserRouter basename={routerBasename}>
-      <Routes>
-        <Route path="/" element={<Navigate to="/exams" replace />} />
-        <Route path="/exams" element={<Exams />} />
-        <Route path="/exams/:id/edit" element={<ExamEdit />} />
-        <Route path="/exams/:id/grade" element={<GradeRoute />} />
-        <Route path="/exams/:id/results" element={<ExamResults />} />
-        <Route path="/admin" element={<AdminRoute />} />
-        <Route path="/admin/feedback" element={<Navigate to="/admin" replace />} />
-        {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <Suspense fallback={<div className="min-h-dvh bg-hestia-bg" />}>
+        <Routes>
+          <Route path="/" element={<Navigate to="/exams" replace />} />
+          <Route path="/exams" element={<Exams />} />
+          <Route path="/exams/:id/edit" element={<ExamEdit />} />
+          <Route path="/exams/:id/grade" element={<GradeRoute />} />
+          <Route path="/exams/:id/results" element={<ExamResults />} />
+          <Route path="/admin" element={<AdminRoute />} />
+          <Route path="/admin/feedback" element={<Navigate to="/admin" replace />} />
+          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 };

@@ -1,7 +1,8 @@
 name: hestia CI/CD
 
 # The one pipeline of the Hestia application: all tests, then one server image and the three
-# client images, then (outside of PRs) the deployment, using the shared ls1intum reusable workflows.
+# client images next to them, then (outside of PRs) the deployment, using the shared ls1intum
+# reusable workflows.
 #
 #   PR                -> all tests + build images (pr-<N> and sha-<commit> tags) + image scan,
 #                        no deploy   [validation]
@@ -28,7 +29,8 @@ name: hestia CI/CD
 # `Staging` and has a required reviewer, so the deploy waits for approval. The landing page reacts
 # to the same release (landing-page-cicd.yml).
 #
-# Images are only built once every test passes, so a red test never deploys. Every built image is
+# Tests and image builds run at the same time; the deploy needs all of them, so a
+# red test never deploys, although its image is in GHCR under its commit. Every built image is
 # scanned with Trivy (image-scan.yml) before the deploy: a CRITICAL vulnerability with a fixed
 # version stops the pipeline. A release gets a CycloneDX SBOM per image as a release asset. No job needs a real
 # model key: model calls in the tests are answered by fakes.
@@ -110,9 +112,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Run the tests of the server and the shared libraries
-        run: ./gradlew --no-daemon testAll
+        # Three test JVMs fit the runner (4 cores, 16 GB).
+        run: ./gradlew --no-daemon testAll -PtestForks=3
       - name: Keep the test reports of a failed run
         if: failure()
         uses: actions/upload-artifact@v7
@@ -178,7 +181,7 @@ jobs:
           java-version: "21"
       # Gradle cache, as in test-server: without it every run downloads all dependencies again and
       # Maven Central answers with 429 Too Many Requests.
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -218,10 +221,11 @@ jobs:
       - uses: actions/checkout@v7
       - run: scripts/deploy-preflight.sh
 
+  # The images build next to the tests, not after them; the deploy waits for both.
   # The ls1intum reusable workflows are pinned to a commit of their main branch (as of 2026-11-18;
   # their release tags are older than main). Update the SHA on purpose, in its own pull request.
   build-server:
-    needs: [test-server, test-clients, test-e2e, deploy-preflight]
+    needs: [release-gate]
     if: github.event_name != 'schedule'
     uses: ls1intum/.github/.github/workflows/build-and-push-docker-image.yml@5f645f96873d8b8b3a9b2e52d06626c71377f7ac # main 2026-11-18
     with:
@@ -233,7 +237,7 @@ jobs:
       tags: ${{ github.event_name == 'release' && github.event.release.tag_name || 'type=sha,format=long' }}
 
   build-clients:
-    needs: [test-server, test-clients, test-e2e, deploy-preflight]
+    needs: [release-gate]
     if: github.event_name != 'schedule'
     strategy:
       fail-fast: false
@@ -298,7 +302,8 @@ jobs:
   # The deploy reusable copies only the compose file. The postgres container creates the two
   # database roles from infra/postgres/init on its first start, so that folder goes next to it.
   copy-db-init:
-    needs: [build-server, build-clients, scan-images]
+    # The tests are named here because the images do not wait for them: a red test never deploys.
+    needs: [test-server, test-clients, test-e2e, deploy-preflight, build-server, build-clients, scan-images]
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'release'
     runs-on: ubuntu-24.04
     environment: ${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'Production')) && 'Production' || 'Staging' }}

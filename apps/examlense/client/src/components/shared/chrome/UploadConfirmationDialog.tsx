@@ -10,7 +10,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
-import { MarkdownView } from "@/components/shared/exam-content/MarkdownView";
+import { LazyMarkdownView, loadMarkdownView } from "@/components/shared/exam-content/LazyMarkdownView";
 import {
   confirmUploads,
   getUploadConfirmation,
@@ -44,6 +44,7 @@ export const UploadConfirmationDialog = () => {
       try {
         const current = await getUploadConfirmation();
         if (current.confirmed) return true; // confirmed meanwhile (another tab or tool)
+        await loadMarkdownView(); // never ask to confirm a text that is not there yet
         setNotice(current);
         return await new Promise<boolean>((resolve) => {
           answer.current = resolve;
@@ -77,7 +78,7 @@ export const UploadConfirmationDialog = () => {
             Bestätigung vor dem ersten Upload, dass er keine personenbezogenen Daten Dritter enthält.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {notice && <MarkdownView content={notice.text} />}
+        {notice && <LazyMarkdownView content={notice.text} />}
         {notice && (
           <label className="flex items-start gap-2 text-sm">
             <Checkbox

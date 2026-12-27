@@ -1,15 +1,18 @@
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { matchPath, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Layout from "./components/Layout.tsx";
 import CoursesPage from "./pages/CoursesPage.tsx";
-import CoursePage from "./pages/CoursePage.tsx";
-import IntakePage from "./pages/IntakePage.tsx";
 import NotFoundPage from "./pages/NotFoundPage.tsx";
-import FeedbackAdminPage from "./pages/FeedbackAdminPage.tsx";
 import { INTAKE_PATH, rememberReturn, takeReturn } from "./lib/intake.ts";
 import { InactivityNoticeDialog, UploadConfirmationDialog } from "./components/PrivacyDialogs.tsx";
 import { FeedbackButton, type FeedbackClasses } from "./components/FeedbackButton.tsx";
 import { useI18n } from "./hooks/use-language.tsx";
+import { lazyPage, preloadWhenIdle } from "./lib/lazy-page.ts";
+
+// The course list is the start page and stays in the main bundle; every other page is its own chunk.
+const CoursePage = lazyPage(() => import("./pages/CoursePage.tsx"));
+const IntakePage = lazyPage(() => import("./pages/IntakePage.tsx"));
+const FeedbackAdminPage = lazyPage(() => import("./pages/FeedbackAdminPage.tsx"));
 
 const FEEDBACK_CLASSES: FeedbackClasses = {
   button:
@@ -31,6 +34,8 @@ export default function App() {
   // Consuming the language here renders the whole app again when it changes, so labels read
   // through getT() outside components follow as well.
   const { t } = useI18n();
+
+  useEffect(() => preloadWhenIdle([CoursePage]), []);
 
   useEffect(() => {
     const handleUnauthorized = () => setIsAuthenticated(false);
@@ -77,13 +82,15 @@ export default function App() {
 
   return (
     <Layout>
-      <Routes>
-        <Route path="/" element={<CoursesPage />} />
-        <Route path="/courses/:courseId" element={<CoursePage />} />
-        <Route path={INTAKE_PATH} element={<IntakePage />} />
-        <Route path="/feedback" element={<FeedbackAdminPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/" element={<CoursesPage />} />
+          <Route path="/courses/:courseId" element={<CoursePage />} />
+          <Route path={INTAKE_PATH} element={<IntakePage />} />
+          <Route path="/feedback" element={<FeedbackAdminPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
       <UploadConfirmationDialog />
       <InactivityNoticeDialog />
       <FeedbackButton

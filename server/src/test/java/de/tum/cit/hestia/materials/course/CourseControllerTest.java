@@ -30,6 +30,7 @@ import de.tum.cit.hestia.materials.goal.PlacedGoal;
 import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -452,5 +453,24 @@ class CourseControllerTest extends MaterialsTestBase {
 
         assertThatThrownBy(() -> settingsService.settings(foreign)).isInstanceOf(CourseNotFoundException.class);
         assertThatThrownBy(() -> settingsService.lock(foreign)).isInstanceOf(CourseNotFoundException.class);
+    }
+
+    @Test
+    void goalsOfSeveralCoursesMatchTheSingleReadsAndSkipUnreadableCourses() {
+        UUID first = TestTenant.course("Batch A");
+        UUID second = TestTenant.course("Batch B");
+        UUID foreign = TestTenant.courseAs("someone-else.test", "carol", "Not Yours Either");
+        PlacedGoal topic = goal(first, "Testing", GoalOrigin.TERMINAL, null);
+        contributes(goal(first, "Write unit tests", GoalOrigin.EXTRACTED, GoalRole.SKILL), topic);
+        PlacedGoal other = goal(second, "Design", GoalOrigin.TERMINAL, null);
+        contributes(goal(second, "Review a design", GoalOrigin.EXTRACTED, GoalRole.SKILL), other);
+
+        List<UUID> ids = List.of(first, second, foreign);
+        assertThat(goalApi.goalsOfCourses(ids)).hasSize(4).containsExactlyInAnyOrderElementsOf(
+                Stream.of(first, second).flatMap(c -> goalApi.goals(c).stream()).toList());
+        assertThat(goalApi.relationshipsOfCourses(ids)).hasSize(2).containsExactlyInAnyOrderElementsOf(
+                Stream.of(first, second).flatMap(c -> goalApi.relationships(c).stream()).toList());
+        assertThat(goalApi.goalsOfCourses(List.of(foreign))).isEmpty();
+        assertThat(goalApi.relationshipsOfCourses(List.of())).isEmpty();
     }
 }

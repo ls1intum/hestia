@@ -64,6 +64,13 @@ class GoalService implements LearningGoalApi {
     }
 
     @Override
+    public List<GoalInfo> goalsOfCourses(Collection<UUID> courseIds) {
+        Set<UUID> readable = access.readable(courseIds);
+        return readable.isEmpty() ? List.of()
+                : infos(goals.findByCourseIdInAndRemovedAtIsNullOrderByCreatedAtAscIdAsc(readable));
+    }
+
+    @Override
     public GoalInfo goal(UUID goalId) {
         return infos(List.of(readable(goalId))).getFirst();
     }
@@ -212,6 +219,13 @@ class GoalService implements LearningGoalApi {
     public List<GoalRelationInfo> relationships(UUID courseId) {
         access.requireRead(courseId);
         return relationships.findByCourse(courseId).stream().map(GoalService::relation).toList();
+    }
+
+    @Override
+    public List<GoalRelationInfo> relationshipsOfCourses(Collection<UUID> courseIds) {
+        Set<UUID> readable = access.readable(courseIds);
+        return readable.isEmpty() ? List.of()
+                : relationships.findByCourses(readable).stream().map(GoalService::relation).toList();
     }
 
     // --- helpers

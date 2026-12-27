@@ -3,7 +3,7 @@ package de.tum.cit.hestia.core.internal.goal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import de.tum.cit.hestia.TestDatabase;
+import de.tum.cit.hestia.HestiaIntegrationTest;
 import de.tum.cit.hestia.core.AlignmentApi;
 import de.tum.cit.hestia.core.AlignmentLinkInfo;
 import de.tum.cit.hestia.core.CourseAccessDeniedException;
@@ -27,29 +27,13 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 
 /**
  * Learning goals, their versions and alignment links in {@code core}, and the personal catch-all
  * course: versioning, soft removal, course roles and isolation between organisations.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class LearningGoalApiIT {
-
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        TestDatabase.register(registry);
-    }
-
-    @MockitoBean
-    RelyingPartyRegistrationRepository relyingPartyRegistrationRepository;
+class LearningGoalApiIT extends HestiaIntegrationTest {
 
     @Autowired MockMvc mvc;
     @Autowired IdentityService identities;

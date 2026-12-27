@@ -127,7 +127,7 @@ public class CourseService {
         courseApi.delete(id);
     }
 
-    /** One summary per course, with the document counts read in one grouped query. */
+    /** One summary per course; every value is read for all courses at once. */
     private Map<UUID, CourseSummaryResponse> summarise(List<CourseInfo> courses) {
         Map<UUID, CourseSummaryResponse> summaries = new LinkedHashMap<>();
         if (courses.isEmpty()) {
@@ -140,10 +140,16 @@ public class CourseService {
                 .collect(Collectors.toMap(MaterialSettingsRepository.CourseCount::getCourseId,
                         MaterialSettingsRepository.CourseCount::getCount));
         Map<UUID, ExtractionStatus> latestStatuses = extractionStatuses.latestByCourse(ids);
+        List<GoalInfo> allGoals = goalApi.goalsOfCourses(ids);
+        Map<UUID, UUID> courseOfGoal = allGoals.stream().collect(Collectors.toMap(GoalInfo::id, GoalInfo::courseId));
+        Map<UUID, List<GoalInfo>> goalsByCourse = allGoals.stream().collect(Collectors.groupingBy(GoalInfo::courseId));
+        Map<UUID, List<GoalRelationInfo>> relationshipsByCourse = goalApi.relationshipsOfCourses(ids).stream()
+                .filter(r -> courseOfGoal.containsKey(r.sourceGoalId()))
+                .collect(Collectors.groupingBy(r -> courseOfGoal.get(r.sourceGoalId())));
         for (CourseInfo course : courses) {
             MaterialSettings s = settings.get(course.id());
-            List<GoalInfo> goals = goalApi.goals(course.id());
-            List<GoalRelationInfo> relationships = goalApi.relationships(course.id());
+            List<GoalInfo> goals = goalsByCourse.getOrDefault(course.id(), List.of());
+            List<GoalRelationInfo> relationships = relationshipsByCourse.getOrDefault(course.id(), List.of());
             summaries.put(course.id(), new CourseSummaryResponse(
                     course.id(),
                     course.title(),

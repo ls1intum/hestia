@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.tum.cit.hestia.HestiaIntegrationTest;
 import de.tum.cit.hestia.TestDatabase;
 import de.tum.cit.hestia.core.CourseApi;
 import de.tum.cit.hestia.core.CourseRole;
@@ -21,32 +22,16 @@ import java.sql.ResultSet;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
-import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Identity, organisations and course roles of {@code core}: one filter chain, 401 without login,
  * members managed by owners only, another organisation sees nothing (also in the database).
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class CourseMembersIT {
-
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        TestDatabase.register(registry);
-    }
-
-    @MockitoBean
-    RelyingPartyRegistrationRepository relyingPartyRegistrationRepository;
+class CourseMembersIT extends HestiaIntegrationTest {
 
     @Autowired MockMvc mvc;
     @Autowired IdentityService identities;

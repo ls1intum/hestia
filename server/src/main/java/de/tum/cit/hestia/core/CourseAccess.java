@@ -1,5 +1,7 @@
 package de.tum.cit.hestia.core;
 
+import java.util.Collection;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -19,4 +21,7 @@ public interface CourseAccess {
     boolean canRead(UUID courseId);
 
     boolean canWrite(UUID courseId);
+
+    /** The courses among these that the user can read, checked in one query. */
+    Set<UUID> readable(Collection<UUID> courseIds);
 }

@@ -13,4 +13,6 @@ import org.springframework.data.jpa.repository.Query;
 interface GoalRepository extends JpaRepository<CoreGoal, UUID> {
 
     List<CoreGoal> findByCourseIdAndRemovedAtIsNullOrderByCreatedAtAscIdAsc(UUID courseId);
+
+    List<CoreGoal> findByCourseIdInAndRemovedAtIsNullOrderByCreatedAtAscIdAsc(Collection<UUID> courseIds);
 }

@@ -102,7 +102,8 @@ export default function CoursesPage() {
       if (result.error || !result.data) throw new Error(tc.progressLoadFailed);
       return result.data;
     },
-    refetchInterval: 1500,
+    // Often while an extraction runs; otherwise only to notice one started in another tab.
+    refetchInterval: (query) => (query.state.data?.status === "RUNNING" ? 1500 : 5000),
   });
 
   const currentExtraction = currentExtractionQuery.data ?? null;

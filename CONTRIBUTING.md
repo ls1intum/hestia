@@ -58,7 +58,11 @@ docker compose up -d            # the Postgres for local development (compose.ya
 ./gradlew :server:bootRun       # the server on http://localhost:8080
 ```
 
-Before pushing, `scripts/ci-local.sh` runs what the CI checks before it builds images (deploy preflight, server tests, client tests; `--e2e` adds the LearningGoalHub browser tests).
+While you work on the server, keep a second terminal open with `./gradlew -t :server:reload`: it recompiles on every save, and the running `bootRun` restarts itself with the new classes (Spring Boot DevTools, only in development). For one test class instead of all, use `./gradlew :server:test --tests '*CourseMembersIT'`.
+
+A new test that needs the whole server extends `HestiaIntegrationTest` (in `materials` `MaterialsTestBase`, in `assessment` `AbstractIntegrationTest`) without its own properties or mocks where possible: every different setup starts the server once more, several seconds each time.
+
+Before pushing, `scripts/ci-local.sh` runs the tests the CI needs green before it deploys (deploy preflight, server tests, client tests; `--e2e` adds the LearningGoalHub browser tests).
 
 See the `README.md` (or `AGENTS.md`) in each `apps/` directory for how to run and test that app's client and what its module does.
 

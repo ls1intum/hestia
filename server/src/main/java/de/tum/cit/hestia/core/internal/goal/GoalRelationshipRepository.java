@@ -18,6 +18,10 @@ interface GoalRelationshipRepository extends JpaRepository<CoreGoalRelationship,
             + "order by r.createdAt, r.id")
     List<CoreGoalRelationship> findByCourse(UUID courseId);
 
+    @Query("select r from CoreGoalRelationship r, CoreGoal g where g.id = r.sourceGoalId and g.courseId in :courseIds "
+            + "order by r.createdAt, r.id")
+    List<CoreGoalRelationship> findByCourses(Collection<UUID> courseIds);
+
     @Modifying
     @Query("delete from CoreGoalRelationship r where r.sourceGoalId in :goalIds or r.targetGoalId in :goalIds")
     void deleteTouching(Collection<UUID> goalIds);

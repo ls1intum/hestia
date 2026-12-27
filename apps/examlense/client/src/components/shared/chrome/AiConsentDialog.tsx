@@ -10,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { MarkdownView } from "@/components/shared/exam-content/MarkdownView";
+import { LazyMarkdownView, loadMarkdownView } from "@/components/shared/exam-content/LazyMarkdownView";
 import { getAiConsent, grantAiConsent, setConsentHandler } from "@/lib/api/api-client";
 import type { AiConsent } from "@/lib/api/api-client";
 import { aiConsentKey } from "@/hooks/data/use-me";
@@ -43,6 +43,7 @@ export const AiConsentDialog = () => {
       try {
         const current = await getAiConsent();
         if (current.granted) return true; // granted meanwhile (another tab): just repeat
+        await loadMarkdownView(); // never ask for consent to a text that is not there yet
         setNotice(current);
         return await new Promise<boolean>((resolve) => {
           answer.current = resolve;
@@ -76,7 +77,7 @@ export const AiConsentDialog = () => {
             Hinweis zur Nutzung externer KI-Modelle und Ihre Einwilligung dazu.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {notice && <MarkdownView content={withoutTitle(notice.notice.text)} />}
+        {notice && <LazyMarkdownView content={withoutTitle(notice.notice.text)} />}
         {error && <p className="text-sm text-destructive">{error}</p>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>Abbrechen</AlertDialogCancel>

@@ -15,6 +15,7 @@ import de.tum.cit.hestia.assessment.taskblock.TaskBlockRepository;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * relies on: FK cascades clean up children, CHECK constraints reject invalid
  * enum values, and the evaluation-finalize trigger advances exam status.
  */
+@AutoConfigureMockMvc // shares the server start with the MockMvc tests
 class SchemaIntegrityIT extends AbstractIntegrationTest {
 
     @Autowired ExaminationRepository exams;
