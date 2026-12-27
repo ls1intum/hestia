@@ -6,9 +6,10 @@ plugins {
 }
 
 // Security floors newer than Boot's BOM. The dependency-management plugin resolves the BOM's
-// ${postgresql.version} and ${jackson-2-bom.version} from these project properties.
+// ${postgresql.version}, ${jackson-2-bom.version} and ${tomcat.version} from these project properties.
 extra["postgresql.version"] = libs.versions.postgresql.get()
 extra["jackson-2-bom.version"] = libs.versions.jackson2.get()
+extra["tomcat.version"] = libs.versions.tomcat.get()
 
 dependencyManagement {
     imports {
