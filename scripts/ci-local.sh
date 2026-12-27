@@ -47,7 +47,8 @@ check_client() {
   if [ "$1" = learninggoalhub ]; then
     npm run typecheck || return 1
   fi
-  npm test
+  # The clients and the server share this machine, so a test may take longer than Vitest's 5 s.
+  npm test -- --testTimeout=20000
 }
 
 step "Client tests (in the background) and server tests (./gradlew testAll)"

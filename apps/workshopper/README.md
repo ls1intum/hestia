@@ -59,7 +59,7 @@ Run from the repository root (this is what CI runs). The database tests start a 
 cd apps/workshopper/client && npm test && npm run build
 ```
 
-Runs the client unit tests (Vitest, `src/**/*.test.ts`), then type-checks and builds the client. CI runs both test suites before building the images. For a manual check, run the app as above, click through the flow you changed, and reload the page halfway through to see that it resumes correctly. [docs/EXTENDING.md](docs/EXTENDING.md) lists what to check for each kind of change.
+Runs the client unit tests (Vitest, `src/**/*.test.ts`), then type-checks and builds the client. CI runs both test suites next to the image builds and deploys only when they pass. For a manual check, run the app as above, click through the flow you changed, and reload the page halfway through to see that it resumes correctly. [docs/EXTENDING.md](docs/EXTENDING.md) lists what to check for each kind of change.
 
 ---
 

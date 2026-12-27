@@ -8,7 +8,7 @@ const RELOADED_AT = "hestia:chunk-reload";
  *
  * After a deploy an open tab still names the old, content-hashed chunks, which are gone. Loading
  * the tab again fetches the new ones; at most once in 10 s, so a server that is really down
- * surfaces as an error instead of a reload loop.
+ * surfaces as an error instead of a reload loop. The ErrorBoundary around the pages shows it.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a component with any props
 export function lazyPage<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
@@ -18,7 +18,8 @@ export function lazyPage<T extends ComponentType<any>>(load: () => Promise<{ def
       if (Date.now() - last < 10_000) throw error;
       sessionStorage.setItem(RELOADED_AT, String(Date.now()));
       window.location.reload();
-      return new Promise<{ default: T }>(() => {}); // keep the fallback until the reload
+      // Keep the fallback until the reload. If the user stops it (unsaved input), show the error.
+      return new Promise<{ default: T }>((_, reject) => setTimeout(() => reject(error), 10_000));
     }),
   );
   return Object.assign(page, { preload: load });

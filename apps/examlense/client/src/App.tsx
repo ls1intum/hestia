@@ -1,6 +1,6 @@
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -9,6 +9,7 @@ import NotFound from "./pages/NotFound.tsx";
 import Exams from "./pages/exams/Exams.tsx";
 import { SignInGate } from "./pages/sign-in/SignInGate.tsx";
 import { lazyPage, preloadWhenIdle } from "./lib/lazy-page.ts";
+import ErrorBoundary from "./components/shared/chrome/ErrorBoundary.tsx";
 import { AiConsentDialog } from "./components/shared/chrome/AiConsentDialog.tsx";
 import { UploadConfirmationDialog } from "./components/shared/chrome/UploadConfirmationDialog.tsx";
 import { InactivityNoticeDialog } from "./components/shared/chrome/InactivityNoticeDialog.tsx";
@@ -41,12 +42,28 @@ const FEEDBACK_CLASSES: FeedbackClasses = {
 // no route renders, so the "/" → "/exams" redirect never fires. Strip it; fall back to "/".
 const routerBasename = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
 
+const PageFailed = () => (
+  <div role="alert" className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-hestia-bg p-6 text-center">
+    <p>Die Seite konnte nicht geladen werden.</p>
+    <button type="button" className={FEEDBACK_CLASSES.primary} onClick={() => window.location.reload()}>
+      Neu laden
+    </button>
+  </div>
+);
+
+const PageErrorBoundary = ({ children }: { children: ReactNode }) => (
+  <ErrorBoundary resetKey={useLocation().pathname} fallback={<PageFailed />}>
+    {children}
+  </ErrorBoundary>
+);
+
 const AppRoutes = () => {
   // Not the admin page: only a few users ever open it.
   useEffect(() => preloadWhenIdle([ExamEdit, ExamResults, GradeRoute]), []);
 
   return (
     <BrowserRouter basename={routerBasename}>
+      <PageErrorBoundary>
       <Suspense fallback={<div className="min-h-dvh bg-hestia-bg" />}>
         <Routes>
           <Route path="/" element={<Navigate to="/exams" replace />} />
@@ -60,6 +77,7 @@ const AppRoutes = () => {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
+      </PageErrorBoundary>
     </BrowserRouter>
   );
 };

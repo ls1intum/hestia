@@ -57,13 +57,14 @@ by the shared ls1intum reusable workflows (`.github/workflows/learninggoalhub-ci
 | GitHub Release `vX.Y.Z` | `…:vX.Y.Z` | → **Production** (waits for approval) |
 | Manual (`workflow_dispatch`) | per branch | → chosen environment/tag |
 
-Every run first runs the checks: the server test suites (Testcontainers, on the
-runner's Docker) and the client's lint, typecheck and tests. The images are built only when all of
-them pass, so a red test never deploys. After a deploy, a smoke-test job SSHes to the VM, waits for
-the server container's healthcheck (`/actuator/health`, which includes the database) and requests
-the client, `/api/courses` through nginx, and the public route through Traefik. A failing check
-fails the workflow run; the new containers stay up, so roll back by deploying the previous tag
-(`workflow_dispatch` with `image-tag`).
+Every run does the checks: the server test suites (Testcontainers, on the runner's Docker)
+and the client's lint, typecheck and tests. The images are built at the same time; the
+deploy waits for all checks, so a red test never deploys. After a deploy, a smoke-test job
+SSHes to the VM, waits for the server container's healthcheck (`/actuator/health`, which
+includes the database) and requests the client, `/api/courses` through nginx, and the
+public route through Traefik. A failing check fails the workflow run; the new containers
+stay up, so roll back by deploying the previous tag (`workflow_dispatch` with
+`image-tag`).
 
 Build and deploy both run on GitHub-hosted runners via the shared ls1intum reusable
 workflows, like the other chair apps (e.g. Hephaestus). The VMs sit behind the LRZ VPN, so the

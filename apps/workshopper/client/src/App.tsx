@@ -1,5 +1,6 @@
 import { Suspense, useState, useEffect } from "react";
 import { Loader2, Moon, Sun, ArrowLeft, ArrowRight } from "lucide-react";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import SessionsDashboard from "@/components/SessionsDashboard";
 import { MoveSessionDialog } from "@/components/MoveSessionDialog";
 import { PERSONAL_COURSE_LABEL } from "@/lib/workshop-generator";
@@ -195,6 +196,15 @@ export default function App() {
 
       {/* Main */}
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+        <ErrorBoundary
+          resetKey={step}
+          fallback={
+            <div role="alert" className="flex flex-col items-center gap-4 py-16 text-center font-body">
+              <p>This step could not be loaded.</p>
+              <Button onClick={() => window.location.reload()}>Reload</Button>
+            </div>
+          }
+        >
         <Suspense fallback={null}>
         {step === "input-1" && (
           // N-4: pass onBack when in course-session mode so user isn't trapped on Step 1
@@ -397,6 +407,7 @@ export default function App() {
           />
         )}
         </Suspense>
+        </ErrorBoundary>
       </main>
 
       {isLoading && (

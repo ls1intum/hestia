@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { matchPath, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import ErrorBoundary from "./components/ErrorBoundary.tsx";
 import Layout from "./components/Layout.tsx";
 import CoursesPage from "./pages/CoursesPage.tsx";
 import NotFoundPage from "./pages/NotFoundPage.tsx";
@@ -82,6 +83,17 @@ export default function App() {
 
   return (
     <Layout>
+      <ErrorBoundary
+        resetKey={location.pathname}
+        fallback={
+          <div role="alert" className="mx-auto flex max-w-5xl flex-col items-start gap-3 py-12">
+            <p>{t.common.pageFailed.message}</p>
+            <button type="button" className={FEEDBACK_CLASSES.primary} onClick={() => window.location.reload()}>
+              {t.common.pageFailed.reload}
+            </button>
+          </div>
+        }
+      >
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<CoursesPage />} />
@@ -91,6 +103,7 @@ export default function App() {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
+      </ErrorBoundary>
       <UploadConfirmationDialog />
       <InactivityNoticeDialog />
       <FeedbackButton
