@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import de.tum.cit.hestia.TestDatabase;
+import de.tum.cit.hestia.HestiaIntegrationTest;
 import de.tum.cit.hestia.core.AlignmentApi;
 import de.tum.cit.hestia.core.AlignmentLinkInfo;
 import de.tum.cit.hestia.core.AlignmentLinkNotFoundException;
@@ -30,13 +30,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
@@ -47,18 +41,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * for review in the same transaction; the course's review list shows them until an editor confirms
  * them. Course roles and isolation between organisations apply to the list and to confirming.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
 @RecordApplicationEvents
-class AlignmentReviewIT {
-
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        TestDatabase.register(registry);
-    }
-
-    @MockitoBean
-    RelyingPartyRegistrationRepository relyingPartyRegistrationRepository;
+class AlignmentReviewIT extends HestiaIntegrationTest {
 
     @Autowired MockMvc mvc;
     @Autowired IdentityService identities;

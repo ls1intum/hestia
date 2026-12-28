@@ -16,6 +16,12 @@ public interface LearningGoalApi {
     /** The goals of a course that are not removed, oldest first. */
     List<GoalInfo> goals(UUID courseId);
 
+    /**
+     * {@link #goals(UUID)} of several courses at once, for lists of courses: the number of queries
+     * does not grow with the courses. Courses the user cannot read are skipped.
+     */
+    List<GoalInfo> goalsOfCourses(Collection<UUID> courseIds);
+
     /** One goal, also if it was removed. */
     GoalInfo goal(UUID goalId);
 
@@ -56,4 +62,7 @@ public interface LearningGoalApi {
 
     /** The relationships between the course's goals. */
     List<GoalRelationInfo> relationships(UUID courseId);
+
+    /** {@link #relationships(UUID)} of several courses at once; unreadable courses are skipped. */
+    List<GoalRelationInfo> relationshipsOfCourses(Collection<UUID> courseIds);
 }

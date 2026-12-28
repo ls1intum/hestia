@@ -10,11 +10,13 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 
 @SpringBootTest
 @org.springframework.transaction.annotation.Transactional
 @Import(MaterialsTestConfiguration.class)
+@AutoConfigureMockMvc // shares the server start with the MockMvc tests
 class DocumentRepositoryTest extends MaterialsTestBase {
 
     @Autowired

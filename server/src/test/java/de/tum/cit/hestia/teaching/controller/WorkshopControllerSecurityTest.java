@@ -1,7 +1,7 @@
 package de.tum.cit.hestia.teaching.controller;
 
+import de.tum.cit.hestia.HestiaIntegrationTest;
 import tools.jackson.databind.ObjectMapper;
-import de.tum.cit.hestia.TestDatabase;
 import de.tum.cit.hestia.core.CourseApi;
 import de.tum.cit.hestia.core.CourseNotFoundException;
 import de.tum.cit.hestia.core.TestLogin;
@@ -9,13 +9,7 @@ import de.tum.cit.hestia.core.internal.identity.IdentityService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
@@ -36,20 +30,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * database: 401 without login, another organisation sees nothing, a VIEWER cannot write, a session
  * without a course lands in the creator's personal course.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
 @DisplayName("Teaching endpoints: login, organisation and course roles")
-class WorkshopControllerSecurityTest {
+class WorkshopControllerSecurityTest extends HestiaIntegrationTest {
 
     private static final String API = "/workshopper/api/workshop";
-
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        TestDatabase.register(registry);
-    }
-
-    @MockitoBean
-    RelyingPartyRegistrationRepository relyingPartyRegistrationRepository;
 
     @Autowired MockMvc mvc;
     @Autowired IdentityService identities;

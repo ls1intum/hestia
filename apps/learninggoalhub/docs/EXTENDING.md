@@ -154,8 +154,8 @@ From the repository root:
 (cd apps/learninggoalhub/client && npm run e2e)                            # after a workflow change
 ```
 
-CI runs the same three on every pull request that touches the app, and the images are built only
-when they pass.
+CI runs the same three on every pull request that touches the app, and nothing is
+deployed unless they pass.
 
 **Manual check.** Run the app locally ([README](../README.md#run-locally)), click through the flow
 you changed in both Topic tree layouts (table and diagram), and reload the page halfway through.

@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import de.tum.cit.hestia.HestiaIntegrationTest;
 import de.tum.cit.hestia.TestDatabase;
 import de.tum.cit.hestia.assessment.examination.ExaminationRepository;
 import de.tum.cit.hestia.assessment.storage.StorageService;
@@ -36,13 +37,7 @@ import javax.sql.DataSource;
 import org.apache.poi.xslf.usermodel.XMLSlideShow;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -53,17 +48,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * a new owner, a login resets the period, organisations stay apart, a dry run writes nothing, and
  * only one run at a time.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class InactivityDeletionIT {
-
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        TestDatabase.register(registry);
-    }
-
-    @MockitoBean
-    RelyingPartyRegistrationRepository relyingPartyRegistrationRepository;
+class InactivityDeletionIT extends HestiaIntegrationTest {
 
     @Autowired MockMvc mvc;
     @Autowired IdentityService identities;

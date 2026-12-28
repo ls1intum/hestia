@@ -13,8 +13,11 @@ import de.tum.cit.hestia.core.internal.goal.CourseDeletionLinks;
 import de.tum.cit.hestia.core.spi.CourseDeletion;
 import java.time.Clock;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
@@ -79,6 +82,13 @@ class CourseService implements CourseAccess, CourseApi {
     @Override
     public boolean canWrite(UUID courseId) {
         return role(courseId).filter(r -> r.includes(CourseRole.EDITOR)).isPresent();
+    }
+
+    @Override
+    public Set<UUID> readable(Collection<UUID> courseIds) {
+        Set<UUID> readable = new HashSet<>(courseIds);
+        readable.retainAll(new HashSet<>(idsMine(CourseRole.VIEWER)));
+        return readable;
     }
 
     /** The current user's role in the course, empty without a membership. */

@@ -27,7 +27,7 @@ The merge follows a design document maintained by the project owner outside this
 
 ## Before Pushing
 
-Run `scripts/ci-local.sh` (add `--e2e` when you changed LearningGoalHub's client or its API) and push only when it passes. It runs the deploy preflight, `./gradlew testAll` and the client tests, as the CI does before it builds images. After pushing, check the pull request with `gh pr checks` and fix a red check before handing the work back.
+Run `scripts/ci-local.sh` (add `--e2e` when you changed LearningGoalHub's client or its API) and push only when it passes. It runs the deploy preflight, `./gradlew testAll` and the client tests (server and clients at the same time), the same tests the CI needs green before it deploys. After pushing, check the pull request with `gh pr checks` and fix a red check before handing the work back.
 
 Workflows run on pinned runner images (`ubuntu-24.04`) and pin the ls1intum reusable workflows to a commit. Keep it that way: do not switch a job to `ubuntu-latest` or a reusable workflow back to `@main`.
 

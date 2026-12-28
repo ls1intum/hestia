@@ -11,27 +11,12 @@ import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * The whole server starts on an empty database: Flyway applies the baselines of all modules as
  * hestia_owner, and Hibernate ({@code ddl-auto: validate}) finds every entity's table and columns.
  */
-@SpringBootTest
-class HestiaApplicationTest {
-
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        TestDatabase.register(registry);
-    }
-
-    // The identity provider's metadata is fetched over the network; not needed to start.
-    @MockitoBean
-    RelyingPartyRegistrationRepository relyingPartyRegistrationRepository;
+class HestiaApplicationTest extends HestiaIntegrationTest {
 
     @Autowired
     DataSource dataSource;

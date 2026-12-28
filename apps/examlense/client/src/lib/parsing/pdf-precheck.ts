@@ -9,7 +9,6 @@
  *     and the page-count / structure checks run on that PDF via ParseErrorMessages.
  * Copy mirrors the backend messages for these cases. Legacy .doc is not supported.
  */
-import * as pdfjs from "pdfjs-dist";
 // Vite's `?url` gives the raw, untransformed worker asset URL (honoring the
 // production base "/examlense/"). Importing the worker any other way lets Vite's
 // dev server inject "/@vite/client" into the file, which then throws inside the
@@ -17,7 +16,12 @@ import * as pdfjs from "pdfjs-dist";
 // `npm run dev`. Do not hardcode a path or CDN.
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
-pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+/** pdfjs is large and only needed once a PDF was picked, so it is not part of the main bundle. */
+async function loadPdfjs() {
+  const pdfjs = await import("pdfjs-dist");
+  pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+  return pdfjs;
+}
 
 /**
  * Max upload size for exam files. The server sets it (`hestia.uploads.max-file-size`, sent as
@@ -129,6 +133,7 @@ export async function validateUploadFile(file: File): Promise<UploadCheck> {
   // Only a confirmed over-limit count fails. The backend enforces the real limit.
   let pageCount: number | null = null;
   try {
+    const pdfjs = await loadPdfjs();
     const task = pdfjs.getDocument({ data: new Uint8Array(buffer) });
     const doc = await task.promise;
     pageCount = doc.numPages;

@@ -171,9 +171,10 @@ A change takes effect after the next deploy, or at once with `hc up -d hestia-se
 
 ### How a deploy works
 
-Every run of "hestia CI/CD" goes through the same pipeline: tests, build of four images, image scan,
-copy of the role script, deploy, smoke test. A failed test stops before any image is built; a failed
-image scan stops before the deploy. The deploy writes `.env` (with `IMAGE_TAG=<tag>`), runs
+Every run of "hestia CI/CD" goes through the same pipeline: tests and, at the same time, the build of
+four images; then image scan, copy of the role script, deploy, smoke test. The deploy waits for all
+tests and scans, so a failed one stops it. The images of a run with a failed test are in GHCR all the
+same: a tag there is no proof of green tests. The deploy writes `.env` (with `IMAGE_TAG=<tag>`), runs
 `docker compose pull` and `up -d`; only containers whose image changed are recreated, Postgres and
 its volume stay. Flyway applies new migrations when the server starts.
 
@@ -288,6 +289,13 @@ forward with a new release. If the landing page needs it too, run "landing-page 
 
 ```bash
 gh workflow run "hestia CI/CD" --ref main -f image-tag=sha-<good-commit-hash>
+```
+
+Check first that the "hestia CI/CD" run of that commit is green: images are also published when a test
+fails, and the rollback run tests the current `main`, not the old commit.
+
+```bash
+gh run list --workflow "hestia CI/CD" --commit <good-commit-hash>
 ```
 
 The `image-tag` input must be an existing tag of the server image in GHCR. The tag is written into

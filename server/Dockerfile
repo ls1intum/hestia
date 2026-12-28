@@ -14,10 +14,14 @@ ENV GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx1024m"
 # Gradle wrapper + root build scripts first so dependency layers cache across source-only changes.
 COPY gradlew settings.gradle.kts build.gradle.kts gradle.properties ./
 COPY gradle gradle
+# The libraries in a layer of their own: it stays valid until a build script or version changes.
+COPY server/build.gradle.kts server/
+RUN ./gradlew --no-daemon :server:downloadDependencies
 # Project sources (.dockerignore strips build/, node_modules/, dist/).
 COPY server server
 
-RUN ./gradlew --no-daemon :server:bootJar -x test
+RUN ./gradlew --no-daemon :server:bootJar -x test \
+    && java -Djarmode=tools -jar server/build/libs/hestia-server.jar extract --layers --application-filename app.jar --destination /extracted
 
 # Runtime per platform. amd64 (the deploy VMs) pins the fixed release instead of `21-jre`, so a
 # rebuild cannot fall back to an open JVM. Temurin has not published 21.0.13.1_2 for arm64 yet, which
@@ -28,7 +32,12 @@ FROM eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba8
 
 FROM runtime-${TARGETARCH}
 WORKDIR /app
-COPY --from=build /workspace/server/build/libs/hestia-server.jar app.jar
+# Libraries first, the application last: an unchanged library layer can be reused. The
+# extracted layout (app.jar + lib/) also starts faster than the nested jar.
+COPY --from=build /extracted/dependencies/ ./
+COPY --from=build /extracted/spring-boot-loader/ ./
+COPY --from=build /extracted/snapshot-dependencies/ ./
+COPY --from=build /extracted/application/ ./
 EXPOSE 8080
 # Heap is sized from the container memory limit (set in compose) to leave headroom for
 # non-heap (PDFBox rendering, Tika) on the shared VM.

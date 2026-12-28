@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -37,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * clears AI answers and detaches learning goals). Run against a real DB since
  * they touch several tables.
  */
+@AutoConfigureMockMvc // shares the server start with the MockMvc tests
 class CrudOperationsIT extends AbstractIntegrationTest {
 
     private static final String FIGURE_BUCKET = "exam-figures";

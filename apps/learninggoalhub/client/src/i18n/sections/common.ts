@@ -22,6 +22,10 @@ export const commonDe = {
     message: "Diese Seite gibt es nicht.",
     back: "Zurück zu allen Kursen",
   },
+  pageFailed: {
+    message: "Die Seite konnte nicht geladen werden.",
+    reload: "Neu laden",
+  },
   login: {
     heading: "Willkommen bei LearningGoalHub",
     text: "Bitte melden Sie sich an, um Ihre Kurse zu sehen und zu verwalten.",
@@ -49,6 +53,10 @@ export const commonEn: typeof commonDe = {
     title: "Not found",
     message: "This page does not exist.",
     back: "Back to all courses",
+  },
+  pageFailed: {
+    message: "The page could not be loaded.",
+    reload: "Reload",
   },
   login: {
     heading: "Welcome to LearningGoalHub",

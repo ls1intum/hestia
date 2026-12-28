@@ -6,9 +6,10 @@ plugins {
 }
 
 // Security floors newer than Boot's BOM. The dependency-management plugin resolves the BOM's
-// ${postgresql.version} and ${jackson-2-bom.version} from these project properties.
+// ${postgresql.version}, ${jackson-2-bom.version} and ${tomcat.version} from these project properties.
 extra["postgresql.version"] = libs.versions.postgresql.get()
 extra["jackson-2-bom.version"] = libs.versions.jackson2.get()
+extra["tomcat.version"] = libs.versions.tomcat.get()
 
 dependencyManagement {
     imports {
@@ -42,6 +43,14 @@ dependencyManagement {
 
 tasks.bootJar {
     archiveBaseName.set("hestia-server")
+}
+
+// Fetches every library the server build needs, without compiling: the Dockerfile runs it in a layer
+// of its own, so a change to the source code does not download them again.
+tasks.register("downloadDependencies") {
+    val libraries = files(configurations.compileClasspath, configurations.runtimeClasspath, configurations.annotationProcessor)
+    inputs.files(libraries)
+    doLast { logger.lifecycle("${libraries.files.size} libraries") }
 }
 
 tasks.jar {
@@ -82,6 +91,10 @@ dependencies {
     implementation(libs.docx4j.jaxb.referenceimpl)
     implementation(libs.docx4j.export.fo)
 
+    // Restarts a running bootRun within seconds after a recompile (CONTRIBUTING.md). Only on bootRun's
+    // classpath: Boot leaves developmentOnly out of the jar and the image.
+    developmentOnly("org.springframework.boot:spring-boot-devtools")
+
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
@@ -96,10 +109,33 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+// `./gradlew -t :server:reload` next to a running bootRun: recompiles on every save and then changes
+// the file DevTools watches. Without it DevTools restarts in the middle of a compile, when classes are
+// missing, and the start fails.
+val reloadFile = layout.buildDirectory.file("devtools/reload")
+tasks.register("reload") {
+    inputs.files(sourceSets.main.get().output)
+    outputs.file(reloadFile)
+    doLast { reloadFile.get().asFile.writeText(System.nanoTime().toString()) }
+}
+
+tasks.bootRun {
+    val watched = reloadFile.get().asFile
+    doFirst { watched.parentFile.mkdirs() }
+    systemProperty("spring.devtools.restart.additional-paths", watched.parent)
+    systemProperty("spring.devtools.restart.trigger-file", watched.name)
+}
+
 tasks.withType<Test> {
     useJUnitPlatform()
-    // The three modules' tests share one JVM, and Spring keeps every distinct test context cached;
+    // `-PtestForks=3` (the CI) spreads the test classes over several JVMs, each with its own Postgres
+    // container (TestDatabase), so they cannot disturb each other. Each takes about 2 GB of memory,
+    // so a local run stays with one unless asked.
+    maxParallelForks = providers.gradleProperty("testForks").map(String::toInt).getOrElse(1)
+    // The three modules' tests share these JVMs, and Spring keeps every distinct test context cached;
     // Gradle's default of 512 MB runs out. A smaller cache also closes idle contexts' DB pools.
     maxHeapSize = "2g"
     systemProperty("spring.test.context.cache.maxSize", "16")
+    // A test server dropped from that cache would wait 30 s for a background job that is still running.
+    systemProperty("spring.lifecycle.timeout-per-shutdown-phase", "1s")
 }

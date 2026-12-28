@@ -3,6 +3,7 @@ package de.tum.cit.hestia.assessment;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * matches its table. A broken migration or entity drift fails right here instead
  * of in production.
  */
+@AutoConfigureMockMvc // shares the server start with the MockMvc tests
 class SmokeContextTest extends AbstractIntegrationTest {
 
     @Autowired

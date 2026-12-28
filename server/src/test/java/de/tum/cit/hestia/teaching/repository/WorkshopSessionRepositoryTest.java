@@ -1,17 +1,12 @@
 package de.tum.cit.hestia.teaching.repository;
 
-import de.tum.cit.hestia.TestDatabase;
+import de.tum.cit.hestia.HestiaIntegrationTest;
 import de.tum.cit.hestia.core.CourseApi;
 import de.tum.cit.hestia.core.TestLogin;
 import de.tum.cit.hestia.core.internal.identity.IdentityService;
 import de.tum.cit.hestia.teaching.model.WorkshopSessionEntity;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,16 +15,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** The session queries, run for an organisation as in a request (tenant filter and row-level security on). */
-@SpringBootTest
-class WorkshopSessionRepositoryTest {
-
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        TestDatabase.register(registry);
-    }
-
-    @MockitoBean
-    RelyingPartyRegistrationRepository relyingPartyRegistrationRepository;
+class WorkshopSessionRepositoryTest extends HestiaIntegrationTest {
 
     @Autowired WorkshopSessionRepository repository;
     @Autowired IdentityService identities;

@@ -22,6 +22,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -32,6 +33,7 @@ import org.springframework.web.server.ResponseStatusException;
 // The daily limit under parallel uploads (#247) and the deletion after the retention period (#237).
 @Import(MaterialsTestConfiguration.class)
 @SpringBootTest
+@AutoConfigureMockMvc // shares the server start with the MockMvc tests
 class IntakeLimitAndRetentionTest extends MaterialsTestBase {
 
     @Autowired
