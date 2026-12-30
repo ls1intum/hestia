@@ -17,6 +17,8 @@ import de.tum.cit.hestia.teaching.facade.UsageGuard;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -440,7 +442,8 @@ public void saveTemplate(String sessionId, byte[] templateData, String fileName)
                             plan != null ? plan.getCurrentStep() : null,
                             c.personal(),
                             c.role().name(),
-                            plan != null ? plan.getCreatedAt() : null,
+                            plan != null ? plan.getCreatedAt()
+                                : (c.createdAt() != null ? OffsetDateTime.ofInstant(c.createdAt(), ZoneId.systemDefault()) : null),
                             plan != null ? plan.getUpdatedAt() : null);
                 }).toList();
     }
