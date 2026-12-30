@@ -5,11 +5,9 @@ plugins {
     alias(libs.plugins.spring.dependency.management)
 }
 
-// Security floors newer than Boot's BOM. The dependency-management plugin resolves the BOM's
-// ${postgresql.version}, ${jackson-2-bom.version} and ${tomcat.version} from these project properties.
-extra["postgresql.version"] = libs.versions.postgresql.get()
+// Security floor newer than Boot's BOM. The dependency-management plugin resolves the BOM's
+// ${jackson-2-bom.version} from this project property.
 extra["jackson-2-bom.version"] = libs.versions.jackson2.get()
-extra["tomcat.version"] = libs.versions.tomcat.get()
 
 dependencyManagement {
     imports {
