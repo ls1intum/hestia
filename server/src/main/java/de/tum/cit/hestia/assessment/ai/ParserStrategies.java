@@ -12,7 +12,8 @@ import static de.tum.cit.hestia.assessment.ai.ProviderKind.RETIRED;
 
 public final class ParserStrategies {
 
-    public static final String DEFAULT_ID = "gemini-3.5-flash";
+    public static final String DEFAULT_ID =
+        System.getenv().getOrDefault("HESTIA_DEFAULT_PARSER_MODEL", "gemini-3.5-flash");
     /** Used when the default parser fails transiently (busy/unreachable/5xx). A different provider than the default on purpose — a Gemini outage takes both Gemini variants down. */
     public static final String FALLBACK_ID = "gpt-5.5";
 

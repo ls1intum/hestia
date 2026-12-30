@@ -30,3 +30,6 @@ app:
 logging:
   level:
     org.springframework.security: INFO
+
+assessment:
+  default-parser-model: ${HESTIA_DEFAULT_PARSER_MODEL:gemini-3.5-flash}
