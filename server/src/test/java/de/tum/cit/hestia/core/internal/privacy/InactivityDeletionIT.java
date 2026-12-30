@@ -305,6 +305,12 @@ class InactivityDeletionIT extends HestiaIntegrationTest {
             lock.setLong(1, InactivitySweep.LOCK_KEY);
             lock.execute();
             assertThat(sweep.run(Instant.now()).skipped()).isTrue();
+            // Closing the connection frees the lock only once its Postgres process has ended, which
+            // the next run may be ahead of; so give it back explicitly.
+            try (var unlock = c.prepareStatement("select pg_advisory_unlock(?)")) {
+                unlock.setLong(1, InactivitySweep.LOCK_KEY);
+                unlock.execute();
+            }
         }
         assertThat(sweep.run(Instant.now()).skipped()).isFalse();
     }
